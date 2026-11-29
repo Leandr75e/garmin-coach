@@ -5,10 +5,12 @@ Idée : chaque matin, on compare TES chiffres de la nuit à TES habitudes
 (ta "référence" = moyenne des 28 jours précédents). Pas de normes générales :
 une VFC de 60 ms peut être excellente pour quelqu'un et basse pour toi.
 
-Les 3 ingrédients (avec leur poids dans le score final) :
-  - VFC de la nuit          50 %  -> plus haute que d'habitude = mieux récupéré
-  - FC au repos             25 %  -> plus basse que d'habitude = mieux récupéré
-  - Score de sommeil Garmin 25 %
+Les 4 ingrédients (avec leur poids dans le score final) :
+  - VFC de la nuit          45 %  -> plus haute que d'habitude = mieux récupéré
+  - FC au repos             20 %  -> plus basse que d'habitude = mieux récupéré
+  - Score de sommeil Garmin 20 %
+  - Respiration de la nuit  15 %  -> plus haute que d'habitude = moins bien récupéré
+    (si la respiration manque, les 3 autres se partagent son poids)
 
 Résultat : un score de 0 à 100 et une couleur
   🟢 67-100 : bien récupéré, tu peux pousser
@@ -29,7 +31,7 @@ BASE_DE_DONNEES = Path(__file__).parent / "garmin.db"
 
 JOURS_REFERENCE = 28   # on compare aux 28 jours précédents
 JOURS_MINIMUM = 7      # il faut au moins 7 jours d'historique pour calculer
-POIDS = {"vfc": 0.50, "fc": 0.25, "sommeil": 0.25}
+POIDS = {"vfc": 0.45, "fc": 0.20, "sommeil": 0.20, "respiration": 0.15}
 
 
 def pourcentage(ecart):
@@ -55,32 +57,36 @@ def couleur(score):
 
 
 def calculer(con: sqlite3.Connection) -> None:
+    # Tout est recalculé à chaque fois : on repart d'un tableau neuf
+    con.execute("DROP TABLE IF EXISTS recuperation")
     con.execute(
         """
-        CREATE TABLE IF NOT EXISTS recuperation (
+        CREATE TABLE recuperation (
             jour TEXT PRIMARY KEY,
             score INTEGER,
             couleur TEXT,
             vfc_ms REAL, vfc_reference_ms REAL, note_vfc INTEGER,
             fc_repos_bpm INTEGER, fc_reference_bpm REAL, note_fc INTEGER,
-            note_sommeil INTEGER
+            note_sommeil INTEGER,
+            respiration REAL, respiration_reference REAL, note_respiration INTEGER
         )
         """
     )
 
-    # On rassemble les 3 chiffres de chaque jour
+    # On rassemble les 4 chiffres de chaque jour
     lignes = con.execute(
         """
-        SELECT s.jour, v.moyenne_nuit_ms, f.repos_bpm, s.score
+        SELECT s.jour, v.moyenne_nuit_ms, f.repos_bpm, s.score, c.respiration_nuit
         FROM sommeil s
         LEFT JOIN vfc v ON v.jour = s.jour
         LEFT JOIN frequence_cardiaque f ON f.jour = s.jour
+        LEFT JOIN corps c ON c.jour = s.jour
         ORDER BY s.jour
         """
     ).fetchall()
-    donnees = {jour: (vfc, fc, sommeil) for jour, vfc, fc, sommeil in lignes}
+    donnees = {jour: (vfc, fc, sommeil, resp) for jour, vfc, fc, sommeil, resp in lignes}
 
-    for jour, (vfc, fc, sommeil) in donnees.items():
+    for jour, (vfc, fc, sommeil, resp) in donnees.items():
         if vfc is None or fc is None or sommeil is None:
             continue  # nuit incomplète : pas de score
 
@@ -99,17 +105,30 @@ def calculer(con: sqlite3.Connection) -> None:
         ecart_vfc, ref_vfc = ecart_normalise(vfc, hist_vfc, ecart_mini=3)
         ecart_fc, ref_fc = ecart_normalise(fc, hist_fc, ecart_mini=1)
 
-        note_vfc = pourcentage(ecart_vfc)        # VFC plus haute = mieux
-        note_fc = pourcentage(-ecart_fc)         # FC plus basse = mieux (d'où le "-")
-        score = (
-            POIDS["vfc"] * note_vfc + POIDS["fc"] * note_fc + POIDS["sommeil"] * sommeil
-        )
+        notes = {
+            "vfc": pourcentage(ecart_vfc),       # VFC plus haute = mieux
+            "fc": pourcentage(-ecart_fc),        # FC plus basse = mieux (d'où le "-")
+            "sommeil": sommeil,
+        }
+
+        # Respiration : seulement si on a la mesure et assez d'historique
+        hist_resp = [x[3] for x in avant if x[3] is not None]
+        ref_resp = None
+        if resp is not None and len(hist_resp) >= JOURS_MINIMUM:
+            # Garmin arrondit la respiration à 1 près : écart mini de 1 respiration/min
+            ecart_resp, ref_resp = ecart_normalise(resp, hist_resp, ecart_mini=1)
+            notes["respiration"] = pourcentage(-ecart_resp)   # plus haute = moins bien
+
+        total_poids = sum(POIDS[k] for k in notes)
+        score = sum(POIDS[k] * n for k, n in notes.items()) / total_poids
         score = round(min(max(score, 1), 99))
 
         con.execute(
-            "INSERT OR REPLACE INTO recuperation VALUES (?,?,?,?,?,?,?,?,?,?)",
-            (jour, score, couleur(score), vfc, round(ref_vfc, 1), round(note_vfc),
-             fc, round(ref_fc, 1), round(note_fc), sommeil),
+            "INSERT OR REPLACE INTO recuperation VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (jour, score, couleur(score), vfc, round(ref_vfc, 1), round(notes["vfc"]),
+             fc, round(ref_fc, 1), round(notes["fc"]), sommeil,
+             resp, round(ref_resp, 1) if ref_resp is not None else None,
+             round(notes["respiration"]) if "respiration" in notes else None),
         )
     con.commit()
 
@@ -130,6 +149,8 @@ def afficher(con: sqlite3.Connection, nb=10) -> None:
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     con = sqlite3.connect(BASE_DE_DONNEES)
+    import corps
+    corps.calculer(con)
     calculer(con)
     afficher(con)
     con.close()

@@ -6,3 +6,4 @@ tableau_de_bord.html
 .streamlit/secrets.toml
 __pycache__/
 .claude/
+.derniere_maj

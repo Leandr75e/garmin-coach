@@ -36,6 +36,7 @@ BASE_DE_DONNEES = DOSSIER / "garmin.db"
 # (C:\Users\<toi>\.garminconnect), PAS dans le projet. Ils évitent de retaper
 # le mot de passe à chaque fois. Le mot de passe lui-même n'est jamais enregistré.
 JETONS = Path.home() / ".garminconnect"
+DERNIERE_MAJ = DOSSIER / ".derniere_maj"   # sa date = dernière mise à jour réussie
 
 
 # --- 1. Connexion -------------------------------------------------------------
@@ -261,6 +262,12 @@ def main() -> None:
     else:
         sys.stdout.reconfigure(encoding="utf-8")  # pour bien afficher les accents sous Windows
 
+    # La tâche se lance à 20h, à l'ouverture de session et au déverrouillage du PC.
+    # Pour ne pas solliciter Garmin sans arrêt : au plus une fois toutes les 2 heures.
+    if auto and DERNIERE_MAJ.exists() and time.time() - DERNIERE_MAJ.stat().st_mtime < 2 * 3600:
+        print("Déjà mis à jour il y a moins de 2 heures : rien à faire.")
+        return
+
     nombres = [a for a in sys.argv[1:] if a.isdigit()]
     nb_jours = int(nombres[0]) if nombres else 7
 
@@ -322,6 +329,17 @@ def main() -> None:
         duree_txt = f"{duree // 60}h{duree % 60:02d}" if duree else "-"
         print(f"{jour:<12}{score or '-':>9}{duree_txt:>8}{vfc or '-':>6}{stress or '-':>8}{repos or '-':>10}")
 
+    # Tes réponses au QCM (en ligne) servent au calcul de l'effort : on les récupère d'abord
+    try:
+        import envoyer_en_ligne
+        envoyer_en_ligne.rapatrier(con)
+    except Exception as e:
+        print(f"\nRapatriement du QCM ✗ ({e})")
+
+    # Respiration, SpO2 et Body Battery (déjà inclus dans les données de sommeil)
+    import corps
+    corps.calculer(con)
+
     # Étape 2 : mise à jour du score de récupération
     import recuperation
     recuperation.calculer(con)
@@ -342,6 +360,7 @@ def main() -> None:
         envoyer_en_ligne.synchroniser(con)
     except Exception as e:
         print(f"\nEn ligne ✗ ({e})")
+    DERNIERE_MAJ.touch()
     con.close()
     print(f"\nDonnées enregistrées dans : {BASE_DE_DONNEES}")
 

@@ -27,7 +27,9 @@ BASE_LOCALE = DOSSIER / "garmin.db"
 SECRETS = DOSSIER / ".streamlit" / "secrets.toml"
 
 # Les tableaux envoyés en ligne (sans la colonne "brut", trop lourde et inutile pour l'app)
-TABLEAUX = ["sommeil", "vfc", "stress", "frequence_cardiaque", "activites", "recuperation", "effort"]
+TABLEAUX = ["sommeil", "vfc", "stress", "frequence_cardiaque", "activites", "recuperation", "effort", "corps"]
+# Les tableaux remplis depuis l'application (QCM, carnet de progression) : on les rapatrie
+TABLEAUX_APP = ["journal", "progression"]
 
 
 def adresse_en_ligne():
@@ -41,6 +43,20 @@ def adresse_en_ligne():
         if not url.startswith("postgres"):
             url = ""
     return url.strip() or None
+
+
+def rapatrier(con: sqlite3.Connection) -> None:
+    """Copie sur le PC ce que tu as rempli dans l'application (QCM, carnet)."""
+    url = adresse_en_ligne()
+    if not url:
+        return
+    en_ligne = create_engine(url)
+    for nom in TABLEAUX_APP:
+        if inspect(en_ligne).has_table(nom):
+            df = pd.read_sql(f"SELECT * FROM {nom}", en_ligne)
+            df.to_sql(nom, con, if_exists="replace", index=False)
+            print(f"En ligne : {len(df)} ligne(s) de « {nom} » rapatriée(s) ✓")
+    en_ligne.dispose()
 
 
 def synchroniser(con: sqlite3.Connection) -> None:
@@ -60,16 +76,14 @@ def synchroniser(con: sqlite3.Connection) -> None:
     # Verrouillage : personne ne peut lire ces tableaux via l'API publique de Supabase.
     # (L'application et ce script passent par l'accès "propriétaire", qui n'est pas concerné.)
     with en_ligne.begin() as c:
-        for nom in TABLEAUX + (["journal"] if inspect(en_ligne).has_table("journal") else []):
+        for nom in TABLEAUX + [n for n in TABLEAUX_APP if inspect(en_ligne).has_table(n)]:
             c.execute(text(f"ALTER TABLE {nom} ENABLE ROW LEVEL SECURITY"))
     print(f"\nEn ligne : {len(TABLEAUX)} tableaux envoyés et verrouillés ✓")
 
-    # 2) Rapatriement des réponses au QCM
-    if inspect(en_ligne).has_table("journal"):
-        journal = pd.read_sql("SELECT * FROM journal", en_ligne)
-        journal.to_sql("journal", con, if_exists="replace", index=False)
-        print(f"En ligne : {len(journal)} réponse(s) au QCM rapatriée(s) ✓")
     en_ligne.dispose()
+
+    # 2) Rapatriement de ce que tu as rempli dans l'application
+    rapatrier(con)
 
 
 if __name__ == "__main__":

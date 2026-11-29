@@ -32,7 +32,7 @@ import json
 import math
 import sqlite3
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 BASE_DE_DONNEES = Path(__file__).parent / "garmin.db"
@@ -42,8 +42,11 @@ ECHELLE = 175    # règle la conversion points -> 0-21 (plus grand = plus dur d'
 
 # Calisthénie (enregistrée "Musculation" sur la montre) : le cœur monte peu,
 # mais l'effort musculaire et tendineux est intense (planche, HSPU, OAHS...).
-# On compte donc au minimum ce nombre de points par minute de séance
-# (3 = comme si toute la séance était en zone 3). Mets 0 pour désactiver.
+#  - Si tu as noté l'effort ressenti (RPE, 1 à 10) dans le QCM du lendemain :
+#    points = minutes x RPE x POINTS_PAR_RPE  (méthode "session-RPE" de Foster,
+#    utilisée par les préparateurs physiques). RPE 6 = 3 points/min = zone 3.
+#  - Sinon : au minimum POINTS_MIN_CALISTHENIE points par minute (estimation).
+POINTS_PAR_RPE = 0.5
 POINTS_MIN_CALISTHENIE = 3
 
 # Effort conseillé selon ta récupération du matin (même principe que Whoop)
@@ -94,6 +97,15 @@ def calculer(con: sqlite3.Connection) -> None:
 
     fc_max = FC_MAX or con.execute("SELECT MAX(fc_max) FROM activites").fetchone()[0] or 190
 
+    # Effort ressenti noté dans le QCM : la réponse du jour J parle de la séance du jour J-1
+    rpe_du_jour = {}
+    try:
+        for jour_qcm, rpe in con.execute("SELECT jour, rpe_hier FROM journal WHERE rpe_hier IS NOT NULL"):
+            veille = (date.fromisoformat(jour_qcm) - timedelta(days=1)).isoformat()
+            rpe_du_jour[veille] = rpe
+    except sqlite3.OperationalError:
+        pass  # pas encore de QCM sur ce PC
+
     # Activités rangées par jour
     activites = {}
     for jour, brut in con.execute("SELECT jour, brut FROM activites"):
@@ -108,7 +120,9 @@ def calculer(con: sqlite3.Connection) -> None:
             points_cardio = sum((a.get(f"hrTimeInZone_{z}") or 0) / 60 * z for z in range(1, 6))
             if (a.get("activityType") or {}).get("typeKey") == "strength_training":
                 minutes_seance = (a.get("duration") or 0) / 60
-                points_cardio = max(points_cardio, minutes_seance * POINTS_MIN_CALISTHENIE)
+                rpe = rpe_du_jour.get(jour)
+                par_minute = rpe * POINTS_PAR_RPE if rpe else POINTS_MIN_CALISTHENIE
+                points_cardio = max(points_cardio, minutes_seance * par_minute)
             points_act += points_cardio
 
         # 2) Points pendant le reste de la journée (relevés toutes les 2 minutes)
