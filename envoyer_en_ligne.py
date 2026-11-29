@@ -18,6 +18,7 @@ import sqlite3
 import sys
 import tomllib
 from pathlib import Path
+from uuid import UUID
 
 import pandas as pd
 from sqlalchemy import create_engine, inspect, text
@@ -43,6 +44,40 @@ def adresse_en_ligne():
         if not url.startswith("postgres"):
             url = ""
     return url.strip() or None
+
+
+def proprietaire():
+    """L'identifiant de TON compte de connexion Supabase (rangé dans secrets.toml)."""
+    if not SECRETS.exists():
+        return None
+    secrets = tomllib.loads(SECRETS.read_text(encoding="utf-8"))
+    valeur = secrets.get("en_ligne", {}).get("proprietaire")
+    return str(UUID(valeur)) if valeur else None   # UUID() vérifie que c'est bien un identifiant
+
+
+def securiser(en_ligne) -> None:
+    """Verrouille les tableaux en ligne.
+
+    - Personne d'anonyme ne peut rien lire (RLS activé, aucun droit pour "anon").
+    - Seul TON compte (connecté dans l'application téléphone) peut lire les données
+      de la montre, et lire/écrire le QCM et le carnet.
+    Le PC, lui, utilise l'accès "propriétaire" de la base, qui n'est pas concerné.
+    À refaire après chaque envoi, car l'envoi recrée les tableaux.
+    """
+    uid = proprietaire()
+    with en_ligne.begin() as c:
+        for nom in TABLEAUX + [n for n in TABLEAUX_APP if inspect(en_ligne).has_table(n)]:
+            ecriture = nom in TABLEAUX_APP
+            c.execute(text(f"ALTER TABLE {nom} ENABLE ROW LEVEL SECURITY"))
+            c.execute(text(f"REVOKE ALL ON {nom} FROM anon"))
+            c.execute(text(f"DROP POLICY IF EXISTS proprietaire ON {nom}"))
+            if not uid:
+                continue  # pas encore de compte : tout reste fermé
+            c.execute(text(f"GRANT {'SELECT, INSERT, UPDATE' if ecriture else 'SELECT'} ON {nom} TO authenticated"))
+            condition = f"(auth.uid() = '{uid}'::uuid)"
+            c.execute(text(
+                f"CREATE POLICY proprietaire ON {nom} FOR {'ALL' if ecriture else 'SELECT'} TO authenticated "
+                f"USING {condition}" + (f" WITH CHECK {condition}" if ecriture else "")))
 
 
 def rapatrier(con: sqlite3.Connection) -> None:
@@ -73,11 +108,7 @@ def synchroniser(con: sqlite3.Connection) -> None:
         df = pd.read_sql(f"SELECT {', '.join(colonnes)} FROM {nom}", con)
         df.to_sql(nom, en_ligne, if_exists="replace", index=False)
 
-    # Verrouillage : personne ne peut lire ces tableaux via l'API publique de Supabase.
-    # (L'application et ce script passent par l'accès "propriétaire", qui n'est pas concerné.)
-    with en_ligne.begin() as c:
-        for nom in TABLEAUX + [n for n in TABLEAUX_APP if inspect(en_ligne).has_table(n)]:
-            c.execute(text(f"ALTER TABLE {nom} ENABLE ROW LEVEL SECURITY"))
+    securiser(en_ligne)
     print(f"\nEn ligne : {len(TABLEAUX)} tableaux envoyés et verrouillés ✓")
 
     en_ligne.dispose()

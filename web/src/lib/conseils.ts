@@ -1,0 +1,144 @@
+/**
+ * Les règles de conseils (même logique que conseils.py côté PC).
+ * Chaque règle regarde tes chiffres (montre) et ton QCM du jour, et ajoute un conseil si elle s'applique.
+ * Conseils de coach, pas un avis médical.
+ */
+import type { Couleur, Journal, Recup } from './types'
+
+export type Niveau = '🛑' | '⚠️' | '💡' | '✅'
+export interface Conseil { niveau: Niveau; texte: string }
+export interface Historique {
+  vfc: number[]; vfcRef: number[]
+  rpe: (number | null)[]
+  douleurs: string[][]
+  sommeilMin: number | null
+  charge: number[]
+  spo2Min: number | null
+}
+
+const EFFORT_CONSEILLE: Record<Couleur, [number, number]> = { '🟢': [14, 18], '🟡': [10, 14], '🔴': [0, 10] }
+const ARTICULATIONS_CALI = new Set(['poignets', 'coudes', 'épaules'])
+
+export const listeDouleurs = (t: string | null | undefined) => (t || '').split(',').filter(Boolean)
+
+/** Charge des 7 derniers jours / moyenne des 28 derniers jours (null si pas assez d'historique) */
+export function rapportCharge(charge: number[]): number | null {
+  const c = charge.slice(-28).filter((x) => x != null)
+  if (c.length < 21) return null
+  const chronique = c.reduce((a, b) => a + b, 0) / c.length
+  const s7 = c.slice(-7)
+  const aigue = s7.reduce((a, b) => a + b, 0) / s7.length
+  return chronique ? aigue / chronique : null
+}
+
+export function genererConseils(recup: Recup | null, qcm: Journal | null, h: Historique) {
+  const conseils: Conseil[] = []
+  const couleur: Couleur = recup?.couleur ?? '🟡'
+  let [effortMin, effortMax] = EFFORT_CONSEILLE[couleur]
+  const plafonner = (maxi: number) => {
+    effortMax = Math.min(effortMax, maxi)
+    effortMin = Math.min(effortMin, Math.max(0, effortMax - 4))
+  }
+  const ajouter = (niveau: Niveau, texte: string) => conseils.push({ niveau, texte })
+
+  // Base : la récupération du matin
+  if (!recup) ajouter('💡', "Pas encore de score de récupération pour aujourd'hui (synchronise ta montre, puis allume ton PC).")
+  else if (couleur === '🟢') ajouter('✅', `Récupération ${recup.score} % : ton corps est prêt. Bonne journée pour une séance exigeante (planche, OAHS, volume).`)
+  else if (couleur === '🟡') ajouter('💡', `Récupération ${recup.score} % : séance technique ou volume modéré, garde de la marge.`)
+  else ajouter('⚠️', `Récupération ${recup.score} % : privilégie repos, mobilité ou une séance très légère.`)
+
+  const q: Partial<Journal> = qcm ?? {}
+
+  if (q.malade) {
+    plafonner(4)
+    ajouter('🛑', "Tu te sens malade : repos complet. S'entraîner malade retarde la guérison et peut être risqué pour le cœur (surtout avec de la fièvre).")
+  }
+
+  const verres = q.alcool_verres ?? 0
+  if (q.nuit_blanche) {
+    plafonner(8)
+    ajouter('🛑', "Nuit blanche : pas d'effort intense aujourd'hui. Coordination et force sont en baisse, le risque de blessure augmente (chutes en handstand notamment).")
+  }
+  if (verres >= 3) {
+    plafonner(10)
+    ajouter('⚠️', `${verres} verres hier : l'alcool fait chuter la VFC pendant 1 à 3 jours chez beaucoup de gens. Hydrate-toi et reste sur du léger.`)
+  } else if (verres > 0) {
+    ajouter('💡', "Un peu d'alcool hier : surveille ta VFC des prochains jours, l'outil apprendra ton profil.")
+  }
+  if (q.boisson_energisante && (verres > 0 || q.nuit_blanche))
+    ajouter('⚠️', 'Alcool + boisson énergisante : un mélange qui fatigue le cœur et masque la fatigue. Évite tout effort intense tant que tu ne te sens pas parfaitement bien.')
+
+  const jeune = q.jeune_heures ?? 0
+  if (jeune >= 16) {
+    plafonner(13)
+    ajouter('⚠️', `${jeune} h de jeûne : pas d'effort long ou intense à jeun. Mange au moins 2 h avant une grosse séance.`)
+  }
+
+  const douleurs = new Set(listeDouleurs(q.douleurs))
+  const intensite = q.douleur_intensite ?? 0
+  if (douleurs.size && intensite > 0) {
+    const zones = [...douleurs].sort().join(', ')
+    if (intensite >= 7) {
+      plafonner(8)
+      ajouter('🛑', `Douleur forte (${intensite}/10 : ${zones}) : ne charge pas cette zone aujourd'hui. Si ça dure plus de quelques jours, consulte un médecin ou un kiné.`)
+    } else if (intensite >= 4) {
+      const cali = [...douleurs].filter((d) => ARTICULATIONS_CALI.has(d)).sort()
+      if (cali.length) ajouter('⚠️', `Gêne aux ${cali.join(', ')} (${intensite}/10) : pas de planche ni de handstand en charge maximale. Fais de la mobilité et du travail léger.`)
+      else ajouter('⚠️', `Gêne (${zones}, ${intensite}/10) : adapte ta séance pour ménager cette zone.`)
+    }
+    for (const zone of douleurs) {
+      const jours = h.douleurs.slice(-4).filter((d) => d.includes(zone)).length
+      if (jours >= 3) ajouter('🛑', `Douleur aux ${zone} signalée ${jours + 1} jours de suite : ce n'est plus de la simple courbature. Allège nettement et consulte si ça ne passe pas.`)
+    }
+  }
+
+  if (q.energie != null && q.energie <= 2 && couleur === '🟢')
+    ajouter('💡', "La montre dit « vert » mais tu te sens à plat : écoute ton ressenti, commence la séance et arrête-toi si ça ne vient pas.")
+  if (q.moral != null && q.moral <= 2)
+    ajouter('💡', 'Moral ou stress difficile : une séance courte et agréable peut aider, mais ne te force pas sur les records.')
+
+  const rpe = h.rpe.slice(-3).filter((r): r is number => !!r)
+  if (rpe.length >= 2 && rpe.slice(-2).every((r) => r >= 8)) {
+    plafonner(12)
+    ajouter('⚠️', "Deux séances très dures d'affilée (effort ressenti ≥ 8/10) : place une séance légère ou technique aujourd'hui.")
+  }
+
+  let sous = 0
+  for (let i = h.vfc.length - 1; i >= 0; i--) {
+    if (h.vfc[i] == null || h.vfcRef[i] == null || h.vfc[i] >= h.vfcRef[i]) break
+    sous++
+  }
+  if (sous >= 5) ajouter('⚠️', `Ta VFC est sous ton habitude depuis ${sous} jours : fatigue accumulée. Une semaine plus légère t'aiderait à repartir.`)
+
+  const ratio = rapportCharge(h.charge)
+  if (ratio != null) {
+    const r = ratio.toFixed(1).replace('.', ',')
+    if (ratio >= 1.5) {
+      plafonner(12)
+      ajouter('⚠️', `Charge de la semaine ${r}× plus élevée que ta moyenne du mois : tu montes trop vite. Allège quelques jours, tes tendons ont besoin de suivre.`)
+    } else if (ratio >= 1.3) {
+      ajouter('💡', `Charge de la semaine en hausse (${r}× ta moyenne du mois) : ok ponctuellement, mais pas plusieurs semaines de suite.`)
+    } else if (ratio <= 0.6) {
+      ajouter('💡', `Semaine bien plus légère que d'habitude (${r}×) : parfait pour récupérer, reprends ensuite progressivement.`)
+    }
+  }
+
+  if (recup?.respiration != null && recup.respiration_reference != null) {
+    const hausse = recup.respiration - recup.respiration_reference
+    if (hausse >= 1.5) ajouter('⚠️', `Respiration de la nuit plus rapide que d'habitude (+${hausse.toFixed(1).replace('.', ',')}/min) : possible début de maladie ou grosse fatigue. Surveille comment tu te sens et reste léger.`)
+  }
+
+  if (h.spo2Min != null && h.spo2Min < 85)
+    ajouter('💡', `Ton oxygène est descendu à ${Math.round(h.spo2Min)} % cette nuit. Si ça se répète souvent, parles-en à un médecin (ronflements, apnées...).`)
+
+  if (h.sommeilMin != null && h.sommeilMin < 360) {
+    plafonner(12)
+    ajouter('⚠️', `Nuit courte (${Math.floor(h.sommeilMin / 60)}h${String(h.sommeilMin % 60).padStart(2, '0')}) : séance raccourcie, et une sieste de 20 min si possible.`)
+  }
+
+  if (!qcm) ajouter('💡', 'Remplis le QCM du jour pour des conseils plus précis.')
+
+  const ordre: Record<Niveau, number> = { '🛑': 0, '⚠️': 1, '💡': 2, '✅': 3 }
+  conseils.sort((a, b) => ordre[a.niveau] - ordre[b.niveau])
+  return { effortMin, effortMax, conseils }
+}
