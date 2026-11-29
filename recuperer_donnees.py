@@ -1,0 +1,350 @@
+"""
+Garmin Coach - Étape 1 : récupérer les données de la montre.
+
+Ce script :
+  1. se connecte à Garmin Connect (mot de passe demandé la 1re fois seulement),
+  2. récupère sommeil, VFC (HRV), stress et fréquence cardiaque,
+  3. les enregistre dans une base de données locale : garmin.db
+
+Utilisation (dans un terminal ouvert dans ce dossier) :
+    .venv\\Scripts\\python recuperer_donnees.py        -> les 7 derniers jours
+    .venv\\Scripts\\python recuperer_donnees.py 30     -> les 30 derniers jours
+    .venv\\Scripts\\pythonw recuperer_donnees.py 3 --auto
+        -> mode automatique (utilisé par la tâche planifiée) : aucune fenêtre,
+           aucune question, tout est écrit dans journal.txt
+"""
+
+import getpass
+import json
+import sqlite3
+import sys
+import time
+from datetime import date, timedelta
+from pathlib import Path
+
+from garminconnect import (
+    Garmin,
+    GarminConnectAuthenticationError,
+    GarminConnectConnectionError,
+    GarminConnectTooManyRequestsError,
+)
+
+# --- Réglages -----------------------------------------------------------------
+DOSSIER = Path(__file__).parent
+BASE_DE_DONNEES = DOSSIER / "garmin.db"
+# Les "jetons" de connexion sont rangés dans ton dossier utilisateur
+# (C:\Users\<toi>\.garminconnect), PAS dans le projet. Ils évitent de retaper
+# le mot de passe à chaque fois. Le mot de passe lui-même n'est jamais enregistré.
+JETONS = Path.home() / ".garminconnect"
+
+
+# --- 1. Connexion -------------------------------------------------------------
+def se_connecter(auto: bool = False) -> Garmin:
+    # Essai 1 : réutiliser une connexion déjà enregistrée
+    if (JETONS / "garmin_tokens.json").exists():
+        try:
+            client = Garmin()
+            client.login(str(JETONS))
+            print("Connecté grâce à la session enregistrée.")
+            return client
+        except Exception:
+            print("Session expirée, il faut se reconnecter.")
+
+    # En mode automatique, personne n'est là pour taper le mot de passe
+    if auto:
+        raise GarminConnectAuthenticationError(
+            "Session expirée : relance le script à la main une fois pour te reconnecter."
+        )
+
+    # Essai 2 : demander e-mail + mot de passe
+    print("\n=== Connexion à Garmin Connect ===")
+    email = input("Ton e-mail Garmin : ").strip()
+    mot_de_passe = getpass.getpass("Ton mot de passe (rien ne s'affiche, c'est normal) : ")
+
+    client = Garmin(
+        email=email,
+        password=mot_de_passe,
+        prompt_mfa=lambda: input("Code de vérification reçu par e-mail/SMS : ").strip(),
+    )
+    client.login(str(JETONS))
+    print("Connexion réussie ! Session enregistrée pour les prochaines fois.")
+    return client
+
+
+# --- 2. Base de données -------------------------------------------------------
+def preparer_base(con: sqlite3.Connection) -> None:
+    """Crée les tableaux (une ligne = un jour). `brut` garde toutes les données
+    reçues de Garmin, au cas où on en aurait besoin plus tard."""
+    con.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS sommeil (
+            jour TEXT PRIMARY KEY,
+            score INTEGER,
+            duree_totale_min INTEGER,
+            profond_min INTEGER,
+            leger_min INTEGER,
+            paradoxal_min INTEGER,
+            eveille_min INTEGER,
+            coucher TEXT,
+            lever TEXT,
+            brut TEXT
+        );
+        CREATE TABLE IF NOT EXISTS vfc (
+            jour TEXT PRIMARY KEY,
+            moyenne_nuit_ms REAL,
+            moyenne_7j_ms REAL,
+            pic_5min_ms REAL,
+            statut TEXT,
+            zone_basse_ms REAL,
+            zone_haute_ms REAL,
+            brut TEXT
+        );
+        CREATE TABLE IF NOT EXISTS stress (
+            jour TEXT PRIMARY KEY,
+            moyen INTEGER,
+            max INTEGER,
+            brut TEXT
+        );
+        CREATE TABLE IF NOT EXISTS frequence_cardiaque (
+            jour TEXT PRIMARY KEY,
+            repos_bpm INTEGER,
+            min_bpm INTEGER,
+            max_bpm INTEGER,
+            repos_moyenne_7j_bpm INTEGER,
+            brut TEXT
+        );
+        CREATE TABLE IF NOT EXISTS activites (
+            id INTEGER PRIMARY KEY,      -- numéro unique Garmin de l'activité
+            jour TEXT,
+            debut TEXT,
+            type TEXT,                   -- running, strength_training, soccer...
+            nom TEXT,
+            duree_min REAL,
+            distance_km REAL,
+            fc_moy INTEGER,
+            fc_max INTEGER,
+            calories INTEGER,
+            effet_aerobie REAL,          -- "Training Effect" de 0 à 5
+            effet_anaerobie REAL,
+            charge REAL,                 -- charge d'entraînement Garmin
+            zone1_min REAL, zone2_min REAL, zone3_min REAL, zone4_min REAL, zone5_min REAL,
+            series INTEGER,              -- musculation
+            repetitions INTEGER,
+            body_battery_diff INTEGER,   -- énergie dépensée selon Garmin
+            brut TEXT
+        );
+        """
+    )
+
+
+def enregistrer_activites(client: Garmin, con: sqlite3.Connection, debut: str, fin: str) -> int:
+    activites = client.get_activities_by_date(debut, fin) or []
+    for a in activites:
+        distance = a.get("distance")
+        con.execute(
+            "INSERT OR REPLACE INTO activites VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                a.get("activityId"),
+                (a.get("startTimeLocal") or "")[:10],
+                a.get("startTimeLocal"),
+                (a.get("activityType") or {}).get("typeKey"),
+                a.get("activityName"),
+                round(a["duration"] / 60, 1) if a.get("duration") else None,
+                round(distance / 1000, 2) if distance else None,
+                a.get("averageHR"),
+                a.get("maxHR"),
+                a.get("calories"),
+                a.get("aerobicTrainingEffect"),
+                a.get("anaerobicTrainingEffect"),
+                a.get("activityTrainingLoad"),
+                *[
+                    round(a[f"hrTimeInZone_{z}"] / 60, 1) if a.get(f"hrTimeInZone_{z}") else None
+                    for z in range(1, 6)
+                ],
+                a.get("totalSets"),
+                a.get("totalReps"),
+                a.get("differenceBodyBattery"),
+                json.dumps(a),
+            ),
+        )
+    con.commit()
+    return len(activites)
+
+
+def minutes(secondes):
+    return round(secondes / 60) if secondes is not None else None
+
+
+def heure_locale(timestamp_ms):
+    """Garmin donne l'heure en millisecondes -> on la convertit en texte lisible."""
+    if timestamp_ms is None:
+        return None
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(timestamp_ms / 1000, tz=timezone.utc).strftime("%Y-%m-%d %H:%M")
+
+
+def enregistrer_jour(client: Garmin, con: sqlite3.Connection, jour: str) -> None:
+    # Sommeil
+    s = client.get_sleep_data(jour) or {}
+    d = s.get("dailySleepDTO") or {}
+    if d.get("sleepTimeSeconds"):
+        con.execute(
+            "INSERT OR REPLACE INTO sommeil VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (
+                jour,
+                ((d.get("sleepScores") or {}).get("overall") or {}).get("value"),
+                minutes(d.get("sleepTimeSeconds")),
+                minutes(d.get("deepSleepSeconds")),
+                minutes(d.get("lightSleepSeconds")),
+                minutes(d.get("remSleepSeconds")),
+                minutes(d.get("awakeSleepSeconds")),
+                heure_locale(d.get("sleepStartTimestampLocal")),
+                heure_locale(d.get("sleepEndTimestampLocal")),
+                json.dumps(s),
+            ),
+        )
+
+    # VFC (variabilité de la fréquence cardiaque = HRV)
+    h = client.get_hrv_data(jour) or {}
+    r = h.get("hrvSummary") or {}
+    if r:
+        base = r.get("baseline") or {}
+        con.execute(
+            "INSERT OR REPLACE INTO vfc VALUES (?,?,?,?,?,?,?,?)",
+            (
+                jour,
+                r.get("lastNightAvg"),
+                r.get("weeklyAvg"),
+                r.get("lastNight5MinHigh"),
+                r.get("status"),
+                base.get("balancedLow"),
+                base.get("balancedUpper"),
+                json.dumps(h),
+            ),
+        )
+
+    # Stress
+    st = client.get_stress_data(jour) or {}
+    if st.get("avgStressLevel") is not None:
+        con.execute(
+            "INSERT OR REPLACE INTO stress VALUES (?,?,?,?)",
+            (jour, st.get("avgStressLevel"), st.get("maxStressLevel"), json.dumps(st)),
+        )
+
+    # Fréquence cardiaque
+    fc = client.get_heart_rates(jour) or {}
+    if fc.get("restingHeartRate") or fc.get("maxHeartRate"):
+        con.execute(
+            "INSERT OR REPLACE INTO frequence_cardiaque VALUES (?,?,?,?,?,?)",
+            (
+                jour,
+                fc.get("restingHeartRate"),
+                fc.get("minHeartRate"),
+                fc.get("maxHeartRate"),
+                fc.get("lastSevenDaysAvgRestingHeartRate"),
+                json.dumps(fc),
+            ),
+        )
+    con.commit()
+
+
+# --- 3. Programme principal ---------------------------------------------------
+def main() -> None:
+    # Mode automatique (tâche planifiée Windows) : "--auto" dans la commande.
+    # Tout ce qui s'affiche normalement est alors écrit dans journal.txt.
+    auto = "--auto" in sys.argv
+    if auto:
+        journal = open(DOSSIER / "journal.txt", "a", encoding="utf-8")
+        sys.stdout = sys.stderr = journal
+        from datetime import datetime
+        print(f"\n===== Mise à jour automatique du {datetime.now():%Y-%m-%d %H:%M} =====")
+    else:
+        sys.stdout.reconfigure(encoding="utf-8")  # pour bien afficher les accents sous Windows
+
+    nombres = [a for a in sys.argv[1:] if a.isdigit()]
+    nb_jours = int(nombres[0]) if nombres else 7
+
+    try:
+        client = se_connecter(auto)
+    except GarminConnectAuthenticationError as e:
+        if auto:
+            print(f"\n{e}")
+        else:
+            print("\nE-mail ou mot de passe incorrect. Relance le script pour réessayer.")
+        return
+    except GarminConnectTooManyRequestsError:
+        print("\nGarmin bloque temporairement (trop d'essais). Réessaie dans 1 heure.")
+        return
+    except GarminConnectConnectionError as e:
+        if "429" in str(e) or "403" in str(e):
+            print("\nGarmin bloque temporairement les connexions depuis ton réseau"
+                  " (ce n'est PAS ton mot de passe). Attends quelques heures avant de réessayer.")
+        else:
+            print(f"\nProblème de connexion à Garmin : {e}")
+        return
+
+    con = sqlite3.connect(BASE_DE_DONNEES)
+    preparer_base(con)
+
+    print(f"\nRécupération des {nb_jours} derniers jours...")
+    for i in range(nb_jours):
+        jour = (date.today() - timedelta(days=i)).isoformat()
+        try:
+            enregistrer_jour(client, con, jour)
+            print(f"  {jour} ✓")
+        except Exception as e:
+            print(f"  {jour} ✗ ({e})")
+        time.sleep(0.5)  # petite pause pour ne pas surcharger Garmin
+
+    # Activités / entraînements (une seule demande pour toute la période)
+    try:
+        debut = (date.today() - timedelta(days=nb_jours - 1)).isoformat()
+        n = enregistrer_activites(client, con, debut, date.today().isoformat())
+        print(f"  Activités : {n} enregistrée(s) ✓")
+    except Exception as e:
+        print(f"  Activités ✗ ({e})")
+
+    # Petit résumé de ce qui est dans la base
+    print("\n=== Résumé (5 derniers jours) ===")
+    lignes = con.execute(
+        """
+        SELECT s.jour, s.score, s.duree_totale_min, v.moyenne_nuit_ms,
+               st.moyen, f.repos_bpm
+        FROM sommeil s
+        LEFT JOIN vfc v ON v.jour = s.jour
+        LEFT JOIN stress st ON st.jour = s.jour
+        LEFT JOIN frequence_cardiaque f ON f.jour = s.jour
+        ORDER BY s.jour DESC LIMIT 5
+        """
+    ).fetchall()
+    print(f"{'Jour':<12}{'Sommeil':>9}{'Durée':>8}{'VFC':>6}{'Stress':>8}{'FC repos':>10}")
+    for jour, score, duree, vfc, stress, repos in lignes:
+        duree_txt = f"{duree // 60}h{duree % 60:02d}" if duree else "-"
+        print(f"{jour:<12}{score or '-':>9}{duree_txt:>8}{vfc or '-':>6}{stress or '-':>8}{repos or '-':>10}")
+
+    # Étape 2 : mise à jour du score de récupération
+    import recuperation
+    recuperation.calculer(con)
+    recuperation.afficher(con, nb=5)
+
+    # Étape 3 : mise à jour de l'effort du jour
+    import effort
+    effort.calculer(con)
+    effort.afficher(con, nb=5)
+
+    # Étape 4 : mise à jour du tableau de bord (tableau_de_bord.html)
+    import tableau_de_bord
+    print(f"\nTableau de bord mis à jour : {tableau_de_bord.generer(con)}")
+
+    # Étape 5 : envoi vers la base en ligne (pour l'application sur téléphone)
+    try:
+        import envoyer_en_ligne
+        envoyer_en_ligne.synchroniser(con)
+    except Exception as e:
+        print(f"\nEn ligne ✗ ({e})")
+    con.close()
+    print(f"\nDonnées enregistrées dans : {BASE_DE_DONNEES}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,8 @@
+# Ne JAMAIS mettre en ligne : tes données de santé, tes mots de passe, l'environnement Python
+.venv/
+garmin.db
+journal.txt
+tableau_de_bord.html
+.streamlit/secrets.toml
+__pycache__/
+.claude/
