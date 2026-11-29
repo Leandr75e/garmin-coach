@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
 import { listeDouleurs } from '../lib/conseils'
-import { aujourdhui } from '../lib/dates'
+import { aujourdhui, decaler } from '../lib/dates'
 import type { Donnees, Journal } from '../lib/types'
 
 const ENERGIE = ['🪫', '😴', '😐', '🙂', '⚡']
@@ -38,8 +38,11 @@ function Compteur({ valeur, changer, max, pas = 1 }: { valeur: number; changer: 
 export function Qcm({ d, enregistrer }: { d: Donnees; enregistrer: (j: Journal) => Promise<void> }) {
   const jour = aujourdhui()
   const existant = d.journal.find((j) => j.jour === jour)
+  // Séance d'hier faite avec le mode séance : on pré-remplit le type et l'effort ressenti
+  const seanceHier = d.seances.filter((s) => s.jour === decaler(jour, -1)).at(-1)
+  const typeHier = seanceHier ? (seanceHier.cle.startsWith('planche') ? 'planche' : seanceHier.cle.startsWith('oah') ? 'OAHS / handstand' : 'autre') : 'aucune'
   const [q, setQ] = useState<Journal>(existant ?? {
-    jour, energie: 3, moral: 3, douleurs: '', douleur_intensite: 0, seance_hier: 'aucune', rpe_hier: 6,
+    jour, energie: 3, moral: 3, douleurs: '', douleur_intensite: 0, seance_hier: typeHier, rpe_hier: seanceHier?.rpe ?? 6,
     alcool_verres: 0, boisson_energisante: 0, nuit_blanche: 0, cafeine_tard: 0, ecran_tard: 0, repas_tard: 0,
     jeune_heures: 0, malade: 0, note: '',
   })

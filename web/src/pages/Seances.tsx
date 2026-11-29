@@ -1,48 +1,188 @@
-import { motion } from 'motion/react'
-import { dateLongue, decaler, nb } from '../lib/dates'
-import type { Donnees } from '../lib/types'
+import { useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { COULEURS } from '../components/Anneau'
+import { EN_COURS, ModeSeance, type SeanceEnCours } from '../components/ModeSeance'
+import { listeDouleurs } from '../lib/conseils'
+import { aujourdhui, dateLongue, decaler, lundi, nb } from '../lib/dates'
+import { analyseDuJour } from '../lib/jour'
+import { adapter, etapes, HORAIRES, minSec, NOTE_JOUR, PLANNING, SEANCES, texteCible } from '../lib/programme'
+import type { Donnees, Progression, SeanceFaite, SerieFaite } from '../lib/types'
+import { vibrer } from '../lib/vibrer'
 
-const ICONE: Record<string, string> = {
-  strength_training: '🤸', running: '🏃', soccer: '⚽', cycling: '🚴', walking: '🚶', hiking: '🥾', swimming: '🏊',
-}
-const nomType = (t: string) => (t === 'strength_training' ? 'Calisthénie' : t === 'running' ? 'Course' : t === 'soccer' ? 'Foot' : t.replace(/_/g, ' '))
+const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
+const ICONE: Record<string, string> = { strength_training: '🤸', running: '🏃', soccer: '⚽', cycling: '🚴', walking: '🚶', hiking: '🥾' }
+const NIVEAU = {
+  complete: { txt: 'Séance complète', c: 'var(--green)' },
+  allegee: { txt: 'Séance allégée', c: 'var(--yellow)' },
+  remplacee: { txt: 'Remplacée par de la récup', c: 'var(--red)' },
+} as const
 
-export function Seances({ d }: { d: Donnees }) {
-  const seances = d.activites.filter((a) => a.type !== 'meditation').sort((a, b) => b.debut.localeCompare(a.debut)).slice(0, 30)
-  // L'effort ressenti est noté dans le QCM du lendemain
-  const qcmDuLendemain = (jour: string) => d.journal.find((j) => j.jour === decaler(jour, 1))
+const lireLocal = <T,>(cle: string): T | null => { try { const t = localStorage.getItem(cle); return t ? JSON.parse(t) : null } catch { return null } }
+
+export function Seances({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: SeanceFaite, c: Progression[]) => Promise<void> }) {
+  const jour = aujourdhui()
+  const jsem = new Date(jour + 'T12:00').getDay()
+  const cleSemaine = `garmin-coach-plan-${lundi(jour)}`
+  const a = analyseDuJour(d)
+
+  // Plan B proposé tout seul le dimanche après une soirée ou un run nocturne
+  const runNocturne = d.activites.some((x) => x.type === 'running' &&
+    ((x.jour === decaler(jour, -1) && x.debut.slice(11, 13) >= '20') || (x.jour === jour && x.debut.slice(11, 13) < '07')))
+  const planAuto: 'A' | 'B' = jsem === 0 && (a.qcm?.nuit_blanche || (a.qcm?.alcool_verres ?? 0) > 0 || runNocturne) ? 'B' : 'A'
+  const [plan, setPlanState] = useState<'A' | 'B'>(lireLocal<'A' | 'B'>(cleSemaine) ?? planAuto)
+  const setPlan = (p: 'A' | 'B') => { vibrer(); setPlanState(p); try { localStorage.setItem(cleSemaine, JSON.stringify(p)) } catch { /* rien */ } }
+
+  const [enCours, setEnCours] = useState<SeanceEnCours | null>(null)
+  const [aReprendre, setAReprendre] = useState<SeanceEnCours | null>(lireLocal<SeanceEnCours>(EN_COURS))
+  const [ouvert, setOuvert] = useState<string | null>(null)
+
+  const cleDuJour = PLANNING[plan][jsem]
+  const douleurCali = (a.qcm?.douleur_intensite ?? 0) >= 4 && listeDouleurs(a.qcm?.douleurs).some((z) => ['poignets', 'coudes', 'épaules'].includes(z))
+  const adaptation = cleDuJour ? adapter(SEANCES[cleDuJour], {
+    couleur: a.recup?.couleur ?? null, effortMax: a.effortMax, douleurCali, planBDimanche: plan === 'B' && jsem === 0,
+  }) : null
+  const faiteAujourdhui = d.seances.filter((s) => s.jour === jour)
+
+  const commencer = () => {
+    if (!adaptation) return
+    vibrer([10, 30, 10])
+    setEnCours({ seance: adaptation.seance, plan, debut: new Date().toISOString(), idx: 0, resultats: [] })
+  }
+
+  const semaine = Array.from({ length: 7 }, (_, i) => decaler(lundi(jour), i))
+  const historique = [...d.seances].sort((x, y) => y.debut.localeCompare(x.debut)).slice(0, 15)
+  const activites = d.activites.filter((x) => x.type !== 'meditation').sort((x, y) => y.debut.localeCompare(x.debut)).slice(0, 15)
 
   return (
     <div>
-      <h1 className="page-title">Séances</h1>
-      <div className="page-sub">Tes 30 dernières activités</div>
-      {seances.length === 0 && <p className="muted">Aucune séance enregistrée.</p>}
-      {seances.map((a, i) => {
-        const q = qcmDuLendemain(a.jour)
-        const effort = d.effort.find((e) => e.jour === a.jour)
-        return (
-          <motion.div key={a.id} className="card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: Math.min(i, 10) * 0.04 }}>
-            <div className="list-item">
-              <div className="ico">{ICONE[a.type] ?? '🏅'}</div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="row">
-                  <strong style={{ textTransform: 'capitalize' }}>{q?.seance_hier && q.seance_hier !== 'aucune' ? q.seance_hier : nomType(a.type)}</strong>
-                  <span className="small muted">{a.debut.slice(11, 16)}</span>
-                </div>
-                <div className="small muted cap">{dateLongue(a.jour)}</div>
+      <AnimatePresence>
+        {enCours && <ModeSeance depart={enCours} d={d} enregistrer={sauverSeance} fermer={() => { setEnCours(null); setAReprendre(lireLocal(EN_COURS)) }} />}
+      </AnimatePresence>
+
+      <div className="row">
+        <h1 className="page-title">Séances</h1>
+        <div className="seg">
+          {(['A', 'B'] as const).map((p) => <button key={p} className={plan === p ? 'on' : ''} onClick={() => setPlan(p)}>Plan {p}</button>)}
+        </div>
+      </div>
+      <div className="page-sub">{plan === 'A' ? 'Week-end calme' : 'Soirée + run le samedi soir'}{planAuto === 'B' && plan === 'B' ? ' · proposé automatiquement' : ''}</div>
+
+      {aReprendre && !enCours && (
+        <motion.div className="advice warn" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ marginBottom: 12 }}>
+          <span className="icon">⏯️</span>
+          <div style={{ flex: 1 }}>
+            Séance en cours : <strong>{aReprendre.seance.nom}</strong> ({aReprendre.idx}/{etapes(aReprendre.seance).length} séries)
+            <div className="row" style={{ marginTop: 10, gap: 8 }}>
+              <button className="btn" style={{ padding: 10, fontSize: 14 }} onClick={() => setEnCours(aReprendre)}>Reprendre</button>
+              <button className="btn ghost" style={{ padding: 10, fontSize: 14 }} onClick={() => { localStorage.removeItem(EN_COURS); setAReprendre(null) }}>Abandonner</button>
+            </div>
+          </div>
+        </motion.div>
+      )}
+
+      {/* --- La séance du jour --- */}
+      {adaptation ? (
+        <motion.div className="card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}
+          style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${NIVEAU[adaptation.niveau].c} 14%, var(--card)), var(--card) 60%)`, padding: 18 }}>
+          <div className="small muted" style={{ letterSpacing: '.08em' }}>AUJOURD'HUI · {HORAIRES[jsem] || 'quand tu veux'}</div>
+          <div className="row" style={{ alignItems: 'flex-start', marginTop: 6 }}>
+            <h2 style={{ margin: 0, fontSize: 24, letterSpacing: '-0.02em' }}>{adaptation.seance.emoji} {adaptation.seance.nom}</h2>
+          </div>
+          <div className="chips" style={{ margin: '10px 0' }}>
+            <span className="badge" style={{ color: NIVEAU[adaptation.niveau].c }}>● {NIVEAU[adaptation.niveau].txt}</span>
+            <span className="badge">⏱ ~{adaptation.seance.duree} min</span>
+            <span className="badge">{etapes(adaptation.seance).length} séries</span>
+            {a.recup && <span className="badge" style={{ color: COULEURS[a.recup.couleur] }}>récup {a.recup.score} %</span>}
+          </div>
+          <p className="small" style={{ margin: '0 0 6px', lineHeight: 1.45 }}>{adaptation.seance.objectif}</p>
+          <p className="small muted" style={{ margin: '0 0 12px' }}>Pourquoi : {adaptation.raisons.join(' · ')}.</p>
+
+          {adaptation.seance.exercices.map((e, i) => (
+            <motion.div key={e.id} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.05 }}
+              onClick={() => setOuvert(ouvert === e.id ? null : e.id)} style={{ padding: '10px 0', borderTop: '1px solid var(--line)', cursor: 'pointer' }}>
+              <div className="row">
+                <span style={{ fontWeight: 600 }}>{e.nom}</span>
+                <span className="small muted" style={{ whiteSpace: 'nowrap' }}>{e.series} × {texteCible(e)}{e.parBras ? ' /bras' : ''}</span>
               </div>
+              <AnimatePresence>
+                {ouvert === e.id && (
+                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: 'hidden' }}>
+                    <p className="small muted" style={{ margin: '6px 0 0', lineHeight: 1.45 }}>{e.consigne} <br />Repos : {minSec(e.repos)}.</p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+          ))}
+
+          {faiteAujourdhui.length > 0 ? (
+            <div className="advice" style={{ marginTop: 12 }}><span className="icon">✅</span><span>Séance faite aujourd'hui. Bien joué ! Pense à t'étirer et à manger des protéines.</span></div>
+          ) : (
+            <motion.button className="btn" style={{ marginTop: 14 }} whileTap={{ scale: 0.97 }} onClick={commencer}>▶ Commencer la séance</motion.button>
+          )}
+        </motion.div>
+      ) : (
+        <motion.div className="card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} style={{ padding: 18 }}>
+          <div className="small muted" style={{ letterSpacing: '.08em' }}>AUJOURD'HUI</div>
+          <h2 style={{ margin: '6px 0', fontSize: 24 }}>😴 Repos</h2>
+          <p className="small muted" style={{ margin: 0 }}>{NOTE_JOUR[plan][jsem] || 'Repos complet.'} Le repos fait partie du programme : c'est là que tes tendons s'adaptent.</p>
+          <button className="btn ghost" style={{ marginTop: 14 }} onClick={() => { vibrer(); setEnCours({ seance: SEANCES.recup, plan, debut: new Date().toISOString(), idx: 0, resultats: [] }) }}>
+            🧘 Faire 20 min de récup active (facultatif)
+          </button>
+        </motion.div>
+      )}
+
+      {/* --- La semaine --- */}
+      <div className="section-title">Ma semaine · plan {plan}</div>
+      <div className="card" style={{ padding: '6px 16px' }}>
+        {semaine.map((j) => {
+          const js = new Date(j + 'T12:00').getDay()
+          const cle = PLANNING[plan][js]
+          const faite = d.seances.some((s) => s.jour === j) || d.activites.some((x) => x.jour === j && x.type === 'strength_training')
+          const passe = j < jour
+          return (
+            <div key={j} className="row" style={{ padding: '10px 0', borderBottom: js === 0 ? 'none' : '1px solid var(--line)', opacity: passe && !faite ? 0.45 : 1 }}>
+              <span style={{ width: 82, fontWeight: j === jour ? 800 : 500, color: j === jour ? 'var(--green)' : undefined }}>{JOURS[js]}</span>
+              <span className="small" style={{ flex: 1 }}>{cle ? `${SEANCES[cle].emoji} ${SEANCES[cle].nom.split(' · ')[0]}` : <span className="muted">{js === 6 && plan === 'B' ? '🌃 Soirée + run' : 'Repos'}</span>}</span>
+              <span className="small muted">{faite ? '✅' : cle ? HORAIRES[js] : ''}</span>
             </div>
-            <div className="chips" style={{ marginTop: 12 }}>
-              <span className="badge">⏱ {nb(a.duree_min)} min</span>
-              {a.distance_km ? <span className="badge">📍 {nb(a.distance_km, 1)} km</span> : null}
-              {a.fc_moy ? <span className="badge">❤️ {a.fc_moy} bpm moy · {a.fc_max} max</span> : null}
-              {q?.rpe_hier ? <span className="badge">💪 ressenti {q.rpe_hier}/10</span> : null}
-              {effort ? <span className="badge">🔥 effort du jour {nb(effort.score, 1)}/21</span> : null}
+          )
+        })}
+      </div>
+
+      {/* --- Historique --- */}
+      {historique.length > 0 && <>
+        <div className="section-title">Séances faites</div>
+        {historique.map((s) => {
+          const series: SerieFaite[] = (() => { try { return JSON.parse(s.details) } catch { return [] } })()
+          const garmin = d.activites.find((x) => x.jour === s.jour && x.type === 'strength_training')
+          return (
+            <div key={s.id} className="card">
+              <div className="row"><strong>{SEANCES[s.cle]?.emoji ?? '💪'} {s.nom}</strong><span className="small muted">{s.debut.slice(11, 16)}</span></div>
+              <div className="small muted cap">{dateLongue(s.jour)}</div>
+              <div className="chips" style={{ marginTop: 10 }}>
+                <span className="badge">⏱ {nb(s.duree_min)} min</span>
+                <span className="badge">✅ {series.length} séries</span>
+                {s.rpe && <span className="badge">💪 ressenti {s.rpe}/10</span>}
+                {garmin?.fc_moy && <span className="badge">❤️ {garmin.fc_moy} bpm moy</span>}
+              </div>
+              {s.note && <p className="small muted" style={{ marginBottom: 0 }}>📝 {s.note}</p>}
             </div>
-          </motion.div>
-        )
-      })}
+          )
+        })}
+      </>}
+
+      <div className="section-title">Activités de la montre</div>
+      {activites.map((x) => (
+        <div key={x.id} className="card" style={{ padding: 12 }}>
+          <div className="list-item">
+            <div className="ico">{ICONE[x.type] ?? '🏅'}</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="row"><strong>{x.type === 'strength_training' ? 'Calisthénie' : x.type === 'running' ? 'Course' : x.nom}</strong><span className="small muted">{x.debut.slice(11, 16)}</span></div>
+              <div className="small muted"><span className="cap" style={{ display: 'inline-block' }}>{dateLongue(x.jour)}</span> · {nb(x.duree_min)} min{x.distance_km ? ` · ${nb(x.distance_km, 1)} km` : ''}{x.fc_moy ? ` · ${x.fc_moy} bpm` : ''}</div>
+            </div>
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

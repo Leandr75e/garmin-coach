@@ -37,5 +37,13 @@ export interface Activite {
 export interface Donnees {
   recup: Recup[]; effort: Effort[]; sommeil: Sommeil[]; corps: Corps[]
   journal: Journal[]; progression: Progression[]; activites: Activite[]
+  seances: SeanceFaite[]
   chargeLe: string   // quand ces données ont été chargées
 }
+
+/** Une séance faite avec le mode séance (details = liste des séries, en JSON) */
+export interface SeanceFaite {
+  id: string; jour: string; cle: string; nom: string; plan: string; debut: string
+  duree_min: number; rpe: number | null; note: string | null; details: string
+}
+export interface SerieFaite { exo: string; nom: string; serie: number; bras: 'gauche' | 'droit' | null; valeur: number; unite: string }

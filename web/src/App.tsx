@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { Session } from '@supabase/supabase-js'
 import { Navigation, type Onglet } from './components/Navigation'
-import { chargerDonnees, donneesEnCache, enregistrerJournal, enregistrerProgression } from './lib/data'
+import { chargerDonnees, donneesEnCache, enregistrerJournal, enregistrerProgression, enregistrerSeance } from './lib/data'
 import { aujourdhui } from './lib/dates'
 import { MODE_DEMO, supabase } from './lib/supabase'
 import { vibrer } from './lib/vibrer'
-import type { Donnees, Journal, Progression } from './lib/types'
+import type { Donnees, Journal, Progression, SeanceFaite } from './lib/types'
 import { Aujourdhui } from './pages/Aujourdhui'
 import { Bilan } from './pages/Bilan'
 import { Connexion } from './pages/Connexion'
@@ -73,6 +73,25 @@ export default function App() {
     }
   }
 
+  const sauverSeance = async (s: SeanceFaite, carnet: Progression[]) => {
+    const enLigne = await enregistrerSeance(s)
+    // Le carnet se remplit tout seul (on garde le meilleur résultat du jour)
+    const ajouts: Progression[] = []
+    for (const p of carnet) {
+      const deja = d?.progression.find((x) => x.jour === p.jour && x.exercice === p.exercice)
+      const ligne = { ...p, valeur: Math.max(p.valeur, deja?.valeur ?? 0) }
+      ajouts.push(ligne)
+      try { await enregistrerProgression(ligne) } catch { /* hors ligne : ajouté au carnet plus tard à la main */ }
+    }
+    setD((x) => x && {
+      ...x,
+      seances: [...x.seances.filter((y) => y.id !== s.id), s],
+      progression: [...x.progression.filter((y) => !ajouts.some((a) => a.jour === y.jour && a.exercice === y.exercice)), ...ajouts],
+    })
+    vibrer([12, 40, 12])
+    afficher(enLigne ? '✓ Séance enregistrée' : '📴 Gardée sur le téléphone, envoi au retour du réseau')
+  }
+
   if (session === undefined) return null
   if (!connecte) return <div className="app"><Connexion /></div>
   if (!d) return <div className="app center"><motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1.2, ease: 'linear' }} style={{ fontSize: 40 }}>💚</motion.div></div>
@@ -89,7 +108,7 @@ export default function App() {
           <motion.div key={onglet} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
             {onglet === 'jour' && <Aujourdhui d={d} allerAuQcm={() => choisir('qcm')} />}
             {onglet === 'qcm' && <Qcm d={d} enregistrer={sauverJournal} />}
-            {onglet === 'seances' && <Seances d={d} />}
+            {onglet === 'seances' && <Seances d={d} sauverSeance={sauverSeance} />}
             {onglet === 'progres' && <Progres d={d} enregistrer={sauverProgression} />}
             {onglet === 'bilan' && <Bilan d={d} />}
           </motion.div>

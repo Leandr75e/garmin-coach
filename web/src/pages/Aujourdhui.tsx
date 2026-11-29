@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { motion } from 'motion/react'
 import { Anneau, COULEURS } from '../components/Anneau'
 import { Fiche } from '../components/Fiche'
+import { FicheJour } from '../components/FicheJour'
 import { JaugeEffort } from '../components/JaugeEffort'
 import { Metrique } from '../components/Metrique'
 import { genererConseils, listeDouleurs, rapportCharge } from '../lib/conseils'
@@ -39,6 +40,7 @@ function Barre({ nom, valeur, max = 100, couleur, detail, i = 0 }: { nom: string
 
 export function Aujourdhui({ d, allerAuQcm }: { d: Donnees; allerAuQcm: () => void }) {
   const [fiche, setFiche] = useState<'sommeil' | 'recup' | 'effort' | null>(null)
+  const [jourChoisi, setJourChoisi] = useState<string | null>(null)
   const ouvrir = (f: typeof fiche) => { vibrer(); setFiche(f) }
   const jour = aujourdhui()
   const recup = d.recup.find((r) => r.jour === jour) ?? null
@@ -105,7 +107,8 @@ export function Aujourdhui({ d, allerAuQcm }: { d: Donnees; allerAuQcm: () => vo
           const r = d.recup.find((x) => x.jour === j)
           const c = r ? COULEURS[r.couleur] : 'var(--card-2)'
           return (
-            <motion.div key={j} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}
+            <motion.button key={j} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}
+              whileTap={{ scale: 0.88 }} onClick={() => { vibrer(); setJourChoisi(j) }}
               style={{ textAlign: 'center', fontSize: 11, color: j === jour ? 'var(--text)' : 'var(--muted)', fontWeight: j === jour ? 700 : 500 }}>
               {LETTRES[new Date(j + 'T12:00').getDay()]}
               <div style={{ margin: '5px auto 0', width: 26, height: 26, borderRadius: 99, display: 'grid', placeItems: 'center',
@@ -113,7 +116,7 @@ export function Aujourdhui({ d, allerAuQcm }: { d: Donnees; allerAuQcm: () => vo
                 fontSize: 10, color: r ? c : 'var(--muted)', fontWeight: 700 }}>
                 {r ? r.score : '·'}
               </div>
-            </motion.div>
+            </motion.button>
           )
         })}
       </div>
@@ -179,6 +182,8 @@ export function Aujourdhui({ d, allerAuQcm }: { d: Donnees; allerAuQcm: () => vo
       <p className="small muted" style={{ textAlign: 'center', marginTop: 24 }}>
         Dernières données de la montre : {derniere ? dateLongue(derniere) : 'aucune'}.<br />Conseils de coach, pas un avis médical.
       </p>
+
+      <FicheJour d={d} jour={jourChoisi} fermer={() => setJourChoisi(null)} />
 
       {/* --- Fiches détaillées --- */}
       <Fiche ouverte={fiche === 'sommeil'} fermer={() => setFiche(null)} titre="🌙 Sommeil">
