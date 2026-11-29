@@ -8,16 +8,29 @@ const CACHE = 'garmin-coach-donnees'
 export function donneesEnCache(): Donnees | null {
   try {
     const t = localStorage.getItem(CACHE)
-    return t ? JSON.parse(t) : null
+    return t ? completer(JSON.parse(t)) : null
   } catch {
     return null
   }
 }
 
+/** Ajoute les listes manquantes (une copie gardée par une ancienne version de l'app peut ne pas les avoir) */
+const LISTES = ['recup', 'effort', 'sommeil', 'corps', 'journal', 'progression', 'activites', 'seances'] as const
+export function completer(d: Partial<Donnees>): Donnees {
+  const x = { ...d } as Donnees
+  for (const cle of LISTES) if (!Array.isArray(x[cle])) (x as any)[cle] = []
+  return x
+}
+
+/** Efface la copie gardée sur le téléphone (bouton « Réparer ») */
+export function viderCache() {
+  try { localStorage.removeItem(CACHE) } catch { /* rien */ }
+}
+
 export async function chargerDonnees(): Promise<Donnees> {
   let d: Donnees
   if (MODE_DEMO) {
-    d = { seances: [], ...(await (await fetch('/demo.json')).json()), chargeLe: new Date().toISOString() }
+    d = completer({ ...(await (await fetch('/demo.json')).json()), chargeLe: new Date().toISOString() })
     d.seances = [...d.seances, ...seancesEnAttente()]
   } else {
     const debut = decaler(aujourdhui(), -120)
