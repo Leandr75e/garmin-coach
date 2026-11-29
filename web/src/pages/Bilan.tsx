@@ -5,7 +5,7 @@ import { Metrique } from '../components/Metrique'
 import { aujourdhui, dateCourte, decaler, duree, lundi, nb } from '../lib/dates'
 import type { Donnees } from '../lib/types'
 
-const BESOIN_SOMMEIL_MIN = 8 * 60   // ton besoin de sommeil par nuit (à ajuster)
+import { BESOIN_SOMMEIL_MIN } from '../lib/reglages'
 
 const moyenne = (l: (number | null | undefined)[]) => {
   const v = l.filter((x): x is number => x != null && !Number.isNaN(x))

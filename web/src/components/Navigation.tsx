@@ -1,4 +1,5 @@
 import { motion } from 'motion/react'
+import { vibrer } from '../lib/vibrer'
 
 export type Onglet = 'jour' | 'qcm' | 'seances' | 'progres' | 'bilan'
 
@@ -16,7 +17,7 @@ export function Navigation({ actif, choisir, pastille }: { actif: Onglet; choisi
     <nav className="nav">
       <div className="nav-inner">
         {(Object.keys(NOMS) as Onglet[]).map((o) => (
-          <button key={o} className={actif === o ? 'active' : ''} onClick={() => choisir(o)}>
+          <button key={o} className={actif === o ? 'active' : ''} onClick={() => { if (o !== actif) vibrer(6); choisir(o) }}>
             {actif === o && <motion.div layoutId="pill" className="pill" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />}
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d={ICONES[o]} />

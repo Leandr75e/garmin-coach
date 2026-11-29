@@ -1,21 +1,50 @@
+import { useState } from 'react'
 import { motion } from 'motion/react'
 import { Anneau, COULEURS } from '../components/Anneau'
+import { Fiche } from '../components/Fiche'
 import { JaugeEffort } from '../components/JaugeEffort'
 import { Metrique } from '../components/Metrique'
 import { genererConseils, listeDouleurs, rapportCharge } from '../lib/conseils'
 import { aujourdhui, dateLongue, decaler, duree, nb } from '../lib/dates'
+import { BESOIN_SOMMEIL_MIN, ENDORMISSEMENT_MIN } from '../lib/reglages'
 import type { Donnees } from '../lib/types'
+import { vibrer } from '../lib/vibrer'
 
 const CLASSE = { '🛑': 'stop', '⚠️': 'warn', '💡': '', '✅': '' } as const
+const COULEUR_SOMMEIL = '#8b7cf6'
+const COULEUR_EFFORT = '#4ea1ff'
+const LETTRES = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
+
+const salutation = () => {
+  const h = new Date().getHours()
+  return h < 5 ? 'Bonne nuit 🌙' : h < 12 ? 'Bonjour ☀️' : h < 18 ? 'Bon après-midi 👋' : 'Bonsoir 🌆'
+}
+const heureEnMin = (h: string | null) => (h ? +h.slice(11, 13) * 60 + +h.slice(14, 16) : null)
+const minEnHeure = (m: number) => {
+  const x = ((Math.round(m / 5) * 5) % 1440 + 1440) % 1440
+  return `${Math.floor(x / 60)}h${String(x % 60).padStart(2, '0')}`
+}
+
+function Barre({ nom, valeur, max = 100, couleur, detail, i = 0 }: { nom: string; valeur: number | null; max?: number; couleur: string; detail?: string; i?: number }) {
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <div className="row small" style={{ marginBottom: 6 }}><span>{nom}</span><span className="muted">{detail}</span></div>
+      <div style={{ height: 10, borderRadius: 9, background: 'var(--card-2)', overflow: 'hidden' }}>
+        <motion.div initial={{ width: 0 }} animate={{ width: `${valeur == null ? 0 : Math.min(100, (valeur / max) * 100)}%` }}
+          transition={{ delay: 0.15 + i * 0.08, duration: 0.7, ease: 'easeOut' }} style={{ height: '100%', borderRadius: 9, background: couleur }} />
+      </div>
+    </div>
+  )
+}
 
 export function Aujourdhui({ d, allerAuQcm }: { d: Donnees; allerAuQcm: () => void }) {
+  const [fiche, setFiche] = useState<'sommeil' | 'recup' | 'effort' | null>(null)
+  const ouvrir = (f: typeof fiche) => { vibrer(); setFiche(f) }
   const jour = aujourdhui()
   const recup = d.recup.find((r) => r.jour === jour) ?? null
   const qcm = d.journal.find((j) => j.jour === jour) ?? null
   const corps = d.corps.find((c) => c.jour === jour) ?? null
   const nuit = d.sommeil.find((s) => s.jour === jour) ?? null
-  const effortJour = d.effort.find((e) => e.jour === jour)
-  const effortHier = d.effort.find((e) => e.jour === decaler(jour, -1))
   const avant = d.journal.filter((j) => j.jour < jour).slice(-7)
   const charge = d.effort.filter((e) => e.jour < jour).map((e) => e.points_total)
 
@@ -32,21 +61,84 @@ export function Aujourdhui({ d, allerAuQcm }: { d: Donnees; allerAuQcm: () => vo
   const couleur = recup ? COULEURS[recup.couleur] : 'var(--muted)'
   const derniere = d.recup.at(-1)?.jour
 
+  // Sommeil : "performance" = sommeil obtenu / sommeil nécessaire (comme Whoop)
+  const perfSommeil = nuit?.duree_totale_min != null ? Math.round(Math.min(100, (nuit.duree_totale_min / BESOIN_SOMMEIL_MIN) * 100)) : null
+  const nuits7 = d.sommeil.filter((s) => s.jour > decaler(jour, -7))
+  const dette7 = nuits7.reduce((t, s) => t + Math.max(0, BESOIN_SOMMEIL_MIN - (s.duree_totale_min ?? BESOIN_SOMMEIL_MIN)), 0)
+  // Heure de coucher conseillée : ton réveil habituel - ton besoin - le temps d'endormissement (+ un peu si tu as de la dette)
+  const levers = nuits7.map((s) => heureEnMin(s.lever)).filter((m): m is number => m != null)
+  const leverMoy = levers.length ? levers.reduce((a, b) => a + b, 0) / levers.length : null
+  const rattrapage = Math.min(45, Math.round(dette7 / 7 / 5) * 5)
+  const coucherConseille = leverMoy != null ? leverMoy - BESOIN_SOMMEIL_MIN - ENDORMISSEMENT_MIN - rattrapage : null
+
+  // Effort : celui d'aujourd'hui s'il existe, sinon celui d'hier
+  const effortJour = d.effort.find((e) => e.jour === jour)
+  const effortAffiche = effortJour && effortJour.score >= 0.5 ? effortJour : d.effort.find((e) => e.jour === decaler(jour, -1)) ?? effortJour
+  const effortQuand = effortAffiche?.jour === jour ? "aujourd'hui" : 'hier'
+  const actsEffort = d.activites.filter((a) => a.jour === effortAffiche?.jour && a.type !== 'meditation')
+
+  // Série de jours avec le QCM rempli (jusqu'à aujourd'hui ou hier)
+  const joursQcm = new Set(d.journal.map((j) => j.jour))
+  let serie = 0
+  for (let j = joursQcm.has(jour) ? jour : decaler(jour, -1); joursQcm.has(j); j = decaler(j, -1)) serie++
+
+  const semaine = Array.from({ length: 7 }, (_, i) => decaler(jour, i - 6))
+
   return (
     <div>
-      <div className="page-sub" style={{ marginBottom: 4 }}>{dateLongue(jour)}</div>
-      <motion.div initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}
-        style={{ display: 'grid', placeItems: 'center', padding: '10px 0 18px', position: 'relative' }}>
-        <div style={{ position: 'absolute', width: 260, height: 260, borderRadius: '50%', background: couleur, opacity: 0.08, filter: 'blur(50px)' }} />
-        <Anneau score={recup?.score ?? null} couleur={couleur} />
-      </motion.div>
+      <div className="row" style={{ alignItems: 'flex-start' }}>
+        <div>
+          <h1 className="page-title" style={{ fontSize: 26 }}>{salutation()}</h1>
+          <div className="page-sub" style={{ marginBottom: 10 }}>{dateLongue(jour)}</div>
+        </div>
+        {serie > 0 && (
+          <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', delay: 0.6 }}
+            className="badge" style={{ fontSize: 14, padding: '7px 11px', color: 'var(--text)', marginTop: 6 }}>
+            🔥 {serie} j
+          </motion.div>
+        )}
+      </div>
+
+      {/* La semaine en un coup d'œil */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6, marginBottom: 6 }}>
+        {semaine.map((j, i) => {
+          const r = d.recup.find((x) => x.jour === j)
+          const c = r ? COULEURS[r.couleur] : 'var(--card-2)'
+          return (
+            <motion.div key={j} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}
+              style={{ textAlign: 'center', fontSize: 11, color: j === jour ? 'var(--text)' : 'var(--muted)', fontWeight: j === jour ? 700 : 500 }}>
+              {LETTRES[new Date(j + 'T12:00').getDay()]}
+              <div style={{ margin: '5px auto 0', width: 26, height: 26, borderRadius: 99, display: 'grid', placeItems: 'center',
+                background: r ? `color-mix(in srgb, ${c} 22%, transparent)` : 'var(--card)', border: `1.5px solid ${j === jour ? 'var(--text)' : r ? c : 'var(--line)'}`,
+                fontSize: 10, color: r ? c : 'var(--muted)', fontWeight: 700 }}>
+                {r ? r.score : '·'}
+              </div>
+            </motion.div>
+          )
+        })}
+      </div>
+
+      {/* Les 3 anneaux */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', justifyItems: 'center', padding: '20px 0 14px', position: 'relative' }}>
+        <div style={{ position: 'absolute', left: '50%', top: '50%', width: 240, height: 240, transform: 'translate(-50%,-50%)', borderRadius: '50%', background: couleur, opacity: 0.09, filter: 'blur(50px)' }} />
+        <motion.button whileTap={{ scale: 0.92 }} onClick={() => ouvrir('sommeil')} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }}>
+          <Anneau valeur={perfSommeil} couleur={COULEUR_SOMMEIL} taille={86} titre="SOMMEIL" delai={0.2} />
+        </motion.button>
+        <motion.button whileTap={{ scale: 0.95 }} onClick={() => ouvrir('recup')} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}>
+          <Anneau valeur={recup?.score ?? null} couleur={couleur} taille={136} titre="RÉCUP." />
+        </motion.button>
+        <motion.button whileTap={{ scale: 0.92 }} onClick={() => ouvrir('effort')} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }}>
+          <Anneau valeur={effortAffiche?.score ?? null} max={21} couleur={COULEUR_EFFORT} taille={86} titre="EFFORT" suffixe="" decimales={1} delai={0.3} />
+        </motion.button>
+      </div>
+      <p className="small muted" style={{ textAlign: 'center', margin: '0 0 14px' }}>Touche un anneau pour le détail</p>
 
       <div className="card"><JaugeEffort min={effortMin} max={effortMax} fait={effortJour?.score} /></div>
 
       {!qcm && (
-        <motion.button className="btn" style={{ marginTop: 12 }} onClick={allerAuQcm}
+        <motion.button className="btn" style={{ marginTop: 12 }} onClick={() => { vibrer(); allerAuQcm() }}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} whileTap={{ scale: 0.97 }}>
-          📝 Remplir le QCM du jour (30 s)
+          📝 Remplir le QCM du jour (30 s){serie > 0 ? ` · garde ta série 🔥` : ''}
         </motion.button>
       )}
 
@@ -57,6 +149,13 @@ export function Aujourdhui({ d, allerAuQcm }: { d: Donnees; allerAuQcm: () => vo
           <span className="icon">{c.niveau}</span><span>{c.texte}</span>
         </motion.div>
       ))}
+      {coucherConseille != null && (
+        <motion.div className="advice" initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + conseils.length * 0.07 }}
+          style={{ background: 'linear-gradient(135deg, #1d1838, var(--card))', borderColor: '#352d63' }}>
+          <span className="icon">🛏️</span>
+          <span>Ce soir, vise le lit vers <strong>{minEnHeure(coucherConseille)}</strong> pour dormir {BESOIN_SOMMEIL_MIN / 60} h avant ton réveil habituel ({minEnHeure(leverMoy!)}){rattrapage > 0 ? `, avec ${rattrapage} min d'avance pour rattraper ta dette` : ''}.</span>
+        </motion.div>
+      )}
 
       <div className="section-title">Cette nuit</div>
       <div className="grid2">
@@ -66,23 +165,13 @@ export function Aujourdhui({ d, allerAuQcm }: { d: Donnees; allerAuQcm: () => vo
         <Metrique i={1} icone="❤️" label="FC au repos" valeur={nb(recup?.fc_repos_bpm)} unite="bpm"
           delta={recup ? `${recup.fc_repos_bpm - recup.fc_reference_bpm >= 0 ? '+' : ''}${nb(recup.fc_repos_bpm - recup.fc_reference_bpm)} vs habitude` : null}
           sens={recup ? (recup.fc_repos_bpm <= recup.fc_reference_bpm ? 'bien' : 'mal') : null} />
-        <Metrique i={2} icone="🌙" label="Sommeil" valeur={duree(nuit?.duree_totale_min)}
-          delta={nuit?.score != null ? `score ${nuit.score}/100` : null} />
-        <Metrique i={3} icone="🫁" label="Respiration" valeur={nb(corps?.respiration_nuit)} unite="/min"
-          delta={recup?.respiration_reference != null && corps?.respiration_nuit != null
-            ? `habitude ${nb(recup.respiration_reference, 1)}` : null}
-          sens={recup?.respiration_reference != null && corps?.respiration_nuit != null
-            ? (corps.respiration_nuit - recup.respiration_reference >= 1.5 ? 'mal' : null) : null} />
-        <Metrique i={4} icone="🔋" label="Body Battery" valeur={nb(corps?.bb_reveil)}
+        <Metrique i={2} icone="🫁" label="Respiration" valeur={nb(corps?.respiration_nuit)} unite="/min"
+          delta={recup?.respiration_reference != null && corps?.respiration_nuit != null ? `habitude ${nb(recup.respiration_reference, 1)}` : null}
+          sens={recup?.respiration_reference != null && corps?.respiration_nuit != null ? (corps.respiration_nuit - recup.respiration_reference >= 1.5 ? 'mal' : null) : null} />
+        <Metrique i={3} icone="🔋" label="Body Battery" valeur={nb(corps?.bb_reveil)}
           delta={corps?.bb_recharge != null ? `+${corps.bb_recharge} cette nuit` : null} sens="bien" />
-        <Metrique i={5} icone="🩸" label="SpO2" valeur={nb(corps?.spo2_nuit)} unite="%"
-          delta={corps?.spo2_min != null ? `min ${corps.spo2_min} %` : null} />
-      </div>
-
-      <div className="section-title">Charge</div>
-      <div className="grid2">
-        <Metrique i={6} icone="🔥" label="Effort hier" valeur={nb(effortHier?.score, 1)} unite="/21" delta={effortHier?.niveau} />
-        <Metrique i={7} icone="📈" label="Charge 7 j / 28 j" valeur={nb(ratio, 2)}
+        <Metrique i={4} icone="🩸" label="SpO2" valeur={nb(corps?.spo2_nuit)} unite="%" delta={corps?.spo2_min != null ? `min ${corps.spo2_min} %` : null} />
+        <Metrique i={5} icone="📈" label="Charge 7 j / 28 j" valeur={nb(ratio, 2)}
           delta={ratio == null ? 'pas assez de recul' : ratio >= 1.5 ? 'trop rapide' : ratio >= 1.3 ? 'en hausse' : ratio <= 0.8 ? 'semaine légère' : 'progression saine'}
           sens={ratio == null ? null : ratio >= 1.3 ? 'mal' : 'bien'} />
       </div>
@@ -90,6 +179,76 @@ export function Aujourdhui({ d, allerAuQcm }: { d: Donnees; allerAuQcm: () => vo
       <p className="small muted" style={{ textAlign: 'center', marginTop: 24 }}>
         Dernières données de la montre : {derniere ? dateLongue(derniere) : 'aucune'}.<br />Conseils de coach, pas un avis médical.
       </p>
+
+      {/* --- Fiches détaillées --- */}
+      <Fiche ouverte={fiche === 'sommeil'} fermer={() => setFiche(null)} titre="🌙 Sommeil">
+        <div style={{ display: 'flex', gap: 18, alignItems: 'center', marginBottom: 18 }}>
+          <Anneau valeur={perfSommeil} couleur={COULEUR_SOMMEIL} taille={110} titre="PERF." />
+          <div>
+            <div style={{ fontSize: 30, fontWeight: 800 }}>{duree(nuit?.duree_totale_min)}</div>
+            <div className="muted small">sur {BESOIN_SOMMEIL_MIN / 60} h nécessaires</div>
+            {nuit?.coucher && <div className="small" style={{ marginTop: 6 }}>🛏️ {nuit.coucher.slice(11, 16)} → ⏰ {nuit.lever?.slice(11, 16)}</div>}
+            {nuit?.score != null && <div className="small muted">Score Garmin : {nuit.score}/100</div>}
+          </div>
+        </div>
+        {nuit?.duree_totale_min ? (
+          <>
+            <div className="small muted" style={{ marginBottom: 8 }}>Phases de la nuit</div>
+            <div style={{ display: 'flex', height: 16, borderRadius: 9, overflow: 'hidden', marginBottom: 8 }}>
+              {([['profond_min', '#3b5bdb'], ['paradoxal_min', '#a371f7'], ['leger_min', '#74c0fc'], ['eveille_min', '#ff8787']] as const).map(([k, c], i) => (
+                <motion.div key={k} initial={{ flexGrow: 0 }} animate={{ flexGrow: nuit[k] ?? 0 }} transition={{ delay: 0.2 + i * 0.1, duration: 0.6 }} style={{ background: c, flexBasis: 0 }} />
+              ))}
+            </div>
+            <div className="chips small" style={{ marginBottom: 18 }}>
+              <span className="badge">🟦 Profond {duree(nuit.profond_min)}</span><span className="badge">🟪 Paradoxal {duree(nuit.paradoxal_min)}</span>
+              <span className="badge">🩵 Léger {duree(nuit.leger_min)}</span><span className="badge">🟥 Éveillé {duree(nuit.eveille_min)}</span>
+            </div>
+          </>
+        ) : <p className="muted">Pas de nuit enregistrée pour aujourd'hui.</p>}
+        <div className="grid2">
+          <Metrique label="Dette sur 7 jours" valeur={duree(dette7)} sens={dette7 > 300 ? 'mal' : null} delta={dette7 > 300 ? 'à rattraper' : 'ça va'} />
+          <Metrique i={1} label="Coucher conseillé" valeur={coucherConseille != null ? minEnHeure(coucherConseille) : '–'} delta="ce soir" />
+        </div>
+        <p className="small muted" style={{ marginTop: 14 }}>Le profond répare les muscles et tendons, le paradoxal consolide l'apprentissage des mouvements (équilibre en handstand, technique de planche).</p>
+      </Fiche>
+
+      <Fiche ouverte={fiche === 'recup'} fermer={() => setFiche(null)} titre="💚 Récupération">
+        <div style={{ display: 'flex', gap: 18, alignItems: 'center', marginBottom: 20 }}>
+          <Anneau valeur={recup?.score ?? null} couleur={couleur} taille={110} titre="RÉCUP." />
+          <div className="small" style={{ lineHeight: 1.5 }}>Tes chiffres de la nuit comparés à <strong>tes propres habitudes</strong> (28 derniers jours). 50 = comme d'habitude.</div>
+        </div>
+        {recup ? (
+          <>
+            <Barre i={0} nom="💓 VFC · 45 %" valeur={recup.note_vfc} couleur="var(--green)" detail={`${nb(recup.vfc_ms)} ms (hab. ${nb(recup.vfc_reference_ms)}) · ${recup.note_vfc}/100`} />
+            <Barre i={1} nom="❤️ FC au repos · 20 %" valeur={recup.note_fc} couleur="var(--red)" detail={`${recup.fc_repos_bpm} bpm (hab. ${nb(recup.fc_reference_bpm)}) · ${recup.note_fc}/100`} />
+            <Barre i={2} nom="🌙 Sommeil · 20 %" valeur={recup.note_sommeil} couleur={COULEUR_SOMMEIL} detail={`${recup.note_sommeil}/100`} />
+            <Barre i={3} nom="🫁 Respiration · 15 %" valeur={recup.note_respiration} couleur="#74c0fc"
+              detail={recup.respiration != null ? `${nb(recup.respiration)}/min (hab. ${nb(recup.respiration_reference, 1)}) · ${recup.note_respiration ?? '–'}/100` : '–'} />
+          </>
+        ) : <p className="muted">Pas encore de score pour aujourd'hui.</p>}
+        <p className="small muted">🟢 67 et plus : pousse · 🟡 34 à 66 : modéré · 🔴 moins de 34 : récupère.</p>
+      </Fiche>
+
+      <Fiche ouverte={fiche === 'effort'} fermer={() => setFiche(null)} titre="🔥 Effort">
+        <div style={{ display: 'flex', gap: 18, alignItems: 'center', marginBottom: 18 }}>
+          <Anneau valeur={effortAffiche?.score ?? null} max={21} couleur={COULEUR_EFFORT} taille={110} titre="EFFORT" suffixe="" decimales={1} />
+          <div>
+            <div style={{ fontSize: 22, fontWeight: 800, textTransform: 'capitalize' }}>{effortAffiche?.niveau ?? '–'}</div>
+            <div className="muted small">{effortQuand} · {nb(effortAffiche?.points_total)} points</div>
+            <div className="small" style={{ marginTop: 6 }}>Conseillé aujourd'hui : <strong>{effortMin} à {effortMax}</strong></div>
+          </div>
+        </div>
+        {actsEffort.length > 0 ? actsEffort.map((a) => (
+          <div key={a.id} className="card" style={{ padding: 12 }}>
+            <div className="row"><strong>{a.type === 'strength_training' ? '🤸 Calisthénie' : a.type === 'running' ? '🏃 Course' : a.nom}</strong><span className="small muted">{a.debut.slice(11, 16)}</span></div>
+            <div className="small muted">{nb(a.duree_min)} min{a.fc_moy ? ` · ${a.fc_moy} bpm moy` : ''}{a.distance_km ? ` · ${nb(a.distance_km, 1)} km` : ''}</div>
+          </div>
+        )) : <p className="muted small">Pas de séance enregistrée : l'effort vient de ton activité de la journée.</p>}
+        <div style={{ marginTop: 16 }}>
+          <Barre nom="0–9 léger · 10–13 modéré · 14–17 élevé · 18–21 très intense" valeur={effortAffiche?.score ?? 0} max={21} couleur={COULEUR_EFFORT} />
+        </div>
+        <p className="small muted">Calculé avec le temps passé dans chaque zone cardiaque. Pour la calisthénie, ton effort ressenti du QCM du lendemain est pris en compte.</p>
+      </Fiche>
     </div>
   )
 }

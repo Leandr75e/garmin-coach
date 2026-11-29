@@ -5,6 +5,7 @@ import { Navigation, type Onglet } from './components/Navigation'
 import { chargerDonnees, donneesEnCache, enregistrerJournal, enregistrerProgression } from './lib/data'
 import { aujourdhui } from './lib/dates'
 import { MODE_DEMO, supabase } from './lib/supabase'
+import { vibrer } from './lib/vibrer'
 import type { Donnees, Journal, Progression } from './lib/types'
 import { Aujourdhui } from './pages/Aujourdhui'
 import { Bilan } from './pages/Bilan'
@@ -52,6 +53,7 @@ export default function App() {
     try {
       await enregistrerJournal(j)
       setD((x) => x && { ...x, journal: [...x.journal.filter((y) => y.jour !== j.jour), j].sort((a, b) => a.jour.localeCompare(b.jour)) })
+      vibrer([12, 40, 12])
       afficher('✓ QCM enregistré')
       setOnglet('jour')
       window.scrollTo({ top: 0 })
@@ -63,6 +65,7 @@ export default function App() {
     try {
       await enregistrerProgression(p)
       setD((x) => x && { ...x, progression: [...x.progression.filter((y) => !(y.jour === p.jour && y.exercice === p.exercice)), p] })
+      vibrer(12)
       afficher('✓ Enregistré')
     } catch (e) {
       afficher(`✗ ${(e as Error).message}`)

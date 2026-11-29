@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { aujourdhui, dateCourte } from '../lib/dates'
+import { vibrer } from '../lib/vibrer'
 import type { Donnees, Progression } from '../lib/types'
 
 const EXERCICES: Record<string, string> = {
@@ -56,6 +57,7 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
       await enregistrer({ jour, exercice: nom, valeur: Math.max(v, memeJour?.valeur ?? 0), unite, note })
       setValeur(''); setNote('')
       if (historique.length && v > record) {
+        vibrer([20, 60, 20, 60, 60])
         setFete(`Nouveau record : ${v} ${unite} !`)
         setTimeout(() => setFete(null), 2600)
       }
