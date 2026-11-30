@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import { Anneau, COULEURS } from '../components/Anneau'
 import { Fiche } from '../components/Fiche'
 import { FicheJour } from '../components/FicheJour'
-import { HabitudesDuJour } from '../components/Habitudes'
+import { MissionsDuJour } from '../components/Habitudes'
 import { scoreJour } from '../lib/vie'
 import { JaugeEffort } from '../components/JaugeEffort'
 import { Metrique } from '../components/Metrique'
@@ -153,12 +153,10 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, sauverSuivi }: { d: Donnee
         return (
           <>
             <div className="row" style={{ marginTop: 26, marginBottom: 10 }}>
-              <span className="section-title" style={{ margin: '0 4px' }}>Ta journée{s != null ? ` · ${Math.round(s * 100)} %` : ''}</span>
-              <button className="chip" onClick={() => { vibrer(); allerVie() }}>{s == null ? '＋ Habitudes' : 'Tout voir ›'}</button>
+              <span className="section-title" style={{ margin: '0 4px' }}>Missions du jour · {Math.round(s * 100)} %</span>
+              <button className="chip" onClick={() => { vibrer(); allerVie() }}>Tout voir ›</button>
             </div>
-            {s == null
-              ? <p className="small muted" style={{ marginTop: 0 }}>Ajoute quelques habitudes dans l'onglet Vie pour te challenger chaque jour.</p>
-              : <HabitudesDuJour d={d} sauver={sauverSuivi} compact />}
+            <MissionsDuJour d={d} sauver={sauverSuivi} compact />
           </>
         )
       })()}

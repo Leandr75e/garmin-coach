@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { Session } from '@supabase/supabase-js'
 import { Navigation, type Onglet } from './components/Navigation'
-import { chargerDonnees, donneesEnCache, enregistrerJournal, enregistrerObjectifVie, enregistrerProgression, enregistrerSeance, enregistrerSuiviVie } from './lib/data'
+import { chargerDonnees, donneesEnCache, enregistrerJournal, enregistrerProgression, enregistrerSeance, enregistrerSuiviVie } from './lib/data'
 import { aujourdhui } from './lib/dates'
 import { MODE_DEMO, supabase } from './lib/supabase'
 import { vibrer } from './lib/vibrer'
-import type { Donnees, Journal, ObjectifVie, Progression, SeanceFaite, SuiviVie } from './lib/types'
+import type { Donnees, Journal, Progression, SeanceFaite, SuiviVie } from './lib/types'
 import { Aujourdhui } from './pages/Aujourdhui'
 import { Bilan } from './pages/Bilan'
 import { Connexion } from './pages/Connexion'
@@ -93,12 +93,7 @@ export default function App() {
     afficher(enLigne ? '✓ Séance enregistrée' : '📴 Gardée sur le téléphone, envoi au retour du réseau')
   }
 
-  // Objectifs de vie : affichage immédiat, puis envoi (retour en arrière si l'envoi échoue)
-  const sauverObjectifVie = async (o: ObjectifVie) => {
-    const avant = d
-    setD((x) => x && { ...x, vie_objectifs: [...x.vie_objectifs.filter((y) => y.id !== o.id), o].sort((a, b) => a.ordre - b.ordre) })
-    try { await enregistrerObjectifVie(o) } catch (e) { setD(avant); afficher(`✗ ${(e as Error).message}`) }
-  }
+  // Missions de vie : affichage immédiat, puis envoi (retour en arrière si l'envoi échoue)
   const sauverSuiviVie = async (s: SuiviVie) => {
     const avant = d
     setD((x) => x && { ...x, vie_suivi: [...x.vie_suivi.filter((y) => y.id !== s.id), s] })
@@ -123,7 +118,7 @@ export default function App() {
             {onglet === 'qcm' && <Qcm d={d} enregistrer={sauverJournal} />}
             {onglet === 'seances' && <Seances d={d} sauverSeance={sauverSeance} />}
             {onglet === 'progres' && <Progres d={d} enregistrer={sauverProgression} />}
-            {onglet === 'vie' && <Vie d={d} sauverObjectif={sauverObjectifVie} sauverSuivi={sauverSuiviVie} />}
+            {onglet === 'vie' && <Vie d={d} sauverSuivi={sauverSuiviVie} />}
             {onglet === 'bilan' && <Bilan d={d} />}
           </motion.div>
         </AnimatePresence>

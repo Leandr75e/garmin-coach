@@ -1,143 +1,230 @@
 /**
- * La partie "Vie" : habitudes quotidiennes, objectifs de la semaine, projets moyen et long terme.
- * Certaines habitudes se valident toutes seules grâce à la montre et au QCM (règles "auto" ci-dessous).
+ * La partie "Vie" : c'est l'APP qui choisit tes missions, tu ne choisis pas.
+ *  - 5 missions par jour (2 fixes + 3 qui tournent), renouvelées à minuit
+ *  - 4 missions par semaine (lundi → dimanche)
+ *  - 1 défi du mois (4 étapes)
+ *  - 1 quête de la saison (3 mois, 6 étapes)
+ * Les tirages sont fixes pour une date donnée (même résultat sur tous tes appareils)
+ * et font le tour de toute la liste avant de répéter une mission.
+ * Une mission ratée fait perdre des points : c'est voulu.
  */
 import { aujourdhui, decaler, lundi } from './dates'
 import { PLANNING } from './programme'
-import type { Donnees, Etape, ObjectifVie, TypeVie } from './types'
+import type { Donnees, SuiviVie } from './types'
+
+export const DEBUT = '2026-11-30'   // jour de lancement des missions (rien n'est compté avant)
 
 export const CATEGORIES: Record<string, string> = {
   Santé: '#16c784', Sommeil: '#8b7cf6', Sport: '#4ea1ff', Esprit: '#a371f7', Social: '#f5c518',
-  Nutrition: '#ff8f5a', Finances: '#2ec4b6', Carrière: '#ff6b6b', Perso: '#8b97a6',
-}
-export const TYPES: Record<TypeVie, { nom: string; emoji: string }> = {
-  habitude: { nom: 'Habitude quotidienne', emoji: '☀️' },
-  hebdo: { nom: 'Objectif de la semaine', emoji: '📆' },
-  moyen: { nom: 'Projet moyen terme', emoji: '🎯' },
-  long: { nom: 'Projet long terme', emoji: '🏔️' },
+  Nutrition: '#ff8f5a', Finances: '#2ec4b6', Carrière: '#ff6b6b', Perso: '#8b97a6', Mental: '#74c0fc',
 }
 
-/** Règles de validation automatique (le jour J) */
-export const AUTO: Record<string, { nom: string; test: (d: Donnees, jour: string) => boolean | null }> = {
-  coucher: { nom: 'couché avant 0h30 (montre)', test: (d, j) => {
-    const h = d.sommeil.find((s) => s.jour === j)?.coucher
+type Test = (d: Donnees, jour: string) => boolean | null
+const nuitApres = (d: Donnees, j: string) => d.sommeil.find((s) => s.jour === decaler(j, 1))
+const qcmLendemain = (d: Donnees, j: string) => d.journal.find((q) => q.jour === decaler(j, 1))
+const AUTO: Record<string, Test> = {
+  qcm: (d, j) => d.journal.some((q) => q.jour === j) || (j === aujourdhui() ? null : false),
+  plan: (d, j) => {
+    if (!PLANNING.A[new Date(j + 'T12:00').getDay()]) return true
+    const ok = d.seances.some((s) => s.jour === j) || d.activites.some((a) => a.jour === j && a.type === 'strength_training')
+    return ok || (j === aujourdhui() ? null : false)
+  },
+  coucherSoir: (d, j) => {
+    const h = nuitApres(d, j)?.coucher
     if (!h) return null
     const m = +h.slice(11, 13) * 60 + +h.slice(14, 16)
     return m >= 18 * 60 || m <= 30
-  } },
-  sommeil: { nom: '7h30 de sommeil (montre)', test: (d, j) => {
-    const n = d.sommeil.find((s) => s.jour === j)?.duree_totale_min
-    return n == null ? null : n >= 450
-  } },
-  qcm: { nom: 'QCM rempli', test: (d, j) => d.journal.some((q) => q.jour === j) || (j === aujourdhui() ? null : false) },
-  plan: { nom: 'séance du plan faite (ou jour de repos)', test: (d, j) => {
-    if (!PLANNING.A[new Date(j + 'T12:00').getDay()]) return true
-    const fait = d.seances.some((s) => s.jour === j) || d.activites.some((a) => a.jour === j && a.type === 'strength_training')
-    return fait || (j === aujourdhui() ? null : false)
-  } },
-  sobre: { nom: 'pas d\'alcool hier soir (QCM)', test: (d, j) => {
-    const q = d.journal.find((x) => x.jour === j)
-    return q ? !(q.alcool_verres ?? 0) : null
-  } },
-  ecran: { nom: 'pas d\'écran au lit (QCM)', test: (d, j) => {
-    const q = d.journal.find((x) => x.jour === j)
-    return q ? !q.ecran_tard : null
-  } },
+  },
+  sobreSoir: (d, j) => { const q = qcmLendemain(d, j); return q ? !(q.alcool_verres ?? 0) : null },
+  ecranSoir: (d, j) => { const q = qcmLendemain(d, j); return q ? !q.ecran_tard : null },
+  cafeSoir: (d, j) => { const q = qcmLendemain(d, j); return q ? !q.cafeine_tard : null },
 }
 
-type Modele = Pick<ObjectifVie, 'type' | 'titre' | 'emoji' | 'categorie' | 'cible' | 'auto'> & { etapes?: string[]; mois?: number }
-export const SUGGESTIONS: Modele[] = [
-  { type: 'habitude', titre: 'Couché avant 0h30', emoji: '🛏️', categorie: 'Sommeil', cible: null, auto: 'coucher' },
-  { type: 'habitude', titre: 'Dormir 7h30', emoji: '😴', categorie: 'Sommeil', cible: null, auto: 'sommeil' },
-  { type: 'habitude', titre: 'Remplir le QCM', emoji: '📝', categorie: 'Santé', cible: null, auto: 'qcm' },
-  { type: 'habitude', titre: 'Suivre le plan d\'entraînement', emoji: '🏋️', categorie: 'Sport', cible: null, auto: 'plan' },
-  { type: 'habitude', titre: 'Pas d\'alcool', emoji: '🚱', categorie: 'Santé', cible: null, auto: 'sobre' },
-  { type: 'habitude', titre: 'Pas d\'écran au lit', emoji: '📵', categorie: 'Sommeil', cible: null, auto: 'ecran' },
-  { type: 'habitude', titre: 'Boire 2 L d\'eau', emoji: '💧', categorie: 'Santé', cible: null, auto: null },
-  { type: 'habitude', titre: 'Mobilité poignets 5 min', emoji: '🖐️', categorie: 'Sport', cible: null, auto: null },
-  { type: 'habitude', titre: 'Protéines à chaque repas', emoji: '🥩', categorie: 'Nutrition', cible: null, auto: null },
-  { type: 'habitude', titre: 'Lire 15 min', emoji: '📖', categorie: 'Esprit', cible: null, auto: null },
-  { type: 'habitude', titre: 'Méditer 10 min', emoji: '🧘', categorie: 'Esprit', cible: null, auto: null },
-  { type: 'habitude', titre: '3 gratitudes', emoji: '🙏', categorie: 'Esprit', cible: null, auto: null },
-  { type: 'hebdo', titre: 'Voir des amis', emoji: '👥', categorie: 'Social', cible: 2, auto: null },
-  { type: 'hebdo', titre: 'Cuisiner maison', emoji: '🍳', categorie: 'Nutrition', cible: 4, auto: null },
-  { type: 'hebdo', titre: 'Sortie nature', emoji: '🌳', categorie: 'Perso', cible: 1, auto: null },
-  { type: 'hebdo', titre: 'Appeler la famille', emoji: '📞', categorie: 'Social', cible: 1, auto: null },
-  { type: 'hebdo', titre: 'Session apprentissage', emoji: '🧠', categorie: 'Carrière', cible: 3, auto: null },
-  { type: 'moyen', titre: 'Épargne de précaution', emoji: '💰', categorie: 'Finances', cible: null, auto: null, mois: 3,
-    etapes: ['Faire le point sur mes dépenses', 'Ouvrir un livret dédié', 'Virement automatique mensuel', 'Atteindre 1 mois de dépenses'] },
-  { type: 'moyen', titre: 'Lire 3 livres', emoji: '📚', categorie: 'Esprit', cible: null, auto: null, mois: 3, etapes: ['Livre 1', 'Livre 2', 'Livre 3'] },
-  { type: 'long', titre: 'Apprendre une langue (niveau B2)', emoji: '🗣️', categorie: 'Carrière', cible: null, auto: null, mois: 12,
-    etapes: ['Choisir la méthode', 'Niveau A2', 'Niveau B1', 'Une conversation de 30 min', 'Niveau B2'] },
-  { type: 'long', titre: 'Voyage de rêve', emoji: '🌍', categorie: 'Perso', cible: null, auto: null, mois: 9,
-    etapes: ['Choisir la destination', 'Budget et épargne', 'Réserver', 'Partir !'] },
+export interface Mission { id: string; titre: string; emoji: string; categorie: string; auto?: string; detail?: string }
+export interface MissionHebdo extends Mission { cible: number; autoCompte?: (d: Donnees, l: string) => number }
+export interface Projet { id: string; titre: string; emoji: string; categorie: string; etapes: string[] }
+
+// --- Missions quotidiennes fixes (tous les jours)
+export const QUOTIDIEN_FIXE: Mission[] = [
+  { id: 'qcm', titre: 'Remplir le QCM du matin', emoji: '📝', categorie: 'Santé', auto: 'qcm' },
+  { id: 'plan', titre: 'Suivre le plan d\'entraînement', emoji: '🏋️', categorie: 'Sport', auto: 'plan', detail: 'jour de repos = validé' },
+]
+// --- Missions quotidiennes qui tournent (3 par jour)
+export const QUOTIDIEN: Mission[] = [
+  { id: 'eau', titre: 'Boire 2 L d\'eau', emoji: '💧', categorie: 'Santé' },
+  { id: 'poignets', titre: '5 min de mobilité des poignets', emoji: '🖐️', categorie: 'Sport' },
+  { id: 'respiration', titre: '10 min de méditation ou respiration', emoji: '🧘', categorie: 'Esprit' },
+  { id: 'lecture', titre: 'Lire 20 min', emoji: '📖', categorie: 'Esprit' },
+  { id: 'marche', titre: 'Marcher 30 min dehors', emoji: '🚶', categorie: 'Santé' },
+  { id: 'legumes', titre: 'Des légumes à chaque repas', emoji: '🥦', categorie: 'Nutrition' },
+  { id: 'proteines', titre: 'Protéines à chaque repas', emoji: '🥩', categorie: 'Nutrition' },
+  { id: 'reseaux', titre: 'Pas de réseaux sociaux avant midi', emoji: '📵', categorie: 'Mental' },
+  { id: 'gratitude', titre: 'Écrire 3 gratitudes', emoji: '🙏', categorie: 'Esprit' },
+  { id: 'froid', titre: 'Finir la douche par 1 min d\'eau froide', emoji: '🧊', categorie: 'Mental' },
+  { id: 'ranger', titre: 'Ranger ton espace 10 min', emoji: '🧹', categorie: 'Perso' },
+  { id: 'proche', titre: 'Envoyer un message à un proche', emoji: '💬', categorie: 'Social' },
+  { id: 'apprendre', titre: 'Apprendre un truc nouveau 15 min', emoji: '🧠', categorie: 'Carrière' },
+  { id: 'lumiere', titre: '10 min de lumière du jour le matin', emoji: '☀️', categorie: 'Sommeil' },
+  { id: 'sucre', titre: 'Zéro sucre ajouté aujourd\'hui', emoji: '🍬', categorie: 'Nutrition' },
+  { id: 'pompes', titre: '50 pompes réparties dans la journée', emoji: '💪', categorie: 'Sport' },
+  { id: 'gainage', titre: '3 min de gainage (hollow, planche)', emoji: '🧱', categorie: 'Sport' },
+  { id: 'demain', titre: 'Planifier ta journée de demain', emoji: '🗒️', categorie: 'Perso' },
+  { id: 'compliment', titre: 'Faire un compliment sincère', emoji: '😊', categorie: 'Social' },
+  { id: 'inconfort', titre: 'Faire une chose qui te sort de ta zone de confort', emoji: '🔥', categorie: 'Mental' },
+  { id: 'ecran-loisir', titre: 'Moins de 2 h d\'écran loisir', emoji: '📱', categorie: 'Mental' },
+  { id: 'etirements', titre: '10 min d\'étirements le soir', emoji: '🤸', categorie: 'Sport' },
+  { id: 'podcast', titre: 'Un podcast ou une vidéo qui t\'apprend quelque chose', emoji: '🎧', categorie: 'Carrière' },
+  { id: 'coucher-soir', titre: 'Au lit avant 0h30 ce soir', emoji: '🛏️', categorie: 'Sommeil', auto: 'coucherSoir', detail: 'vérifié demain matin par la montre' },
+  { id: 'sobre-soir', titre: 'Zéro alcool ce soir', emoji: '🚱', categorie: 'Santé', auto: 'sobreSoir', detail: 'vérifié par le QCM de demain' },
+  { id: 'ecran-soir', titre: 'Pas d\'écran au lit ce soir', emoji: '🌙', categorie: 'Sommeil', auto: 'ecranSoir', detail: 'vérifié par le QCM de demain' },
+  { id: 'cafe-soir', titre: 'Pas de café après 16h', emoji: '☕', categorie: 'Sommeil', auto: 'cafeSoir', detail: 'vérifié par le QCM de demain' },
 ]
 
-export const nouvelId = () => crypto.randomUUID()
-export function depuisModele(m: Modele, ordre: number): ObjectifVie {
-  return {
-    id: nouvelId(), type: m.type, titre: m.titre, emoji: m.emoji, categorie: m.categorie, cible: m.cible, auto: m.auto,
-    echeance: m.mois ? decaler(aujourdhui(), Math.round(m.mois * 30.4)) : null,
-    etapes: m.etapes ? JSON.stringify(m.etapes.map((titre) => ({ id: nouvelId(), titre, fait: false, le: null }))) : null,
-    cree_le: aujourdhui(), archive: 0, ordre,
-  }
+// --- Missions de la semaine
+const nuits = (d: Donnees, l: string) => d.sommeil.filter((s) => s.jour >= l && s.jour < decaler(l, 7) && (s.duree_totale_min ?? 0) >= 450).length
+const seancesPlan = (d: Donnees, l: string) => Array.from({ length: 7 }, (_, i) => decaler(l, i))
+  .filter((j) => PLANNING.A[new Date(j + 'T12:00').getDay()] && (d.seances.some((s) => s.jour === j) || d.activites.some((a) => a.jour === j && a.type === 'strength_training'))).length
+export const HEBDO_FIXE: MissionHebdo[] = [
+  { id: 'h-plan', titre: 'Faire les 4 séances du plan', emoji: '🏋️', categorie: 'Sport', cible: 4, autoCompte: seancesPlan },
+  { id: 'h-nuits', titre: '4 nuits de 7h30 ou plus', emoji: '😴', categorie: 'Sommeil', cible: 4, autoCompte: nuits },
+]
+export const HEBDO: MissionHebdo[] = [
+  { id: 'h-amis', titre: 'Voir des amis', emoji: '👥', categorie: 'Social', cible: 2 },
+  { id: 'h-cuisine', titre: 'Cuisiner maison', emoji: '🍳', categorie: 'Nutrition', cible: 4 },
+  { id: 'h-nature', titre: 'Une sortie nature', emoji: '🌳', categorie: 'Perso', cible: 1 },
+  { id: 'h-famille', titre: 'Appeler la famille', emoji: '📞', categorie: 'Social', cible: 1 },
+  { id: 'h-apprendre', titre: 'Sessions d\'apprentissage de 30 min', emoji: '🧠', categorie: 'Carrière', cible: 3 },
+  { id: 'h-lecture', titre: 'Lire un chapitre', emoji: '📚', categorie: 'Esprit', cible: 3 },
+  { id: 'h-admin', titre: 'Régler une tâche admin qui traîne', emoji: '📂', categorie: 'Perso', cible: 1 },
+  { id: 'h-depenses', titre: 'Jours sans dépense superflue', emoji: '💸', categorie: 'Finances', cible: 3 },
+  { id: 'h-creatif', titre: 'Une activité créative', emoji: '🎨', categorie: 'Esprit', cible: 1 },
+  { id: 'h-service', titre: 'Rendre service à quelqu\'un', emoji: '🤝', categorie: 'Social', cible: 1 },
+  { id: 'h-meditation', titre: 'Méditer 10 min', emoji: '🧘', categorie: 'Esprit', cible: 4 },
+  { id: 'h-sans-ecran', titre: 'Une soirée sans écran', emoji: '📵', categorie: 'Mental', cible: 1 },
+  { id: 'h-bilan', titre: 'Faire le bilan de ta semaine (10 min)', emoji: '🗓️', categorie: 'Perso', cible: 1 },
+  { id: 'h-nouveau', titre: 'Essayer quelque chose de nouveau', emoji: '✨', categorie: 'Mental', cible: 1 },
+  { id: 'h-menage', titre: 'Grand rangement d\'une pièce', emoji: '🧽', categorie: 'Perso', cible: 1 },
+  { id: 'h-sobre', titre: 'Soirées sans alcool', emoji: '🚱', categorie: 'Santé', cible: 5 },
+  { id: 'h-recettes', titre: 'Tester une nouvelle recette', emoji: '🥘', categorie: 'Nutrition', cible: 1 },
+  { id: 'h-reseau', titre: 'Recontacter quelqu\'un de perdu de vue', emoji: '📇', categorie: 'Carrière', cible: 1 },
+]
+
+// --- Défis du mois (moyen terme) : une étape par semaine
+export const MOIS_PROJETS: Projet[] = [
+  { id: 'budget', titre: 'Mois des finances', emoji: '💰', categorie: 'Finances', etapes: ['Noter toutes tes dépenses pendant 7 jours', 'Fixer un budget par catégorie', 'Mettre en place un virement d\'épargne automatique', 'Faire le bilan : combien économisé ?'] },
+  { id: 'livre', titre: 'Lire un livre en entier', emoji: '📚', categorie: 'Esprit', etapes: ['Choisir le livre', 'Atteindre 25 %', 'Atteindre 60 %', 'Le finir et noter 3 idées clés'] },
+  { id: 'recettes', titre: 'Maîtriser 4 nouvelles recettes', emoji: '👨‍🍳', categorie: 'Nutrition', etapes: ['Recette 1 (riche en protéines)', 'Recette 2 (batch cooking)', 'Recette 3 (légumes)', 'Recette 4 (pour impressionner)'] },
+  { id: 'competence', titre: 'Apprendre une compétence', emoji: '🧠', categorie: 'Carrière', etapes: ['Choisir la compétence et un cours', 'Finir le 1er quart', 'Finir la moitié', 'Créer un mini-projet avec'] },
+  { id: 'desencombrer', titre: 'Désencombrer ta vie', emoji: '🧹', categorie: 'Perso', etapes: ['Vêtements : trier et donner', 'Bureau et papiers', 'Téléphone : apps et photos', 'Abonnements inutiles résiliés'] },
+  { id: 'reseau', titre: 'Entretenir ton réseau', emoji: '🤝', categorie: 'Social', etapes: ['Recontacter 2 anciens amis', 'Un café avec quelqu\'un d\'inspirant', 'Aider quelqu\'un dans son projet', 'Organiser une soirée'] },
+  { id: 'routine', titre: 'Construire ta routine du matin', emoji: '🌅', categorie: 'Mental', etapes: ['Définir ta routine idéale (15 min)', 'La tenir 5 jours sur 7', 'La tenir 6 jours sur 7', 'Une semaine parfaite'] },
+  { id: 'detox', titre: 'Détox numérique', emoji: '📵', categorie: 'Mental', etapes: ['Mesurer ton temps d\'écran', 'Désactiver les notifications inutiles', 'Pas de téléphone au lit 7 jours', 'Diviser ton temps d\'écran par 2'] },
+  { id: 'sommeil', titre: 'Mois du sommeil', emoji: '😴', categorie: 'Sommeil', etapes: ['Heure de coucher fixe choisie', 'Chambre optimisée (noir, frais)', '5 nuits de 7h30 dans la semaine', 'Dette de sommeil sous 2 h'] },
+  { id: 'nutrition', titre: 'Mois de la nutrition', emoji: '🥗', categorie: 'Nutrition', etapes: ['Calculer tes besoins en protéines', 'Une semaine à 100 % des protéines', 'Zéro boisson sucrée 7 jours', 'Préparer tes repas 1 semaine'] },
+]
+
+// --- Quêtes de la saison (long terme, 3 mois)
+export const SAISON_PROJETS: Projet[] = [
+  { id: 'langue', titre: 'Les bases d\'une langue', emoji: '🗣️', categorie: 'Carrière', etapes: ['Choisir la langue et une méthode', '30 jours d\'affilée', '500 mots de vocabulaire', 'Comprendre un épisode sous-titré', 'Une conversation de 10 min', 'Une conversation de 30 min'] },
+  { id: 'side', titre: 'Lancer un projet perso', emoji: '🚀', categorie: 'Carrière', etapes: ['Lister 5 idées et en choisir une', 'Écrire le plan en une page', 'Une première version', 'Le montrer à 5 personnes', 'L\'améliorer avec leurs retours', 'Le lancer publiquement'] },
+  { id: 'urgence', titre: 'Un fonds d\'urgence', emoji: '🛟', categorie: 'Finances', etapes: ['Calculer un mois de dépenses', 'Ouvrir un livret dédié', 'Épargner 25 %', 'Épargner 50 %', 'Épargner 75 %', 'Un mois de dépenses de côté'] },
+  { id: 'aventure', titre: 'Organiser une aventure', emoji: '🏕️', categorie: 'Perso', etapes: ['Choisir la destination', 'Fixer le budget', 'Trouver les compagnons', 'Tout réserver', 'Préparer le sac', 'Partir !'] },
+  { id: 'parole', titre: 'Prendre la parole', emoji: '🎤', categorie: 'Carrière', etapes: ['Choisir un sujet que tu maîtrises', 'S\'enregistrer 5 min', 'Présenter devant 2 amis', 'Améliorer avec leurs retours', 'Présenter devant un groupe', 'Le refaire sans notes'] },
+  { id: 'sante', titre: 'Le grand bilan santé', emoji: '🩺', categorie: 'Santé', etapes: ['Prise de rendez-vous médecin', 'Prise de sang complète', 'Dentiste', 'Bilan kiné poignets et épaules', 'Corriger un point faible', 'Refaire le point'] },
+  { id: 'creer', titre: 'Créer quelque chose', emoji: '🎨', categorie: 'Esprit', etapes: ['Choisir un domaine (musique, dessin, vidéo…)', 'Une première création', '5 créations', 'Partager une création', '10 créations', 'Ta meilleure œuvre'] },
+  { id: 'social', titre: 'Élargir ton cercle', emoji: '🌐', categorie: 'Social', etapes: ['Rejoindre un groupe ou club', 'Y aller 3 fois', 'Rencontrer 5 nouvelles personnes', 'Organiser une sortie avec eux', 'Garder le contact 1 mois', 'Un nouvel ami proche'] },
+]
+
+// --- Tirages : une permutation par "cycle" pour faire le tour de la liste sans répétition
+function aleatoire(graine: number) {
+  return () => { graine |= 0; graine = (graine + 0x6d2b79f5) | 0; let t = Math.imul(graine ^ (graine >>> 15), 1 | graine)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+}
+function melanger<T>(liste: T[], graine: number): T[] {
+  const r = aleatoire(graine), l = [...liste]
+  for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]] }
+  return l
+}
+function tirage<T>(liste: T[], index: number, combien: number, sel: number): T[] {
+  const parCycle = Math.floor(liste.length / combien)
+  const cycle = Math.floor(index / parCycle), pos = index % parCycle
+  return melanger(liste, cycle * 7919 + sel).slice(pos * combien, pos * combien + combien)
+}
+const indexJour = (j: string) => Math.round(new Date(j + 'T12:00').getTime() / 86400000)
+export const clePeriodeMois = (j: string) => j.slice(0, 7)
+export const clePeriodeSaison = (j: string) => `${j.slice(0, 4)}-T${Math.floor((+j.slice(5, 7) - 1) / 3) + 1}`
+export const finMois = (j: string) => { const d = new Date(+j.slice(0, 4), +j.slice(5, 7), 0); return `${j.slice(0, 7)}-${String(d.getDate()).padStart(2, '0')}` }
+export const finSaison = (j: string) => { const m = Math.floor((+j.slice(5, 7) - 1) / 3) * 3 + 3; return finMois(`${j.slice(0, 4)}-${String(m).padStart(2, '0')}-01`) }
+
+export const missionsDuJour = (j: string): Mission[] => [...QUOTIDIEN_FIXE, ...tirage(QUOTIDIEN, indexJour(j), 3, 11)]
+export const missionsDeLaSemaine = (l: string): MissionHebdo[] =>
+  [HEBDO_FIXE[Math.floor(indexJour(l) / 7) % 2], ...tirage(HEBDO, Math.floor(indexJour(l) / 7), 3, 23)]
+export const defiDuMois = (j: string): Projet => tirage(MOIS_PROJETS, +j.slice(0, 4) * 12 + +j.slice(5, 7), 1, 37)[0]
+export const queteDeSaison = (j: string): Projet => tirage(SAISON_PROJETS, +j.slice(0, 4) * 4 + Math.floor((+j.slice(5, 7) - 1) / 3), 1, 53)[0]
+
+// --- État des missions
+export const idJour = (m: string, j: string) => `m_${m}_${j}`
+export const idHebdo = (m: string, j: string) => `h_${m}_${j}`
+export const idEtape = (cle: string, i: number) => `e_${cle}_${i}`
+
+export function faite(d: Donnees, m: Mission, j: string): boolean | null {
+  if (m.auto) return AUTO[m.auto](d, j)
+  const s = d.vie_suivi.find((x) => x.id === idJour(m.id, j))
+  return s ? s.valeur > 0 : j === aujourdhui() ? null : false
+}
+export function compteHebdo(d: Donnees, m: MissionHebdo, l: string) {
+  if (m.autoCompte) return m.autoCompte(d, l)
+  return d.vie_suivi.filter((s) => s.objectif_id === m.id && s.jour >= l && s.jour < decaler(l, 7)).reduce((t, s) => t + s.valeur, 0)
+}
+export function etapesFaites(d: Donnees, cle: string, n: number): (string | null)[] {
+  return Array.from({ length: n }, (_, i) => { const s = d.vie_suivi.find((x) => x.id === idEtape(cle, i)); return s && s.valeur > 0 ? s.jour : null })
+}
+export const suivi = (id: string, objectif_id: string, jour: string, valeur: number): SuiviVie => ({ id, objectif_id, jour, valeur, note: null })
+
+/** Part des missions du jour faites */
+export function scoreJour(d: Donnees, j: string): number {
+  const ms = missionsDuJour(j)
+  return ms.filter((m) => faite(d, m, j)).length / ms.length
 }
 
-export const actifs = (d: Donnees, type?: TypeVie) => d.vie_objectifs.filter((o) => !o.archive && (!type || o.type === type))
-export const etapesDe = (o: ObjectifVie): Etape[] => { try { return JSON.parse(o.etapes || '[]') } catch { return [] } }
-export const idSuivi = (objectif: string, jour: string) => `${objectif}_${jour}`
+export const XP_VIE = { mission: 10, journeeParfaite: 25, rateJour: -5, hebdo: 40, semaineParfaite: 100, rateHebdo: -20, etapeMois: 30, mois: 200, etapeSaison: 40, saison: 500 }
 
-/** Une habitude est-elle faite ce jour-là ? (true / false / null = pas encore connu) */
-export function fait(d: Donnees, o: ObjectifVie, jour: string): boolean | null {
-  if (o.auto && AUTO[o.auto]) return AUTO[o.auto].test(d, jour)
-  const s = d.vie_suivi.find((x) => x.id === idSuivi(o.id, jour))
-  return s ? s.valeur > 0 : jour === aujourdhui() ? null : false
-}
-
-/** Série en cours : jours d'affilée (aujourd'hui compte s'il est déjà validé) */
-export function serie(d: Donnees, o: ObjectifVie): number {
-  let n = 0
-  let j = fait(d, o, aujourdhui()) ? aujourdhui() : decaler(aujourdhui(), -1)
-  while (j >= o.cree_le && fait(d, o, j)) { n++; j = decaler(j, -1) }
-  return n
-}
-export function meilleureSerie(d: Donnees, o: ObjectifVie): number {
-  let best = 0, cur = 0
-  for (let j = o.cree_le; j <= aujourdhui(); j = decaler(j, 1)) { cur = fait(d, o, j) ? cur + 1 : 0; best = Math.max(best, cur) }
-  return best
-}
-
-/** Score du jour : part des habitudes faites (null s'il n'y a pas d'habitude ce jour-là) */
-export function scoreJour(d: Donnees, jour: string): number | null {
-  const h = actifs(d, 'habitude').filter((o) => o.cree_le <= jour)
-  if (!h.length) return null
-  return h.filter((o) => fait(d, o, jour)).length / h.length
-}
-
-export function compteSemaine(d: Donnees, o: ObjectifVie, lundiSemaine = lundi(aujourdhui())) {
-  const fin = decaler(lundiSemaine, 7)
-  return d.vie_suivi.filter((s) => s.objectif_id === o.id && s.jour >= lundiSemaine && s.jour < fin).reduce((t, s) => t + s.valeur, 0)
-}
-
-/** Statistiques "vie" pour les trophées et l'XP */
+/** Tout le bilan "vie" depuis le lancement : points gagnés, perdus, séries… */
 export function statsVie(d: Donnees) {
-  const habitudes = actifs(d, 'habitude')
-  const premier = d.vie_objectifs.reduce((m, o) => (o.cree_le < m ? o.cree_le : m), aujourdhui())
-  let coches = 0, parfaites = 0
-  for (let j = premier; j <= aujourdhui(); j = decaler(j, 1)) {
-    const h = habitudes.filter((o) => o.cree_le <= j)
-    const n = h.filter((o) => fait(d, o, j)).length
-    coches += n
-    if (h.length >= 3 && n === h.length) parfaites++
+  const auj = aujourdhui()
+  let gagne = 0, perdu = 0, faites = 0, ratees = 0, parfaites = 0, serie = 0, meilleure = 0, hebdos = 0, semainesParfaites = 0
+  for (let j = DEBUT; j <= auj; j = decaler(j, 1)) {
+    const ms = missionsDuJour(j)
+    const etats = ms.map((m) => faite(d, m, j))
+    const n = etats.filter(Boolean).length
+    faites += n; gagne += n * XP_VIE.mission
+    const passe = j < auj
+    const manquees = passe ? etats.filter((e) => e === false).length : 0
+    ratees += manquees; perdu += manquees * -XP_VIE.rateJour
+    if (n === ms.length) { parfaites++; gagne += XP_VIE.journeeParfaite; serie++ } else if (passe) serie = 0
+    meilleure = Math.max(meilleure, serie)
   }
-  let hebdosAtteints = 0
-  for (const o of actifs(d, 'hebdo')) {
-    for (let l = lundi(o.cree_le); l <= lundi(aujourdhui()); l = decaler(l, 7)) if (compteSemaine(d, o, l) >= (o.cible ?? 1)) hebdosAtteints++
+  for (let l = lundi(DEBUT); l <= lundi(auj); l = decaler(l, 7)) {
+    const ms = missionsDeLaSemaine(l)
+    const ok = ms.filter((m) => compteHebdo(d, m, l) >= m.cible).length
+    hebdos += ok; gagne += ok * XP_VIE.hebdo
+    if (ok === ms.length) { semainesParfaites++; gagne += XP_VIE.semaineParfaite }
+    if (l < lundi(auj)) perdu += (ms.length - ok) * -XP_VIE.rateHebdo
   }
-  const projets = d.vie_objectifs.filter((o) => o.type === 'moyen' || o.type === 'long')
-  const etapesFaites = projets.reduce((t, o) => t + etapesDe(o).filter((e) => e.fait).length, 0)
-  const projetsFinis = projets.filter((o) => { const e = etapesDe(o); return e.length > 0 && e.every((x) => x.fait) }).length
-  const meilleure = Math.max(0, ...habitudes.map((o) => meilleureSerie(d, o)))
-  const xp = coches * 5 + parfaites * 20 + hebdosAtteints * 40 + etapesFaites * 30 + projetsFinis * 300
-  return { coches, parfaites, hebdosAtteints, etapesFaites, projetsFinis, meilleure, xp, nbObjectifs: d.vie_objectifs.length }
+  let etapes = 0, projets = 0
+  const vus = new Set<string>()
+  for (let j = DEBUT; j <= auj; j = decaler(j, 1)) {
+    for (const [cle, p, xpE, xpF] of [
+      [`mois_${clePeriodeMois(j)}`, defiDuMois(j), XP_VIE.etapeMois, XP_VIE.mois],
+      [`saison_${clePeriodeSaison(j)}`, queteDeSaison(j), XP_VIE.etapeSaison, XP_VIE.saison],
+    ] as const) {
+      if (vus.has(cle)) continue
+      vus.add(cle)
+      const f = etapesFaites(d, cle, p.etapes.length).filter(Boolean).length
+      etapes += f; gagne += f * xpE
+      if (f === p.etapes.length) { projets++; gagne += xpF }
+    }
+  }
+  // Série en cours : on ne la casse pas pour aujourd'hui (la journée n'est pas finie)
+  return { gagne, perdu, xp: gagne - perdu, faites, ratees, parfaites, serie, meilleure, hebdos, semainesParfaites, etapes, projets }
 }

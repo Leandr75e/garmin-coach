@@ -3,7 +3,7 @@ import { aujourdhui, decaler, lundi } from './dates'
 import { etatObjectif, OBJECTIFS } from './objectifs'
 import { PLANNING } from './programme'
 import type { Donnees, SerieFaite } from './types'
-import { actifs, etapesDe, scoreJour, statsVie } from './vie'
+import { scoreJour, statsVie } from './vie'
 
 export const XP = { seance: 50, seanceMontre: 30, qcm: 10, km: 2, record: 100, palier: 250 }
 
@@ -84,7 +84,7 @@ export function badges(d: Donnees): Badge[] {
   const double = Object.values(parJour).some((n) => n >= 2)
   const tension = tempsSousTension(d)
   const vie = statsVie(d)
-  const equilibre = [...new Set(d.journal.map((q) => q.jour))].some((j) => scoreJour(d, j) === 1 && seanceFaiteLe(d, j))
+  const equilibre = [...new Set(d.journal.map((q) => q.jour))].filter((j) => j >= '2026-11-30').some((j) => scoreJour(d, j) === 1 && seanceFaiteLe(d, j))
 
   return [
     { id: 'premiere', emoji: '🥇', nom: 'Première séance', desc: 'Terminer une séance avec le mode séance', ok: d.seances.length >= 1 },
@@ -108,14 +108,18 @@ export function badges(d: Donnees): Badge[] {
     { id: 'planb', emoji: '🅱️', nom: 'Plan B assumé', desc: 'Faire la séance du dimanche en plan B', ok: d.seances.some((s) => s.plan === 'B') },
     { id: 'tension', emoji: '⏱️', nom: '10 min sous tension', desc: '10 minutes cumulées en maintien (mode séance)', ok: tension >= 600, avance: `${Math.round(tension / 60)}/10 min` },
     // --- Vie
-    { id: 'premier-pas', domaine: 'vie', emoji: '🌱', nom: 'Premier pas', desc: 'Créer ton premier objectif de vie', ok: d.vie_objectifs.length > 0 },
-    { id: 'journee-parfaite', domaine: 'vie', emoji: '✨', nom: 'Journée parfaite', desc: 'Toutes tes habitudes (3 ou plus) faites un même jour', ok: vie.parfaites > 0 },
-    { id: 'hebdo', domaine: 'vie', emoji: '📆', nom: 'Mission accomplie', desc: 'Atteindre un objectif de la semaine', ok: vie.hebdosAtteints > 0 },
-    { id: 'batisseur', domaine: 'vie', emoji: '🧱', nom: 'Bâtisseur', desc: 'Un projet découpé en 3 étapes ou plus', ok: actifs(d).some((o) => etapesDe(o).length >= 3) },
-    { id: 'premiere-etape', domaine: 'vie', emoji: '🪜', nom: 'En route', desc: 'Valider une étape de projet', ok: vie.etapesFaites > 0 },
-    { id: 'equilibre', domaine: 'vie', emoji: '⚖️', nom: 'Équilibre', desc: 'Le même jour : séance, QCM et toutes tes habitudes', ok: equilibre },
-    { id: 'serie21', domaine: 'vie', emoji: '🔗', nom: '21 jours', desc: 'Une habitude tenue 21 jours d\'affilée', ok: vie.meilleure >= 21, avance: `${Math.min(vie.meilleure, 21)}/21` },
-    { id: 'projet', domaine: 'vie', emoji: '🚀', nom: 'Rêve réalisé', desc: 'Terminer un projet moyen ou long terme', ok: vie.projetsFinis > 0 },
+    { id: 'premiere-mission', domaine: 'vie', emoji: '🌱', nom: 'Premier pas', desc: 'Accomplir ta première mission', ok: vie.faites > 0 },
+    { id: 'journee-parfaite', domaine: 'vie', emoji: '✨', nom: 'Journée parfaite', desc: 'Toutes les missions du jour accomplies', ok: vie.parfaites > 0 },
+    { id: 'serie3', domaine: 'vie', emoji: '🔥', nom: 'En feu', desc: '3 journées parfaites d’affilée', ok: vie.meilleure >= 3, avance: `${Math.min(vie.meilleure, 3)}/3` },
+    { id: 'serie7', domaine: 'vie', emoji: '☄️', nom: 'Inarrêtable', desc: '7 journées parfaites d’affilée', ok: vie.meilleure >= 7, avance: `${Math.min(vie.meilleure, 7)}/7` },
+    { id: 'serie30', domaine: 'vie', emoji: '👑', nom: 'Moine Shaolin', desc: '30 journées parfaites d’affilée', ok: vie.meilleure >= 30, avance: `${Math.min(vie.meilleure, 30)}/30` },
+    { id: 'hebdo', domaine: 'vie', emoji: '📆', nom: 'Mission accomplie', desc: 'Réussir une mission de la semaine', ok: vie.hebdos > 0 },
+    { id: 'semaine', domaine: 'vie', emoji: '🗓️', nom: 'Semaine parfaite', desc: 'Toutes les missions de la semaine réussies', ok: vie.semainesParfaites > 0 },
+    { id: 'etape', domaine: 'vie', emoji: '🪜', nom: 'En route', desc: 'Valider une étape du défi du mois ou de la quête', ok: vie.etapes > 0 },
+    { id: 'mois', domaine: 'vie', emoji: '🏅', nom: 'Défi relevé', desc: 'Terminer un défi du mois', ok: vie.projets > 0 },
+    { id: 'equilibre', domaine: 'vie', emoji: '⚖️', nom: 'Équilibre', desc: 'Le même jour : séance du plan, QCM et toutes tes missions', ok: equilibre },
+    { id: 'zero-rate', domaine: 'vie', emoji: '🛡️', nom: 'Sans faute', desc: 'Une semaine entière sans aucune mission ratée', ok: semaineSansFaute(d) },
+    { id: 'centurion', domaine: 'vie', emoji: '💯', nom: 'Centurion', desc: '100 missions accomplies', ok: vie.faites >= 100, avance: `${Math.min(vie.faites, 100)}/100` },
   ]
 }
 
@@ -176,11 +180,24 @@ export function trophees(d: Donnees): Trophee[] {
     T('semaines', '📅', 'Plan suivi', 'Semaines parfaites', 'semaines', parfaites, [1, 4, 12, 26]),
     T('nuits', '🌙', 'Dormeur', 'Nuits de 7h30 ou plus', 'nuits', d.sommeil.filter((s) => (s.duree_totale_min ?? 0) >= 450).length, [10, 50, 150, 300]),
     T('vert', '💚', 'Jours verts', 'Récupérations dans le vert', 'jours', d.recup.filter((r) => r.score >= 67).length, [5, 25, 75, 200]),
-    T('coches', '✅', 'Discipline', 'Habitudes validées', 'fois', vie.coches, [25, 100, 500, 1500], 'vie'),
-    T('chaine', '🔗', 'Chaîne', 'Meilleure série d\'une habitude', 'jours', vie.meilleure, [7, 21, 66, 180], 'vie'),
-    T('parfaites', '✨', 'Journées parfaites', 'Toutes tes habitudes faites', 'jours', vie.parfaites, [1, 7, 30, 100], 'vie'),
-    T('hebdos', '📆', 'Missions', 'Objectifs de la semaine atteints', 'fois', vie.hebdosAtteints, [3, 10, 30, 100], 'vie'),
-    T('etapes', '🪜', 'Grimpeur', 'Étapes de projets validées', 'étapes', vie.etapesFaites, [5, 20, 50, 150], 'vie'),
-    T('projets', '🚀', 'Visionnaire', 'Projets terminés', 'projets', vie.projetsFinis, [1, 3, 10, 25], 'vie'),
+    T('coches', '✅', 'Discipline', 'Missions du jour accomplies', 'missions', vie.faites, [25, 150, 600, 1500], 'vie'),
+    T('chaine', '🔗', 'Chaîne', 'Plus longue série de journées parfaites', 'jours', vie.meilleure, [3, 14, 45, 120], 'vie'),
+    T('parfaites', '✨', 'Journées parfaites', 'Journées avec toutes les missions faites', 'jours', vie.parfaites, [1, 10, 50, 150], 'vie'),
+    T('hebdos', '📆', 'Missions', 'Missions de la semaine réussies', 'missions', vie.hebdos, [3, 20, 60, 150], 'vie'),
+    T('etapes', '🪜', 'Grimpeur', 'Étapes de défis et quêtes validées', 'étapes', vie.etapes, [4, 15, 40, 100], 'vie'),
+    T('projets', '🚀', 'Visionnaire', 'Défis du mois et quêtes terminés', 'défis', vie.projets, [1, 4, 10, 20], 'vie'),
   ]
+}
+
+/** Une semaine passée sans aucune mission du jour ratée */
+function semaineSansFaute(d: Donnees) {
+  for (let l = lundi('2026-11-30'); l < lundi(aujourdhui()); l = decaler(l, 7)) {
+    const v = statsVieEntre(d, l, decaler(l, 7))
+    if (v) return true
+  }
+  return false
+}
+function statsVieEntre(d: Donnees, debut: string, fin: string) {
+  for (let j = debut; j < fin; j = decaler(j, 1)) if (scoreJour(d, j) < 1) return false
+  return true
 }
