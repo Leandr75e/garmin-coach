@@ -62,9 +62,9 @@ export const SEANCES: Record<string, Seance> = {
     cle: 'oah2', nom: 'OAH 2 · Consolidation & épaules', emoji: '🧱', duree: 75,
     objectif: 'Renforcer la ceinture scapulaire et la poigne au sol en fin de semaine.',
     exercices: [
-      { id: 'oah-candle-max', nom: 'OAH candlestick max hold', series: 3, cible: [5, 12], unite: 's', repos: 120, parBras: true, carnet: 'OAHS',
+      { id: 'oah-candle-max', nom: 'OAH candlestick max hold', series: 3, cible: [5, 12], unite: 's', repos: 120, parBras: true, carnet: 'OAH candlestick',
         consigne: 'Cherche ton record de temps en candlestick.' },
-      { id: 'oah-straddle-max', nom: 'OAH straddle max hold', series: 2, cible: [8, 15], unite: 's', repos: 120, parBras: true,
+      { id: 'oah-straddle-max', nom: 'OAH straddle max hold', series: 2, cible: [8, 15], unite: 's', repos: 120, parBras: true, carnet: 'OAH straddle',
         consigne: 'En straddle pour ancrer la confiance.' },
       { id: 'shrugs', nom: 'Scapular shrugs en handstand', series: 3, cible: [10, 10], unite: 'reps', repos: 120,
         consigne: 'Bras verrouillés, épaules vers les oreilles puis repousse le sol au maximum.' },
