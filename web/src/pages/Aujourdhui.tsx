@@ -3,12 +3,14 @@ import { motion } from 'motion/react'
 import { Anneau, COULEURS } from '../components/Anneau'
 import { Fiche } from '../components/Fiche'
 import { FicheJour } from '../components/FicheJour'
+import { HabitudesDuJour } from '../components/Habitudes'
+import { scoreJour } from '../lib/vie'
 import { JaugeEffort } from '../components/JaugeEffort'
 import { Metrique } from '../components/Metrique'
 import { genererConseils, listeDouleurs, rapportCharge } from '../lib/conseils'
 import { aujourdhui, dateLongue, decaler, duree, nb } from '../lib/dates'
 import { BESOIN_SOMMEIL_MIN, ENDORMISSEMENT_MIN } from '../lib/reglages'
-import type { Donnees } from '../lib/types'
+import type { Donnees, SuiviVie } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 
 const CLASSE = { '🛑': 'stop', '⚠️': 'warn', '💡': '', '✅': '' } as const
@@ -38,7 +40,7 @@ function Barre({ nom, valeur, max = 100, couleur, detail, i = 0 }: { nom: string
   )
 }
 
-export function Aujourdhui({ d, allerAuQcm }: { d: Donnees; allerAuQcm: () => void }) {
+export function Aujourdhui({ d, allerAuQcm, allerVie, sauverSuivi }: { d: Donnees; allerAuQcm: () => void; allerVie: () => void; sauverSuivi: (s: SuiviVie) => Promise<void> }) {
   const [fiche, setFiche] = useState<'sommeil' | 'recup' | 'effort' | null>(null)
   const [jourChoisi, setJourChoisi] = useState<string | null>(null)
   const ouvrir = (f: typeof fiche) => { vibrer(); setFiche(f) }
@@ -144,6 +146,22 @@ export function Aujourdhui({ d, allerAuQcm }: { d: Donnees; allerAuQcm: () => vo
           📝 Remplir le QCM du jour (30 s){serie > 0 ? ` · garde ta série 🔥` : ''}
         </motion.button>
       )}
+
+      {/* Les habitudes du jour (partie Vie) */}
+      {(() => {
+        const s = scoreJour(d, jour)
+        return (
+          <>
+            <div className="row" style={{ marginTop: 26, marginBottom: 10 }}>
+              <span className="section-title" style={{ margin: '0 4px' }}>Ta journée{s != null ? ` · ${Math.round(s * 100)} %` : ''}</span>
+              <button className="chip" onClick={() => { vibrer(); allerVie() }}>{s == null ? '＋ Habitudes' : 'Tout voir ›'}</button>
+            </div>
+            {s == null
+              ? <p className="small muted" style={{ marginTop: 0 }}>Ajoute quelques habitudes dans l'onglet Vie pour te challenger chaque jour.</p>
+              : <HabitudesDuJour d={d} sauver={sauverSuivi} compact />}
+          </>
+        )
+      })()}
 
       <div className="section-title">Conseils du jour</div>
       {conseils.map((c, i) => (

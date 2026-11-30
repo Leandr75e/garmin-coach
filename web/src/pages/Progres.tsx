@@ -4,7 +4,8 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, ComposedChart, Line, Ref
 import { Anneau } from '../components/Anneau'
 import { Fiche } from '../components/Fiche'
 import { aujourdhui, dateCourte, decaler, lundi, nb } from '../lib/dates'
-import { badges, profil, quetes } from '../lib/gamification'
+import { badges, quetes, trophees } from '../lib/gamification'
+import { BarreAnimee, CarteNiveau, GrilleBadges, SalleTrophees } from '../components/Recompenses'
 import { dansCombien, etatObjectif, moisAnnee, OBJECTIFS, predictionMarathon, type EtatObjectif } from '../lib/objectifs'
 import type { Donnees, Progression } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
@@ -28,48 +29,6 @@ function Confettis() {
           style={{ position: 'absolute', width: 8, height: 12, borderRadius: 2, background: couleurs[i % couleurs.length] }} />
       ))}
     </div>
-  )
-}
-
-function BarreAnimee({ part, couleur, hauteur = 10, delai = 0 }: { part: number; couleur: string; hauteur?: number; delai?: number }) {
-  return (
-    <div style={{ height: hauteur, borderRadius: 99, background: 'var(--card-2)', overflow: 'hidden' }}>
-      <motion.div initial={{ width: 0 }} animate={{ width: `${Math.max(0, Math.min(1, part)) * 100}%` }} transition={{ delay: delai, duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
-        style={{ height: '100%', borderRadius: 99, background: `linear-gradient(90deg, color-mix(in srgb, ${couleur} 55%, transparent), ${couleur})` }} />
-    </div>
-  )
-}
-
-/* ---------- Carte niveau / XP ---------- */
-function CarteNiveau({ d }: { d: Donnees }) {
-  const p = profil(d)
-  const r = 34, c = 2 * Math.PI * r
-  return (
-    <motion.div className="card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-      style={{ background: 'linear-gradient(135deg, #1a1f3a, var(--card) 70%)', borderColor: '#2b3260' }}>
-      <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-        <div style={{ position: 'relative', width: 80, height: 80, flex: 'none' }}>
-          <svg width={80} height={80} style={{ transform: 'rotate(-90deg)' }}>
-            <circle cx={40} cy={40} r={r} fill="none" stroke="#2b3260" strokeWidth={7} />
-            <motion.circle cx={40} cy={40} r={r} fill="none" stroke="#a371f7" strokeWidth={7} strokeLinecap="round" strokeDasharray={c}
-              initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - p.part) }} transition={{ duration: 1.2, delay: 0.2 }} />
-          </svg>
-          <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center' }}>
-            <div><div style={{ fontSize: 10, color: 'var(--muted)', letterSpacing: '.1em' }}>NIV.</div><div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>{p.niveau}</div></div>
-          </div>
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 800, fontSize: 18 }}>{p.titre}</div>
-          <div className="small muted" style={{ margin: '2px 0 8px' }}>{p.xp} XP · encore {p.reste} XP pour le niveau {p.niveau + 1}</div>
-          <BarreAnimee part={p.part} couleur="#a371f7" hauteur={8} delai={0.3} />
-        </div>
-      </div>
-      <div className="grid2" style={{ gridTemplateColumns: 'repeat(4, 1fr)', marginTop: 14, gap: 6, textAlign: 'center' }}>
-        {[['💪', p.seances, 'séances'], ['🏃', Math.round(p.km), 'km'], ['🏆', p.records, 'records'], ['🚩', p.paliers, 'paliers']].map(([e, v, l]) => (
-          <div key={l as string}><div style={{ fontWeight: 800, fontSize: 18 }}>{e} {v}</div><div className="small muted">{l}</div></div>
-        ))}
-      </div>
-    </motion.div>
   )
 }
 
@@ -280,7 +239,8 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
   }
 
   const listeQuetes = quetes(d)
-  const listeBadges = badges(d)
+  const listeBadges = badges(d).filter((b) => b.domaine !== 'vie')
+  const listeTrophees = trophees(d).filter((x) => x.domaine === 'sport')
   const groupes = Object.entries(d.progression.reduce<Record<string, Progression[]>>((acc, p) => ((acc[p.exercice] ??= []).push(p), acc), {}))
     .map(([ex, l]) => [ex, l.sort((a, b) => a.jour.localeCompare(b.jour))] as const)
 
@@ -362,19 +322,11 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
         })}
       </div>
 
-      {/* --- Badges --- */}
+      {/* --- Trophées & badges sport --- */}
+      <div className="section-title">Salle des trophées · sport</div>
+      <SalleTrophees liste={listeTrophees} />
       <div className="section-title">Badges · {listeBadges.filter((b) => b.ok).length}/{listeBadges.length}</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-        {listeBadges.map((b, i) => (
-          <motion.div key={b.id} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.03 * i }}
-            style={{ padding: '12px 6px', borderRadius: 16, textAlign: 'center', background: b.ok ? 'linear-gradient(160deg, #2a2410, var(--card))' : 'var(--card)',
-              border: `1px solid ${b.ok ? '#6b5a1a' : 'var(--line)'}` }}>
-            <div style={{ fontSize: 28, filter: b.ok ? 'drop-shadow(0 0 8px #f5c51866)' : 'grayscale(1) opacity(.35)' }}>{b.emoji}</div>
-            <div style={{ fontSize: 12, fontWeight: 700, marginTop: 4 }}>{b.nom}</div>
-            <div style={{ fontSize: 10.5, color: 'var(--muted)', marginTop: 2, lineHeight: 1.3 }}>{b.ok ? b.desc : `🔒 ${b.avance ?? b.desc}`}</div>
-          </motion.div>
-        ))}
-      </div>
+      <GrilleBadges liste={listeBadges} />
 
       {/* --- Carnet --- */}
       <div className="row" style={{ marginTop: 26, marginBottom: 10 }}>

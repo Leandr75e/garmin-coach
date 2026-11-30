@@ -3,6 +3,7 @@ import { aujourdhui, decaler, lundi } from './dates'
 import { etatObjectif, OBJECTIFS } from './objectifs'
 import { PLANNING } from './programme'
 import type { Donnees, SerieFaite } from './types'
+import { actifs, etapesDe, scoreJour, statsVie } from './vie'
 
 export const XP = { seance: 50, seanceMontre: 30, qcm: 10, km: 2, record: 100, palier: 250 }
 
@@ -41,17 +42,20 @@ export function profil(d: Donnees) {
   const km = d.activites.filter((a) => a.type === 'running').reduce((t, a) => t + (a.distance_km ?? 0), 0)
   const nbRecords = records(d)
   const paliers = OBJECTIFS.reduce((t, o) => t + etatObjectif(d, o).atteints, 0)
-  const xp = Math.round(d.seances.length * XP.seance + seancesMontre * XP.seanceMontre + d.journal.length * XP.qcm
+  const vie = statsVie(d)
+  const xpTrophees = trophees(d).reduce((s, tr) => s + XP_TROPHEE.slice(0, niveauTrophee(tr)).reduce((a, b) => a + b, 0), 0)
+  const xpSport = Math.round(d.seances.length * XP.seance + seancesMontre * XP.seanceMontre + d.journal.length * XP.qcm
     + km * XP.km + nbRecords * XP.record + paliers * XP.palier)
+  const xp = xpSport + vie.xp + xpTrophees
   // Niveau n atteint à 60 × (n-1)² XP : chaque niveau demande un peu plus que le précédent
   const niveau = Math.floor(Math.sqrt(xp / 60)) + 1
   const debutNiveau = 60 * (niveau - 1) ** 2, finNiveau = 60 * niveau ** 2
   const titre = [...TITRES].reverse().find(([n]) => niveau >= n)![1]
   return { xp, niveau, titre, part: (xp - debutNiveau) / (finNiveau - debutNiveau), reste: finNiveau - xp,
-    seances: d.seances.length + seancesMontre, km, records: nbRecords, paliers }
+    seances: d.seances.length + seancesMontre, km, records: nbRecords, paliers, xpSport, xpVie: vie.xp, xpTrophees }
 }
 
-export interface Badge { id: string; emoji: string; nom: string; desc: string; ok: boolean; avance?: string }
+export interface Badge { id: string; emoji: string; nom: string; desc: string; ok: boolean; avance?: string; domaine?: 'sport' | 'vie' }
 
 export function badges(d: Donnees): Badge[] {
   const runMax = Math.max(0, ...d.activites.filter((a) => a.type === 'running').map((a) => a.distance_km ?? 0))
@@ -69,6 +73,18 @@ export function badges(d: Donnees): Badge[] {
   let nuitsOk = 0, nuitsMax = 0
   nuits.forEach((n) => { nuitsOk = (n.duree_totale_min ?? 0) >= 450 ? nuitsOk + 1 : 0; nuitsMax = Math.max(nuitsMax, nuitsOk) })
   const recupMax = Math.max(0, ...d.recup.map((r) => r.score))
+  const entrainements = [
+    ...d.seances.map((s) => ({ jour: s.jour, heure: new Date(s.debut).toTimeString().slice(0, 2) })),
+    ...d.activites.filter((a) => a.type !== 'meditation').map((a) => ({ jour: a.jour, heure: a.debut.slice(11, 13) })),
+  ].sort((a, b) => a.jour.localeCompare(b.jour))
+  const jours = [...new Set(entrainements.map((x) => x.jour))]
+  const retour = jours.some((j, i) => i > 0 && (new Date(j).getTime() - new Date(jours[i - 1]).getTime()) / 86400000 >= 6)
+  const parJour: Record<string, number> = {}
+  d.activites.filter((a) => a.type !== 'meditation').forEach((a) => (parJour[a.jour] = (parJour[a.jour] ?? 0) + 1))
+  const double = Object.values(parJour).some((n) => n >= 2)
+  const tension = tempsSousTension(d)
+  const vie = statsVie(d)
+  const equilibre = [...new Set(d.journal.map((q) => q.jour))].some((j) => scoreJour(d, j) === 1 && seanceFaiteLe(d, j))
 
   return [
     { id: 'premiere', emoji: '🥇', nom: 'Première séance', desc: 'Terminer une séance avec le mode séance', ok: d.seances.length >= 1 },
@@ -84,6 +100,22 @@ export function badges(d: Donnees): Badge[] {
     { id: 'dormeur', emoji: '🌙', nom: 'Dormeur pro', desc: '7 nuits d\'affilée de 7h30 ou plus', ok: nuitsMax >= 7, avance: `${Math.min(nuitsMax, 7)}/7` },
     { id: 'recup90', emoji: '💚', nom: 'Batterie pleine', desc: 'Une récupération de 90 % ou plus', ok: recupMax >= 90, avance: `max ${recupMax} %` },
     { id: 'records10', emoji: '🏆', nom: 'Chasseur de records', desc: '10 records battus', ok: records(d) >= 10, avance: `${Math.min(records(d), 10)}/10` },
+    { id: 'leve-tot', emoji: '🌅', nom: 'Lève-tôt', desc: 'Une séance commencée avant 9h', ok: entrainements.some((x) => x.heure < '09') },
+    { id: 'minuit', emoji: '🌃', nom: 'Coureur de minuit', desc: 'Une course entre minuit et 5h', ok: d.activites.some((a) => a.type === 'running' && a.debut.slice(11, 13) < '05') },
+    { id: 'retour', emoji: '🔄', nom: 'Retour en force', desc: 'Reprendre après 5 jours ou plus sans entraînement', ok: retour },
+    { id: 'double', emoji: '⚡', nom: 'Double effort', desc: 'Deux activités le même jour', ok: double },
+    { id: 'zen', emoji: '🧘', nom: 'Zen', desc: 'Faire une séance de récup active', ok: d.seances.some((s) => s.cle === 'recup') },
+    { id: 'planb', emoji: '🅱️', nom: 'Plan B assumé', desc: 'Faire la séance du dimanche en plan B', ok: d.seances.some((s) => s.plan === 'B') },
+    { id: 'tension', emoji: '⏱️', nom: '10 min sous tension', desc: '10 minutes cumulées en maintien (mode séance)', ok: tension >= 600, avance: `${Math.round(tension / 60)}/10 min` },
+    // --- Vie
+    { id: 'premier-pas', domaine: 'vie', emoji: '🌱', nom: 'Premier pas', desc: 'Créer ton premier objectif de vie', ok: d.vie_objectifs.length > 0 },
+    { id: 'journee-parfaite', domaine: 'vie', emoji: '✨', nom: 'Journée parfaite', desc: 'Toutes tes habitudes (3 ou plus) faites un même jour', ok: vie.parfaites > 0 },
+    { id: 'hebdo', domaine: 'vie', emoji: '📆', nom: 'Mission accomplie', desc: 'Atteindre un objectif de la semaine', ok: vie.hebdosAtteints > 0 },
+    { id: 'batisseur', domaine: 'vie', emoji: '🧱', nom: 'Bâtisseur', desc: 'Un projet découpé en 3 étapes ou plus', ok: actifs(d).some((o) => etapesDe(o).length >= 3) },
+    { id: 'premiere-etape', domaine: 'vie', emoji: '🪜', nom: 'En route', desc: 'Valider une étape de projet', ok: vie.etapesFaites > 0 },
+    { id: 'equilibre', domaine: 'vie', emoji: '⚖️', nom: 'Équilibre', desc: 'Le même jour : séance, QCM et toutes tes habitudes', ok: equilibre },
+    { id: 'serie21', domaine: 'vie', emoji: '🔗', nom: '21 jours', desc: 'Une habitude tenue 21 jours d\'affilée', ok: vie.meilleure >= 21, avance: `${Math.min(vie.meilleure, 21)}/21` },
+    { id: 'projet', domaine: 'vie', emoji: '🚀', nom: 'Rêve réalisé', desc: 'Terminer un projet moyen ou long terme', ok: vie.projetsFinis > 0 },
   ]
 }
 
@@ -98,5 +130,57 @@ export function quetes(d: Donnees): Quete[] {
     { emoji: '📝', nom: 'Remplir le QCM chaque jour', fait: d.journal.filter((q) => jours.includes(q.jour)).length, but: 7, xp: 70 },
     { emoji: '🌙', nom: 'Dormir 7h30 ou plus, 5 nuits', fait: d.sommeil.filter((s) => jours.includes(s.jour) && (s.duree_totale_min ?? 0) >= 450).length, but: 5, xp: 100 },
     { emoji: '📒', nom: 'Noter 3 résultats dans le carnet', fait: d.progression.filter((p) => jours.includes(p.jour)).length, but: 3, xp: 60 },
+  ]
+}
+
+// --- Trophées à paliers : bronze, argent, or, platine
+export const NIVEAUX_TROPHEE = [
+  { nom: 'Bronze', couleur: '#cd7f32' }, { nom: 'Argent', couleur: '#c0c7d1' },
+  { nom: 'Or', couleur: '#f5c518' }, { nom: 'Platine', couleur: '#7fe7ff' },
+]
+const XP_TROPHEE = [50, 100, 200, 400]
+export interface Trophee { id: string; emoji: string; nom: string; desc: string; unite: string; valeur: number; seuils: [number, number, number, number]; domaine: 'sport' | 'vie' }
+export const niveauTrophee = (tr: Trophee) => tr.seuils.filter((s) => tr.valeur >= s).length
+
+function tempsSousTension(d: Donnees) {
+  return d.seances.reduce((t, s) => {
+    try { return t + (JSON.parse(s.details) as SerieFaite[]).filter((x) => x.unite === 's').reduce((a, x) => a + x.valeur, 0) } catch { return t }
+  }, 0)
+}
+
+export function trophees(d: Donnees): Trophee[] {
+  const best = (...noms: string[]) => Math.max(0, ...d.progression.filter((p) => noms.includes(p.exercice)).map((p) => p.valeur))
+  const candle = Math.min(best('OAH candlestick bras gauche'), best('OAH candlestick bras droit'))
+  const runs = d.activites.filter((a) => a.type === 'running')
+  const joursSeances = new Set(d.seances.map((s) => s.jour))
+  const nbSeances = d.seances.length + d.activites.filter((a) => a.type === 'strength_training' && !joursSeances.has(a.jour)).length
+  const semaines = [...new Set([...d.seances.map((s) => s.jour), ...d.activites.map((a) => a.jour)].map(lundi))].filter((l) => l < lundi(aujourdhui()))
+  const parfaites = semaines.filter((l) => [0, 1, 2, 3, 4, 5, 6].every((i) => {
+    const j = decaler(l, i)
+    return !PLANNING.A[new Date(j + 'T12:00').getDay()] || seanceFaiteLe(d, j)
+  })).length
+  const vie = statsVie(d)
+  const T = (id: string, emoji: string, nom: string, desc: string, unite: string, valeur: number, seuils: [number, number, number, number], domaine: 'sport' | 'vie' = 'sport'): Trophee =>
+    ({ id, emoji, nom, desc, unite, valeur, seuils, domaine })
+  return [
+    T('assidu', '💪', 'Assidu', 'Séances de calisthénie', 'séances', nbSeances, [10, 50, 150, 300]),
+    T('bitume', '🏃', 'Bitume', 'Kilomètres courus au total', 'km', Math.round(runs.reduce((t, a) => t + (a.distance_km ?? 0), 0)), [50, 200, 500, 1000]),
+    T('longue', '🛣️', 'Sortie longue', 'Ta plus longue course', 'km', Math.round(Math.max(0, ...runs.map((a) => a.distance_km ?? 0)) * 10) / 10, [10, 21.1, 30, 42.2]),
+    T('straddle', '🤸', 'Straddle', 'Straddle planche tenue', 's', best('Straddle planche'), [5, 10, 15, 20]),
+    T('full', '🦅', 'Full planche', 'Full planche tenue', 's', best('Full planche'), [1, 3, 5, 10]),
+    T('candle', '🕯️', 'Candlestick', 'OAH candlestick (bras le plus faible)', 's', candle, [3, 5, 10, 15]),
+    T('hspu', '🙃', 'HSPU', 'HSPU d\'affilée', 'reps', best("HSPU d'affilée"), [10, 13, 16, 20]),
+    T('tension', '⏱️', 'Sous tension', 'Temps cumulé en maintien (mode séance)', 'min', Math.round(tempsSousTension(d) / 60), [5, 30, 90, 250]),
+    T('records', '🏆', 'Chasseur', 'Records battus', 'records', records(d), [5, 15, 40, 100]),
+    T('qcm', '🔥', 'Régulier', 'Plus longue série de QCM', 'jours', plusLongueSerieQcm(d), [7, 30, 90, 365]),
+    T('semaines', '📅', 'Plan suivi', 'Semaines parfaites', 'semaines', parfaites, [1, 4, 12, 26]),
+    T('nuits', '🌙', 'Dormeur', 'Nuits de 7h30 ou plus', 'nuits', d.sommeil.filter((s) => (s.duree_totale_min ?? 0) >= 450).length, [10, 50, 150, 300]),
+    T('vert', '💚', 'Jours verts', 'Récupérations dans le vert', 'jours', d.recup.filter((r) => r.score >= 67).length, [5, 25, 75, 200]),
+    T('coches', '✅', 'Discipline', 'Habitudes validées', 'fois', vie.coches, [25, 100, 500, 1500], 'vie'),
+    T('chaine', '🔗', 'Chaîne', 'Meilleure série d\'une habitude', 'jours', vie.meilleure, [7, 21, 66, 180], 'vie'),
+    T('parfaites', '✨', 'Journées parfaites', 'Toutes tes habitudes faites', 'jours', vie.parfaites, [1, 7, 30, 100], 'vie'),
+    T('hebdos', '📆', 'Missions', 'Objectifs de la semaine atteints', 'fois', vie.hebdosAtteints, [3, 10, 30, 100], 'vie'),
+    T('etapes', '🪜', 'Grimpeur', 'Étapes de projets validées', 'étapes', vie.etapesFaites, [5, 20, 50, 150], 'vie'),
+    T('projets', '🚀', 'Visionnaire', 'Projets terminés', 'projets', vie.projetsFinis, [1, 3, 10, 25], 'vie'),
   ]
 }

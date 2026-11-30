@@ -38,6 +38,7 @@ export interface Donnees {
   recup: Recup[]; effort: Effort[]; sommeil: Sommeil[]; corps: Corps[]
   journal: Journal[]; progression: Progression[]; activites: Activite[]
   seances: SeanceFaite[]
+  vie_objectifs: ObjectifVie[]; vie_suivi: SuiviVie[]
   chargeLe: string   // quand ces données ont été chargées
 }
 
@@ -47,3 +48,16 @@ export interface SeanceFaite {
   duree_min: number; rpe: number | null; note: string | null; details: string
 }
 export interface SerieFaite { exo: string; nom: string; serie: number; bras: 'gauche' | 'droit' | null; valeur: number; unite: string }
+
+/** Objectifs de vie : habitude quotidienne, objectif de la semaine, projet moyen ou long terme */
+export type TypeVie = 'habitude' | 'hebdo' | 'moyen' | 'long'
+export interface ObjectifVie {
+  id: string; type: TypeVie; titre: string; emoji: string; categorie: string
+  cible: number | null        // hebdo : nombre de fois par semaine
+  auto: string | null         // habitude validée toute seule (voir lib/vie.ts)
+  echeance: string | null     // projets : date visée
+  etapes: string | null       // projets : JSON [{ id, titre, fait, le }]
+  cree_le: string; archive: number; ordre: number
+}
+export interface SuiviVie { id: string; objectif_id: string; jour: string; valeur: number; note: string | null }
+export interface Etape { id: string; titre: string; fait: boolean; le: string | null }

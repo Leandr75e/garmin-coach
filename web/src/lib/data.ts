@@ -1,6 +1,6 @@
 import { supabase, MODE_DEMO } from './supabase'
 import { aujourdhui, decaler } from './dates'
-import type { Donnees, Journal, Progression, SeanceFaite } from './types'
+import type { Donnees, Journal, ObjectifVie, Progression, SeanceFaite, SuiviVie } from './types'
 
 const CACHE = 'garmin-coach-donnees'
 
@@ -15,7 +15,7 @@ export function donneesEnCache(): Donnees | null {
 }
 
 /** Ajoute les listes manquantes (une copie gardée par une ancienne version de l'app peut ne pas les avoir) */
-const LISTES = ['recup', 'effort', 'sommeil', 'corps', 'journal', 'progression', 'activites', 'seances'] as const
+const LISTES = ['recup', 'effort', 'sommeil', 'corps', 'journal', 'progression', 'activites', 'seances', 'vie_objectifs', 'vie_suivi'] as const
 export function completer(d: Partial<Donnees>): Donnees {
   const x = { ...d } as Donnees
   for (const cle of LISTES) if (!Array.isArray(x[cle])) (x as any)[cle] = []
@@ -41,7 +41,7 @@ export async function chargerDonnees(): Promise<Donnees> {
       if (error) throw new Error(`${table} : ${error.message}`)
       return data as any[]
     }
-    const [recup, effort, sommeil, corps, journal, progression, activites, seances] = await Promise.all([
+    const [recup, effort, sommeil, corps, journal, progression, activites, seances, vie_objectifs, vie_suivi] = await Promise.all([
       lire('recuperation'),
       lire('effort', 'jour,score,niveau,points_total,activites'),
       lire('sommeil'),
@@ -50,11 +50,13 @@ export async function chargerDonnees(): Promise<Donnees> {
       lire('progression', '*', false),
       lire('activites', 'id,jour,debut,type,nom,duree_min,distance_km,fc_moy,fc_max,calories'),
       lire('seances', '*', false).catch(() => []),
+      supabase!.from('vie_objectifs').select('*').order('ordre').then(({ data }) => data ?? []),
+      lire('vie_suivi', '*', false).catch(() => []),
     ])
     // Les séances faites hors ligne partent maintenant (et restent affichées en attendant)
     await envoyerSeancesEnAttente()
     const attente = seancesEnAttente()
-    d = { recup, effort, sommeil, corps, journal, progression, activites,
+    d = { recup, effort, sommeil, corps, journal, progression, activites, vie_objectifs: vie_objectifs as ObjectifVie[], vie_suivi,
       seances: [...seances.filter((s) => !attente.some((a) => a.id === s.id)), ...attente], chargeLe: new Date().toISOString() }
   }
   try {
@@ -100,4 +102,16 @@ export async function enregistrerSeance(s: SeanceFaite): Promise<boolean> {
     await envoyerSeancesEnAttente()
   } catch { /* pas de réseau : elle partira plus tard */ }
   return !seancesEnAttente().some((x) => x.id === s.id)
+}
+
+// --- Objectifs de vie
+export async function enregistrerObjectifVie(o: ObjectifVie) {
+  if (MODE_DEMO) return
+  const { error } = await supabase!.from('vie_objectifs').upsert(o, { onConflict: 'id' })
+  if (error) throw new Error(error.message)
+}
+export async function enregistrerSuiviVie(s: SuiviVie) {
+  if (MODE_DEMO) return
+  const { error } = await supabase!.from('vie_suivi').upsert(s, { onConflict: 'id' })
+  if (error) throw new Error(error.message)
 }
