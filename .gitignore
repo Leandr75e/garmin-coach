@@ -7,3 +7,9 @@ tableau_de_bord.html
 __pycache__/
 .claude/
 .derniere_maj
+
+# Fichiers personnels contenant des clés ou jetons (jamais sur GitHub)
+*Token*.txt
+*token*.txt
+*.txt.secret
+ZZ.*

@@ -40,6 +40,20 @@ JETONS = Path.home() / ".garminconnect"
 DERNIERE_MAJ = DOSSIER / ".derniere_maj"   # sa date = dernière mise à jour réussie
 
 
+CAUSE = ""   # raison technique d'un échec de connexion (pour le diagnostic)
+
+
+def propre(e: BaseException) -> str:
+    """Message d'erreur sans rien de sensible : adresses, identifiants et textes entre guillemets masqués."""
+    import re
+    texte = str(e).splitlines()[0] if str(e) else ""
+    texte = re.sub(r"\S+://\S+", "<adresse>", texte)
+    texte = re.sub(r"[\"'][^\"']*[\"']", "<…>", texte)
+    texte = re.sub(r"[\w.-]+@[\w.-]+", "<…>", texte)
+    texte = re.sub(r"\d{1,3}(\.\d{1,3}){3}", "<ip>", texte)
+    return f"{type(e).__name__}: {texte[:140]}"
+
+
 # --- 1. Connexion -------------------------------------------------------------
 def se_connecter(auto: bool = False) -> Garmin:
     # Essai 1 : réutiliser une connexion déjà enregistrée
@@ -49,8 +63,13 @@ def se_connecter(auto: bool = False) -> Garmin:
             client.login(str(JETONS))
             print("Connecté grâce à la session enregistrée.")
             return client
-        except Exception:
+        except Exception as e:
             print("Session expirée, il faut se reconnecter.")
+            # Un blocage de Garmin (429/403) n'est PAS une session expirée : on le signale tel quel
+            if any(code in str(e) for code in ("429", "403", "Too Many")):
+                raise GarminConnectConnectionError(f"{type(e).__name__} 429/403") from e
+            global CAUSE
+            CAUSE = propre(e)
 
     # En mode automatique, personne n'est là pour taper le mot de passe
     if auto:
@@ -287,7 +306,8 @@ def main() -> None:
         """Message affiché aussi dans le journal public de GitHub (jamais de données de santé)."""
         print(message)
         if cloud:
-            print(message, file=vraie_sortie, flush=True)
+            # "::notice::" / "::error::" = annotation GitHub (visible dans le résumé de l'exécution)
+            print(f"::{'error' if erreur else 'notice'}::{message}", file=vraie_sortie, flush=True)
             if erreur:
                 sys.exit(1)
 
@@ -301,7 +321,7 @@ def main() -> None:
             if recus:
                 print(f"Coffre : {', '.join(recus)} récupéré(s) ✓")
         except Exception as e:
-            annonce(f"Coffre inaccessible ({type(e).__name__}).", erreur=True)
+            annonce(f"Coffre inaccessible ({propre(e)}).", erreur=True)
             url = None
     if cloud and not BASE_DE_DONNEES.exists():
         annonce("Le coffre est vide : lance d'abord une mise à jour depuis le PC.", erreur=True)
@@ -330,7 +350,8 @@ def main() -> None:
         client = se_connecter(auto)
     except GarminConnectAuthenticationError:
         if auto:
-            annonce("Session Garmin expirée : lance « Mettre à jour Garmin Coach » sur le PC pour te reconnecter.", erreur=True)
+            annonce("Session Garmin refusée : lance « Mettre à jour Garmin Coach » sur le PC pour te reconnecter."
+                    + (f" [détail : {CAUSE}]" if CAUSE else ""), erreur=True)
         else:
             print("\nE-mail ou mot de passe incorrect. Relance le script pour réessayer.")
         return
@@ -342,7 +363,7 @@ def main() -> None:
             annonce("Garmin bloque temporairement les connexions depuis ce réseau"
                     " (ce n'est PAS ton mot de passe). Nouvel essai plus tard.", erreur=True)
         else:
-            annonce(f"Problème de connexion à Garmin ({type(e).__name__}).", erreur=True)
+            annonce(f"Problème de connexion à Garmin ({propre(e)}).", erreur=True)
         return
 
     con = sqlite3.connect(BASE_DE_DONNEES)
@@ -426,9 +447,18 @@ def main() -> None:
             envoyes = coffre.deposer(url)
             print(f"Coffre : {', '.join(envoyes) or 'rien de nouveau'} ✓")
         except Exception as e:
-            annonce(f"Coffre : envoi impossible ({type(e).__name__}).", erreur=True)
+            annonce(f"Coffre : envoi impossible ({propre(e)}).", erreur=True)
     annonce("Synchro terminée ✓ " + ("(nuit reçue)" if nuit_deja_recue() else "(nuit pas encore disponible chez Garmin)"))
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:
+        if "--cloud" in sys.argv:
+            # Sur GitHub, les erreurs sont masquées : on affiche juste la cause, nettoyée
+            print(f"::error::Erreur inattendue ({propre(e)})", file=sys.__stdout__, flush=True)
+            sys.exit(1)
+        raise
