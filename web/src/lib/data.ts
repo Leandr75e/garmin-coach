@@ -15,7 +15,7 @@ export function donneesEnCache(): Donnees | null {
 }
 
 /** Ajoute les listes manquantes (une copie gardée par une ancienne version de l'app peut ne pas les avoir) */
-const LISTES = ['recup', 'effort', 'sommeil', 'corps', 'journal', 'progression', 'activites', 'seances', 'vie_objectifs', 'vie_suivi'] as const
+const LISTES = ['recup', 'effort', 'sommeil', 'corps', 'journal', 'progression', 'activites', 'seances', 'vie_objectifs', 'vie_suivi', 'energie'] as const
 export function completer(d: Partial<Donnees>): Donnees {
   const x = { ...d } as Donnees
   for (const cle of LISTES) if (!Array.isArray(x[cle])) (x as any)[cle] = []
@@ -41,9 +41,9 @@ export async function chargerDonnees(): Promise<Donnees> {
       if (error) throw new Error(`${table} : ${error.message}`)
       return data as any[]
     }
-    const [recup, effort, sommeil, corps, journal, progression, activites, seances, vie_objectifs, vie_suivi] = await Promise.all([
+    const [recup, effort, sommeil, corps, journal, progression, activites, seances, vie_objectifs, vie_suivi, energie] = await Promise.all([
       lire('recuperation'),
-      lire('effort', 'jour,score,niveau,points_total,activites'),
+      lire('effort', '*'),
       lire('sommeil'),
       lire('corps'),
       lire('journal', '*', false),
@@ -52,11 +52,12 @@ export async function chargerDonnees(): Promise<Donnees> {
       lire('seances', '*', false).catch(() => []),
       supabase!.from('vie_objectifs').select('*').order('ordre').then(({ data }) => data ?? []),
       lire('vie_suivi', '*', false).catch(() => []),
+      lire('energie', 'jour,bb_actuel,bb_heure,bb_charge,bb_drain').catch(() => []),
     ])
     // Les séances faites hors ligne partent maintenant (et restent affichées en attendant)
     await envoyerSeancesEnAttente()
     const attente = seancesEnAttente()
-    d = { recup, effort, sommeil, corps, journal, progression, activites, vie_objectifs: vie_objectifs as ObjectifVie[], vie_suivi,
+    d = { recup, effort, sommeil, corps, journal, progression, activites, vie_objectifs: vie_objectifs as ObjectifVie[], vie_suivi, energie,
       seances: [...seances.filter((s) => !attente.some((a) => a.id === s.id)), ...attente], chargeLe: new Date().toISOString() }
   }
   try {

@@ -32,7 +32,7 @@ import json
 import math
 import sqlite3
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 BASE_DE_DONNEES = Path(__file__).parent / "garmin.db"
@@ -81,16 +81,19 @@ def niveau(score):
 
 
 def calculer(con: sqlite3.Connection) -> None:
+    # Tout est recalculé à chaque fois : on repart d'un tableau neuf
+    con.execute("DROP TABLE IF EXISTS effort")
     con.execute(
         """
-        CREATE TABLE IF NOT EXISTS effort (
+        CREATE TABLE effort (
             jour TEXT PRIMARY KEY,
             score REAL,                -- de 0 à 21
             niveau TEXT,
             points_total REAL,
             points_activites REAL,
             points_reste_journee REAL,
-            activites TEXT
+            activites TEXT,
+            mesure_jusqua TEXT         -- heure de la dernière mesure de FC (au-delà, l'app estime)
         )
         """
     )
@@ -131,10 +134,14 @@ def calculer(con: sqlite3.Connection) -> None:
             for a in acts if a.get("beginTimestamp")
         ]
         points_reste = 0
+        derniere = None
         for horodatage, bpm in json.loads(brut).get("heartRateValues") or []:
+            if bpm:
+                derniere = horodatage
             if not bpm or any(debut <= horodatage <= fin for debut, fin in periodes):
                 continue  # pas de mesure, ou déjà compté dans une activité
             points_reste += 2 * zone(bpm, fc_max)
+        mesure_jusqua = datetime.fromtimestamp(derniere / 1000).strftime("%Y-%m-%d %H:%M") if derniere else None
 
         total = points_act + points_reste
         score = vers_21(total)
@@ -142,8 +149,8 @@ def calculer(con: sqlite3.Connection) -> None:
             f"{nom_activite(a)} ({round((a.get('duration') or 0) / 60)} min)" for a in acts
         )
         con.execute(
-            "INSERT OR REPLACE INTO effort VALUES (?,?,?,?,?,?,?)",
-            (jour, score, niveau(score), round(total), round(points_act), round(points_reste), noms),
+            "INSERT OR REPLACE INTO effort VALUES (?,?,?,?,?,?,?,?)",
+            (jour, score, niveau(score), round(total), round(points_act), round(points_reste), noms, mesure_jusqua),
         )
     con.commit()
 

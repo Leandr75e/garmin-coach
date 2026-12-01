@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { besoinCetteNuit, couleurEnergie, drainParHeure, effortMaintenant, energieMaintenant, heureCourte } from '../lib/direct'
 import { motion } from 'motion/react'
 import { Anneau, COULEURS } from '../components/Anneau'
 import { Fiche } from '../components/Fiche'
@@ -72,17 +73,27 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, sauverSuivi, synchroniser,
   const perfSommeil = nuit?.duree_totale_min != null ? Math.round(Math.min(100, (nuit.duree_totale_min / BESOIN_SOMMEIL_MIN) * 100)) : null
   const nuits7 = d.sommeil.filter((s) => s.jour > decaler(jour, -7))
   const dette7 = nuits7.reduce((t, s) => t + Math.max(0, BESOIN_SOMMEIL_MIN - (s.duree_totale_min ?? BESOIN_SOMMEIL_MIN)), 0)
-  // Heure de coucher conseillée : ton réveil habituel - ton besoin - le temps d'endormissement (+ un peu si tu as de la dette)
+  // Ton heure de réveil habituelle (sert à calculer l'heure de coucher conseillée)
   const levers = nuits7.map((s) => heureEnMin(s.lever)).filter((m): m is number => m != null)
   const leverMoy = levers.length ? levers.reduce((a, b) => a + b, 0) / levers.length : null
-  const rattrapage = Math.min(45, Math.round(dette7 / 7 / 5) * 5)
-  const coucherConseille = leverMoy != null ? leverMoy - BESOIN_SOMMEIL_MIN - ENDORMISSEMENT_MIN - rattrapage : null
 
-  // Effort : celui d'aujourd'hui s'il existe, sinon celui d'hier
+  // En direct : les anneaux bougent toute la journée (recalcul chaque minute), même sans synchro
+  const [maintenant, setMaintenant] = useState(new Date())
+  useEffect(() => { const t = setInterval(() => setMaintenant(new Date()), 60000); return () => clearInterval(t) }, [])
+  const energie = energieMaintenant(d, maintenant)
+  const effortLive = effortMaintenant(d, maintenant)
+  const besoin = besoinCetteNuit(d, effortLive.valeur)
+  const coucherMin = leverMoy != null ? leverMoy - besoin.total - ENDORMISSEMENT_MIN : null
+  const minutesMaintenant = maintenant.getHours() * 60 + maintenant.getMinutes()
+  const avantCoucher = coucherMin != null ? ((Math.round(coucherMin - minutesMaintenant) % 1440) + 1440) % 1440 : null
+  const sousSommeil = maintenant.getHours() >= 18 && avantCoucher != null && avantCoucher < 360
+    ? (avantCoucher <= 10 ? 'au lit !' : `lit dans ${Math.floor(avantCoucher / 60)}h${String(avantCoucher % 60).padStart(2, '0')}`)
+    : `besoin ${duree(besoin.total)}`
+
+  // Effort du jour (mesuré + estimé jusqu'à maintenant)
   const effortJour = d.effort.find((e) => e.jour === jour)
-  const effortAffiche = effortJour && effortJour.score >= 0.5 ? effortJour : d.effort.find((e) => e.jour === decaler(jour, -1)) ?? effortJour
-  const effortQuand = effortAffiche?.jour === jour ? "aujourd'hui" : 'hier'
-  const actsEffort = d.activites.filter((a) => a.jour === effortAffiche?.jour && a.type !== 'meditation')
+  const actsEffort = d.activites.filter((a) => a.jour === jour && a.type !== 'meditation')
+  const seancesApp = d.seances.filter((s) => s.jour === jour)
 
   // Série de jours avec le QCM rempli (jusqu'à aujourd'hui ou hier)
   const joursQcm = new Set(d.journal.map((j) => j.jour))
@@ -139,18 +150,23 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, sauverSuivi, synchroniser,
       <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', justifyItems: 'center', padding: '20px 0 14px', position: 'relative' }}>
         <div style={{ position: 'absolute', left: '50%', top: '50%', width: 240, height: 240, transform: 'translate(-50%,-50%)', borderRadius: '50%', background: couleur, opacity: 0.09, filter: 'blur(50px)' }} />
         <motion.button whileTap={{ scale: 0.92 }} onClick={() => ouvrir('sommeil')} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }}>
-          <Anneau valeur={perfSommeil} couleur={COULEUR_SOMMEIL} taille={86} titre="SOMMEIL" delai={0.2} />
+          <Anneau valeur={perfSommeil} couleur={COULEUR_SOMMEIL} taille={86} titre="SOMMEIL" delai={0.2} sous={sousSommeil} />
         </motion.button>
         <motion.button whileTap={{ scale: 0.95 }} onClick={() => ouvrir('recup')} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}>
-          <Anneau valeur={recup?.score ?? null} couleur={couleur} taille={136} titre="RÉCUP." />
+          <Anneau valeur={recup?.score ?? null} couleur={couleur} taille={136} titre="RÉCUP."
+            interieur={energie ? { valeur: energie.valeur, couleur: couleurEnergie(energie.valeur) } : null}
+            sous={energie ? `⚡ ${energie.estime ? '≈' : ''}${energie.valeur} maintenant` : null} />
         </motion.button>
         <motion.button whileTap={{ scale: 0.92 }} onClick={() => ouvrir('effort')} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }}>
-          <Anneau valeur={effortAffiche?.score ?? null} max={21} couleur={COULEUR_EFFORT} taille={86} titre="EFFORT" suffixe="" decimales={1} delai={0.3} />
+          <Anneau valeur={effortLive.valeur} max={21} couleur={COULEUR_EFFORT} taille={86} titre="EFFORT" suffixe="" decimales={1} delai={0.3}
+            approx={effortLive.estime} sous={effortLive.estime ? 'en direct' : 'mesuré'} />
         </motion.button>
       </div>
-      <p className="small muted" style={{ textAlign: 'center', margin: '0 0 14px' }}>Touche un anneau pour le détail</p>
+      <p className="small muted" style={{ textAlign: 'center', margin: '0 0 14px' }}>
+        Touche un anneau pour le détail{effortLive.estime || energie?.estime ? ' · ≈ estimé depuis la dernière synchro' : ''}
+      </p>
 
-      <div className="card"><JaugeEffort min={effortMin} max={effortMax} fait={effortJour?.score} /></div>
+      <div className="card"><JaugeEffort min={effortMin} max={effortMax} fait={effortLive.valeur} /></div>
 
       {!qcm && (
         <motion.button className="btn" style={{ marginTop: 12 }} onClick={() => { vibrer(); allerAuQcm() }}
@@ -180,11 +196,11 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, sauverSuivi, synchroniser,
           <span className="icon">{c.niveau}</span><span>{c.texte}</span>
         </motion.div>
       ))}
-      {coucherConseille != null && (
+      {coucherMin != null && (
         <motion.div className="advice" initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + conseils.length * 0.07 }}
           style={{ background: 'linear-gradient(135deg, #1d1838, var(--card))', borderColor: '#352d63' }}>
           <span className="icon">🛏️</span>
-          <span>Ce soir, vise le lit vers <strong>{minEnHeure(coucherConseille)}</strong> pour dormir {BESOIN_SOMMEIL_MIN / 60} h avant ton réveil habituel ({minEnHeure(leverMoy!)}){rattrapage > 0 ? `, avec ${rattrapage} min d'avance pour rattraper ta dette` : ''}.</span>
+          <span>Ce soir, vise le lit vers <strong>{minEnHeure(coucherMin)}</strong> pour dormir {duree(besoin.total)} avant ton réveil habituel ({minEnHeure(leverMoy!)}){besoin.rattrapage + besoin.effort > 0 ? ` : ton besoin de base + ${besoin.rattrapage + besoin.effort} min pour ta dette et l'effort du jour` : ''}.</span>
         </motion.div>
       )}
 
@@ -242,7 +258,15 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, sauverSuivi, synchroniser,
         ) : <p className="muted">Pas de nuit enregistrée pour aujourd'hui.</p>}
         <div className="grid2">
           <Metrique label="Dette sur 7 jours" valeur={duree(dette7)} sens={dette7 > 300 ? 'mal' : null} delta={dette7 > 300 ? 'à rattraper' : 'ça va'} />
-          <Metrique i={1} label="Coucher conseillé" valeur={coucherConseille != null ? minEnHeure(coucherConseille) : '–'} delta="ce soir" />
+          <Metrique i={1} label="Coucher conseillé" valeur={coucherMin != null ? minEnHeure(coucherMin) : '–'} delta="ce soir" />
+        </div>
+        <div className="section-title">Cette nuit, il te faut</div>
+        <div className="card">
+          <div style={{ fontSize: 28, fontWeight: 800 }}>{duree(besoin.total)}</div>
+          <div className="small muted" style={{ lineHeight: 1.6 }}>
+            {duree(BESOIN_SOMMEIL_MIN)} de base{besoin.rattrapage > 0 ? ` + ${besoin.rattrapage} min de dette` : ''}{besoin.effort > 0 ? ` + ${besoin.effort} min pour l'effort du jour` : ''}.
+            {coucherMin != null && <> Au lit vers <strong style={{ color: 'var(--text)' }}>{minEnHeure(coucherMin)}</strong> pour te réveiller à ton heure habituelle.</>}
+          </div>
         </div>
         <p className="small muted" style={{ marginTop: 14 }}>Le profond répare les muscles et tendons, le paradoxal consolide l'apprentissage des mouvements (équilibre en handstand, technique de planche).</p>
       </Fiche>
@@ -262,25 +286,53 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, sauverSuivi, synchroniser,
           </>
         ) : <p className="muted">Pas encore de score pour aujourd'hui.</p>}
         <p className="small muted">🟢 67 et plus : pousse · 🟡 34 à 66 : modéré · 🔴 moins de 34 : récupère.</p>
+        {energie && (
+          <>
+            <div className="section-title">⚡ Énergie en ce moment</div>
+            <div className="card">
+              <div className="row">
+                <div style={{ fontSize: 30, fontWeight: 800, color: couleurEnergie(energie.valeur) }}>{energie.estime ? '≈ ' : ''}{energie.valeur}<span className="small muted"> /100</span></div>
+                <span className="small muted" style={{ textAlign: 'right' }}>{energie.source}<br />{energie.depuis ? `mesurée à ${heureCourte(energie.depuis)}` : ''}</span>
+              </div>
+              <div style={{ marginTop: 10 }}><Barre nom="" valeur={energie.valeur} couleur={couleurEnergie(energie.valeur)} /></div>
+              <p className="small muted" style={{ margin: 0 }}>
+                La récupération (anneau extérieur) est celle du réveil. L'anneau intérieur, c'est ton énergie qui baisse au fil de la journée :
+                {energie.estime ? ` depuis la dernière mesure, on retire ~${nb(drainParHeure(d), 1)} points par heure (ta dépense habituelle) et tes séances notées dans l'app.` : ' valeur mesurée par la montre.'}
+              </p>
+            </div>
+          </>
+        )}
       </Fiche>
 
       <Fiche ouverte={fiche === 'effort'} fermer={() => setFiche(null)} titre="🔥 Effort">
         <div style={{ display: 'flex', gap: 18, alignItems: 'center', marginBottom: 18 }}>
-          <Anneau valeur={effortAffiche?.score ?? null} max={21} couleur={COULEUR_EFFORT} taille={110} titre="EFFORT" suffixe="" decimales={1} />
+          <Anneau valeur={effortLive.valeur} max={21} couleur={COULEUR_EFFORT} taille={110} titre="EFFORT" suffixe="" decimales={1} approx={effortLive.estime} />
           <div>
-            <div style={{ fontSize: 22, fontWeight: 800, textTransform: 'capitalize' }}>{effortAffiche?.niveau ?? '–'}</div>
-            <div className="muted small">{effortQuand} · {nb(effortAffiche?.points_total)} points</div>
+            <div style={{ fontSize: 22, fontWeight: 800 }}>{effortLive.valeur >= 18 ? 'Très intense' : effortLive.valeur >= 14 ? 'Élevé' : effortLive.valeur >= 10 ? 'Modéré' : 'Léger'}</div>
+            <div className="muted small">{nb(effortLive.points)} points aujourd'hui</div>
             <div className="small" style={{ marginTop: 6 }}>Conseillé aujourd'hui : <strong>{effortMin} à {effortMax}</strong></div>
           </div>
         </div>
+        <div className="card" style={{ padding: 12, marginBottom: 10 }}>
+          <div className="small">
+            {effortJour ? <>📡 Mesuré par la montre : <strong>{nb(effortJour.score, 1)}</strong> ({nb(effortJour.points_total)} pts){effortLive.depuis ? ` jusqu'à ${heureCourte(effortLive.depuis)}` : ''}</> : '📡 Pas encore de mesure de la montre aujourd\'hui'}
+          </div>
+          {effortLive.estime && <div className="small muted" style={{ marginTop: 4 }}>≈ Depuis : ton activité habituelle{seancesApp.length ? ' + tes séances notées dans l\'app' : ''}. La prochaine synchro remplacera l'estimation par la vraie mesure.</div>}
+        </div>
+        {seancesApp.map((s) => (
+          <div key={s.id} className="card" style={{ padding: 12 }}>
+            <div className="row"><strong>💪 {s.nom}</strong><span className="small muted">{heureCourte(new Date(s.debut))}</span></div>
+            <div className="small muted">{nb(s.duree_min)} min{s.rpe ? ` · ressenti ${s.rpe}/10` : ''} · noté dans l'app</div>
+          </div>
+        ))}
         {actsEffort.length > 0 ? actsEffort.map((a) => (
           <div key={a.id} className="card" style={{ padding: 12 }}>
             <div className="row"><strong>{a.type === 'strength_training' ? '🤸 Calisthénie' : a.type === 'running' ? '🏃 Course' : a.nom}</strong><span className="small muted">{a.debut.slice(11, 16)}</span></div>
             <div className="small muted">{nb(a.duree_min)} min{a.fc_moy ? ` · ${a.fc_moy} bpm moy` : ''}{a.distance_km ? ` · ${nb(a.distance_km, 1)} km` : ''}</div>
           </div>
-        )) : <p className="muted small">Pas de séance enregistrée : l'effort vient de ton activité de la journée.</p>}
+        )) : !seancesApp.length && <p className="muted small">Pas de séance enregistrée : l'effort vient de ton activité de la journée.</p>}
         <div style={{ marginTop: 16 }}>
-          <Barre nom="0–9 léger · 10–13 modéré · 14–17 élevé · 18–21 très intense" valeur={effortAffiche?.score ?? 0} max={21} couleur={COULEUR_EFFORT} />
+          <Barre nom="0–9 léger · 10–13 modéré · 14–17 élevé · 18–21 très intense" valeur={effortLive.valeur} max={21} couleur={COULEUR_EFFORT} />
         </div>
         <p className="small muted">Calculé avec le temps passé dans chaque zone cardiaque. Pour la calisthénie, ton effort ressenti du QCM du lendemain est pris en compte.</p>
       </Fiche>

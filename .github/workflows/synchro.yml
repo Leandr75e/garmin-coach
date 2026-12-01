@@ -1,6 +1,7 @@
 # Garmin Coach - synchro sans PC
-# Toutes les 30 minutes (de 6h à minuit, heure de Paris), les serveurs de GitHub
-# récupèrent tes données Garmin et les envoient dans l'app.
+# 6 fois par jour (7h, 9h, 12h, 16h, 20h, 23h, heure de Paris en hiver), les serveurs de GitHub
+# récupèrent tes données Garmin et les envoient dans l'app. Entre deux, l'app estime en direct.
+# Sobre exprès : peu de requêtes vers Garmin (et rien du tout si la nuit est déjà là depuis moins de 4 h).
 # Le bouton « Synchroniser » de l'app lance aussi ce travail (avec "force").
 #
 # ⚠️ Le dépôt est public : ses journaux aussi. Le script, en mode --cloud,
@@ -9,7 +10,7 @@ name: Synchro Garmin
 
 on:
   schedule:
-    - cron: "*/30 5-22 * * *"   # heure UTC (= 6h-23h30 à Paris en hiver)
+    - cron: "0 6,8,11,15,19,22 * * *"   # heure UTC (= 7h, 9h, 12h, 16h, 20h, 23h à Paris en hiver)
   workflow_dispatch:
     inputs:
       force:

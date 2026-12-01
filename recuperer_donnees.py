@@ -154,6 +154,14 @@ def preparer_base(con: sqlite3.Connection) -> None:
             body_battery_diff INTEGER,   -- énergie dépensée selon Garmin
             brut TEXT
         );
+        CREATE TABLE IF NOT EXISTS energie (
+            jour TEXT PRIMARY KEY,
+            bb_actuel INTEGER,           -- dernière Body Battery connue
+            bb_heure TEXT,               -- son heure (AAAA-MM-JJ HH:MM)
+            bb_charge INTEGER,           -- rechargé dans la journée
+            bb_drain INTEGER,            -- dépensé dans la journée
+            brut TEXT
+        );
         """
     )
 
@@ -251,6 +259,21 @@ def enregistrer_jour(client: Garmin, con: sqlite3.Connection, jour: str) -> None
             "INSERT OR REPLACE INTO stress VALUES (?,?,?,?)",
             (jour, st.get("avgStressLevel"), st.get("maxStressLevel"), json.dumps(st)),
         )
+
+    # Body Battery de la journée (la dernière valeur sert de point de départ à l'estimation en direct de l'app)
+    try:
+        bb = (client.get_body_battery(jour, jour) or [{}])[0]
+        valeurs = [v for v in bb.get("bodyBatteryValuesArray") or [] if v and v[1] is not None]
+        if valeurs:
+            from datetime import datetime
+            ts, niveau = valeurs[-1][0], valeurs[-1][1]
+            con.execute(
+                "INSERT OR REPLACE INTO energie VALUES (?,?,?,?,?,?)",
+                (jour, niveau, datetime.fromtimestamp(ts / 1000).strftime("%Y-%m-%d %H:%M"),
+                 bb.get("charged"), bb.get("drained"), json.dumps(bb)),
+            )
+    except Exception as e:
+        print(f"  Body Battery {jour} ✗ ({type(e).__name__})")
 
     # Fréquence cardiaque
     fc = client.get_heart_rates(jour) or {}

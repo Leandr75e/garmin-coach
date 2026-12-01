@@ -8,7 +8,12 @@ export interface Recup {
   note_sommeil: number
   respiration: number | null; respiration_reference: number | null; note_respiration: number | null
 }
-export interface Effort { jour: string; score: number; niveau: string; points_total: number; activites: string | null }
+export interface Effort {
+  jour: string; score: number; niveau: string; points_total: number; activites: string | null
+  points_reste_journee?: number | null; mesure_jusqua?: string | null   // heure de la dernière mesure de FC
+}
+/** Body Battery de la journée (dernière valeur connue et son heure) */
+export interface Energie { jour: string; bb_actuel: number | null; bb_heure: string | null; bb_charge: number | null; bb_drain: number | null }
 export interface Sommeil {
   jour: string; score: number | null; duree_totale_min: number | null
   profond_min: number | null; leger_min: number | null; paradoxal_min: number | null; eveille_min: number | null
@@ -39,6 +44,7 @@ export interface Donnees {
   journal: Journal[]; progression: Progression[]; activites: Activite[]
   seances: SeanceFaite[]
   vie_objectifs: ObjectifVie[]; vie_suivi: SuiviVie[]
+  energie: Energie[]
   chargeLe: string   // quand ces données ont été chargées
 }
 
