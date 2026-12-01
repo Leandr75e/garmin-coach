@@ -16,6 +16,7 @@ Utilisation (dans un terminal ouvert dans ce dossier) :
 
 import getpass
 import json
+import os
 import sqlite3
 import sys
 import time
@@ -266,8 +267,15 @@ def nuit_deja_recue() -> bool:
 def main() -> None:
     # Mode automatique (tâche planifiée Windows) : "--auto" dans la commande.
     # Tout ce qui s'affiche normalement est alors écrit dans journal.txt.
-    auto = "--auto" in sys.argv
-    if auto:
+    # "--cloud" : sur les serveurs GitHub (synchro sans PC). Les journaux GitHub sont PUBLICS :
+    # on n'y écrit que des messages neutres, jamais tes données de santé.
+    cloud = "--cloud" in sys.argv
+    force = "--force" in sys.argv          # demandé depuis le bouton de l'app : on ne fait pas attendre
+    auto = "--auto" in sys.argv or cloud
+    vraie_sortie = sys.__stdout__
+    if cloud:
+        sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    elif auto:
         journal = open(DOSSIER / "journal.txt", "a", encoding="utf-8")
         sys.stdout = sys.stderr = journal
         from datetime import datetime
@@ -275,14 +283,44 @@ def main() -> None:
     else:
         sys.stdout.reconfigure(encoding="utf-8")  # pour bien afficher les accents sous Windows
 
-    # La tâche se lance toutes les 30 min quand le PC est allumé (+ ouverture de session, déverrouillage).
+    def annonce(message: str, erreur: bool = False) -> None:
+        """Message affiché aussi dans le journal public de GitHub (jamais de données de santé)."""
+        print(message)
+        if cloud:
+            print(message, file=vraie_sortie, flush=True)
+            if erreur:
+                sys.exit(1)
+
+    # Le coffre en ligne : la même base et la même session Garmin pour le PC et GitHub
+    import envoyer_en_ligne
+    url = envoyer_en_ligne.adresse_en_ligne()
+    if url:
+        try:
+            import coffre
+            recus = coffre.recuperer(url)
+            if recus:
+                print(f"Coffre : {', '.join(recus)} récupéré(s) ✓")
+        except Exception as e:
+            annonce(f"Coffre inaccessible ({type(e).__name__}).", erreur=True)
+            url = None
+    if cloud and not BASE_DE_DONNEES.exists():
+        annonce("Le coffre est vide : lance d'abord une mise à jour depuis le PC.", erreur=True)
+
     # Pour ne pas solliciter Garmin sans arrêt :
     #   - la nuit de cette nuit est déjà là  -> au plus une mise à jour toutes les 4 heures
     #   - elle manque (montre pas encore synchronisée) -> on réessaie toutes les 30 minutes
-    if auto and DERNIERE_MAJ.exists():
+    if auto and not force:
+        derniere = None
+        if url:
+            try:
+                derniere = float(coffre.lire_valeur(url, "derniere_maj") or 0) or None
+            except Exception:
+                derniere = None
+        if derniere is None and DERNIERE_MAJ.exists():
+            derniere = DERNIERE_MAJ.stat().st_mtime
         attente = 4 * 3600 if nuit_deja_recue() else 25 * 60
-        if time.time() - DERNIERE_MAJ.stat().st_mtime < attente:
-            print(f"Déjà mis à jour récemment (prochain essai dans moins de {attente // 60} min) : rien à faire.")
+        if derniere and time.time() - derniere < attente:
+            annonce(f"Déjà à jour (prochain essai dans moins de {attente // 60} min).")
             return
 
     nombres = [a for a in sys.argv[1:] if a.isdigit()]
@@ -290,21 +328,21 @@ def main() -> None:
 
     try:
         client = se_connecter(auto)
-    except GarminConnectAuthenticationError as e:
+    except GarminConnectAuthenticationError:
         if auto:
-            print(f"\n{e}")
+            annonce("Session Garmin expirée : lance « Mettre à jour Garmin Coach » sur le PC pour te reconnecter.", erreur=True)
         else:
             print("\nE-mail ou mot de passe incorrect. Relance le script pour réessayer.")
         return
     except GarminConnectTooManyRequestsError:
-        print("\nGarmin bloque temporairement (trop d'essais). Réessaie dans 1 heure.")
+        annonce("Garmin bloque temporairement (trop d'essais). Nouvel essai plus tard.", erreur=True)
         return
     except GarminConnectConnectionError as e:
         if "429" in str(e) or "403" in str(e):
-            print("\nGarmin bloque temporairement les connexions depuis ton réseau"
-                  " (ce n'est PAS ton mot de passe). Attends quelques heures avant de réessayer.")
+            annonce("Garmin bloque temporairement les connexions depuis ce réseau"
+                    " (ce n'est PAS ton mot de passe). Nouvel essai plus tard.", erreur=True)
         else:
-            print(f"\nProblème de connexion à Garmin : {e}")
+            annonce(f"Problème de connexion à Garmin ({type(e).__name__}).", erreur=True)
         return
 
     con = sqlite3.connect(BASE_DE_DONNEES)
@@ -380,6 +418,16 @@ def main() -> None:
     DERNIERE_MAJ.touch()
     con.close()
     print(f"\nDonnées enregistrées dans : {BASE_DE_DONNEES}")
+
+    # Étape 6 : on range la base et la session Garmin (peut-être rafraîchie) dans le coffre
+    if url:
+        try:
+            coffre.ecrire_valeur(url, "derniere_maj", str(time.time()))
+            envoyes = coffre.deposer(url)
+            print(f"Coffre : {', '.join(envoyes) or 'rien de nouveau'} ✓")
+        except Exception as e:
+            annonce(f"Coffre : envoi impossible ({type(e).__name__}).", erreur=True)
+    annonce("Synchro terminée ✓ " + ("(nuit reçue)" if nuit_deja_recue() else "(nuit pas encore disponible chez Garmin)"))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 // Garde les fichiers de l'app en mémoire pour qu'elle s'ouvre même sans réseau.
 // Les données (Supabase) ne passent pas par ici : l'app garde elle-même les dernières connues.
-const CACHE = 'garmin-coach-v1'
+const CACHE = 'garmin-coach-v2'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest'])))
@@ -12,7 +12,7 @@ self.addEventListener('activate', (e) => {
 })
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return
   // Réseau d'abord (pour avoir la dernière version), sinon la copie en mémoire
   e.respondWith(
     fetch(e.request)

@@ -14,6 +14,7 @@ Lancé automatiquement à la fin de recuperer_donnees.py.
 Utilisation seule :  .venv\\Scripts\\python envoyer_en_ligne.py
 """
 
+import os
 import sqlite3
 import sys
 import tomllib
@@ -34,6 +35,9 @@ TABLEAUX_APP = ["journal", "progression", "seances", "vie_objectifs", "vie_suivi
 
 
 def adresse_en_ligne():
+    # Sur les serveurs GitHub (synchro sans PC), l'adresse arrive par une variable secrète
+    if os.getenv("GARMIN_COACH_DB_URL"):
+        return os.environ["GARMIN_COACH_DB_URL"].strip()
     if not SECRETS.exists():
         return None
     secrets = tomllib.loads(SECRETS.read_text(encoding="utf-8"))
@@ -48,10 +52,14 @@ def adresse_en_ligne():
 
 def proprietaire():
     """L'identifiant de TON compte de connexion Supabase (rangé dans secrets.toml)."""
-    if not SECRETS.exists():
-        return None
-    secrets = tomllib.loads(SECRETS.read_text(encoding="utf-8"))
-    valeur = secrets.get("en_ligne", {}).get("proprietaire")
+    valeur = None
+    if SECRETS.exists():
+        secrets = tomllib.loads(SECRETS.read_text(encoding="utf-8"))
+        valeur = secrets.get("en_ligne", {}).get("proprietaire")
+    if not valeur and adresse_en_ligne():
+        # Sur les serveurs GitHub : rangé dans le coffre privé
+        import coffre
+        valeur = coffre.lire_valeur(adresse_en_ligne(), "proprietaire")
     return str(UUID(valeur)) if valeur else None   # UUID() vérifie que c'est bien un identifiant
 
 

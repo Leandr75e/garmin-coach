@@ -48,7 +48,37 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', auRetour)
   }, [connecte, recharger])
 
-  const afficher = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2200) }
+  const afficher = (t: string, duree = 2200) => { setToast(t); setTimeout(() => setToast(null), duree) }
+
+  // Bouton « Synchroniser » : demande aux serveurs GitHub de récupérer les données Garmin maintenant
+  const [synchro, setSynchro] = useState(false)
+  const synchroniser = async () => {
+    if (MODE_DEMO || !session || synchro) return
+    setSynchro(true)
+    vibrer(10)
+    const entetes = { Authorization: `Bearer ${session.access_token}` }
+    try {
+      const r = await fetch('/api/synchro', { method: 'POST', headers: entetes })
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erreur ?? `erreur ${r.status}`)
+      afficher('🔄 Synchro lancée (environ 1 à 2 min)…', 3500)
+      const depart = Date.now()
+      await new Promise((ok) => setTimeout(ok, 15000))
+      while (Date.now() - depart < 6 * 60000) {
+        const s = await (await fetch('/api/synchro', { headers: entetes })).json()
+        if (s.statut === 'completed' && new Date(s.debut).getTime() >= depart - 60000) {
+          if (s.conclusion === 'success') { await recharger(); vibrer([12, 40, 12]); afficher('✓ Données à jour') }
+          else afficher('✗ Synchro échouée (Garmin indisponible ?). Réessaie plus tard.', 4000)
+          return
+        }
+        await new Promise((ok) => setTimeout(ok, 10000))
+      }
+      afficher('⏳ La synchro prend du temps : rouvre l’app dans quelques minutes.', 4000)
+    } catch (e) {
+      afficher(`✗ ${(e as Error).message}`, 4000)
+    } finally {
+      setSynchro(false)
+    }
+  }
 
   const sauverJournal = async (j: Journal) => {
     try {
@@ -114,7 +144,7 @@ export default function App() {
         {MODE_DEMO && <div className="badge" style={{ display: 'block', textAlign: 'center', marginBottom: 10 }}>Mode démo (données locales)</div>}
         <AnimatePresence mode="wait">
           <motion.div key={onglet} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
-            {onglet === 'jour' && <Aujourdhui d={d} allerAuQcm={() => choisir('qcm')} allerVie={() => choisir('vie')} sauverSuivi={sauverSuiviVie} />}
+            {onglet === 'jour' && <Aujourdhui d={d} allerAuQcm={() => choisir('qcm')} allerVie={() => choisir('vie')} sauverSuivi={sauverSuiviVie} synchroniser={MODE_DEMO ? undefined : synchroniser} synchro={synchro} />}
             {onglet === 'qcm' && <Qcm d={d} enregistrer={sauverJournal} />}
             {onglet === 'seances' && <Seances d={d} sauverSeance={sauverSeance} />}
             {onglet === 'progres' && <Progres d={d} enregistrer={sauverProgression} />}

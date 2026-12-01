@@ -40,7 +40,10 @@ function Barre({ nom, valeur, max = 100, couleur, detail, i = 0 }: { nom: string
   )
 }
 
-export function Aujourdhui({ d, allerAuQcm, allerVie, sauverSuivi }: { d: Donnees; allerAuQcm: () => void; allerVie: () => void; sauverSuivi: (s: SuiviVie) => Promise<void> }) {
+export function Aujourdhui({ d, allerAuQcm, allerVie, sauverSuivi, synchroniser, synchro }: {
+  d: Donnees; allerAuQcm: () => void; allerVie: () => void; sauverSuivi: (s: SuiviVie) => Promise<void>
+  synchroniser?: () => void; synchro?: boolean
+}) {
   const [fiche, setFiche] = useState<'sommeil' | 'recup' | 'effort' | null>(null)
   const [jourChoisi, setJourChoisi] = useState<string | null>(null)
   const ouvrir = (f: typeof fiche) => { vibrer(); setFiche(f) }
@@ -95,12 +98,21 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, sauverSuivi }: { d: Donnee
           <h1 className="page-title" style={{ fontSize: 26 }}>{salutation()}</h1>
           <div className="page-sub" style={{ marginBottom: 10 }}>{dateLongue(jour)}</div>
         </div>
-        {serie > 0 && (
-          <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', delay: 0.6 }}
-            className="badge" style={{ fontSize: 14, padding: '7px 11px', color: 'var(--text)', marginTop: 6 }}>
-            🔥 {serie} j
-          </motion.div>
-        )}
+        <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+          {serie > 0 && (
+            <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', delay: 0.6 }}
+              className="badge" style={{ fontSize: 14, padding: '7px 11px', color: 'var(--text)' }}>
+              🔥 {serie} j
+            </motion.div>
+          )}
+          {synchroniser && (
+            <motion.button whileTap={{ scale: 0.85 }} onClick={synchroniser} disabled={synchro} aria-label="Synchroniser"
+              className="badge" style={{ fontSize: 15, padding: '6px 10px', color: 'var(--text)' }}>
+              <motion.span style={{ display: 'inline-block' }} animate={synchro ? { rotate: 360 } : { rotate: 0 }}
+                transition={synchro ? { repeat: Infinity, duration: 1, ease: 'linear' } : { duration: 0 }}>🔄</motion.span>
+            </motion.button>
+          )}
+        </div>
       </div>
 
       {/* La semaine en un coup d'œil */}
@@ -196,7 +208,9 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, sauverSuivi }: { d: Donnee
       </div>
 
       <p className="small muted" style={{ textAlign: 'center', marginTop: 24 }}>
-        Dernières données de la montre : {derniere ? dateLongue(derniere) : 'aucune'}.<br />Conseils de coach, pas un avis médical.
+        Dernières données de la montre : {derniere ? dateLongue(derniere) : 'aucune'}.<br />
+        {synchroniser && <>Pas à jour ? Synchronise ta montre dans Garmin Connect, puis touche 🔄 en haut.<br /></>}
+        Conseils de coach, pas un avis médical.
       </p>
 
       <FicheJour d={d} jour={jourChoisi} fermer={() => setJourChoisi(null)} />
