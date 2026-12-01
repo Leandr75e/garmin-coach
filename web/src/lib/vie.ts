@@ -228,3 +228,32 @@ export function statsVie(d: Donnees) {
   // Série en cours : on ne la casse pas pour aujourd'hui (la journée n'est pas finie)
   return { gagne, perdu, xp: gagne - perdu, faites, ratees, parfaites, serie, meilleure, hebdos, semainesParfaites, etapes, projets }
 }
+
+/** Historique jour par jour depuis le lancement (pour les graphiques) */
+export function historiqueJours(d: Donnees) {
+  const auj = aujourdhui(), res: { jour: string; score: number; gain: number; perte: number }[] = []
+  for (let j = DEBUT; j <= auj; j = decaler(j, 1)) {
+    const ms = missionsDuJour(j), etats = ms.map((m) => faite(d, m, j))
+    const n = etats.filter(Boolean).length
+    const ratees = j < auj ? etats.filter((e) => e === false).length : 0
+    res.push({ jour: j, score: n / ms.length, gain: n * XP_VIE.mission + (n === ms.length ? XP_VIE.journeeParfaite : 0), perte: ratees * -XP_VIE.rateJour })
+  }
+  return res
+}
+
+/** XP gagnés et perdus semaine par semaine (missions du jour + de la semaine + étapes) */
+export function historiqueSemaines(d: Donnees) {
+  const jours = historiqueJours(d), auj = aujourdhui(), res: { jour: string; gain: number; perte: number }[] = []
+  for (let l = lundi(DEBUT); l <= lundi(auj); l = decaler(l, 7)) {
+    const fin = decaler(l, 7)
+    const sem = jours.filter((x) => x.jour >= l && x.jour < fin)
+    let gain = sem.reduce((t, x) => t + x.gain, 0), perte = sem.reduce((t, x) => t + x.perte, 0)
+    const ms = missionsDeLaSemaine(l), ok = ms.filter((m) => compteHebdo(d, m, l) >= m.cible).length
+    gain += ok * XP_VIE.hebdo + (ok === ms.length ? XP_VIE.semaineParfaite : 0)
+    if (l < lundi(auj)) perte += (ms.length - ok) * -XP_VIE.rateHebdo
+    gain += d.vie_suivi.filter((s) => s.id.startsWith('e_') && s.valeur > 0 && s.jour >= l && s.jour < fin)
+      .reduce((t, s) => t + (s.objectif_id.startsWith('mois_') ? XP_VIE.etapeMois : XP_VIE.etapeSaison), 0)
+    res.push({ jour: l, gain, perte: -perte })
+  }
+  return res
+}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Anneau } from '../components/Anneau'
 import { MissionsDuJour } from '../components/Habitudes'
+import { AnneauxMissions, Calendrier, GraphiquesXp } from '../components/GraphiquesVie'
 import { BarreAnimee, GrilleBadges, SalleTrophees } from '../components/Recompenses'
 import { aujourdhui, dateCourte, decaler, lundi } from '../lib/dates'
 import { badges, trophees } from '../lib/gamification'
@@ -132,6 +133,8 @@ export function Vie({ d, sauverSuivi }: { d: Donnees; sauverSuivi: (s: SuiviVie)
         </div>
       </motion.div>
 
+      <div style={{ marginTop: 10 }}><AnneauxMissions d={d} /></div>
+
       {/* --- Missions du jour --- */}
       <div className="row" style={{ marginTop: 26, marginBottom: 10 }}>
         <span className="section-title" style={{ margin: '0 4px' }}>Missions du jour</span>
@@ -175,6 +178,11 @@ export function Vie({ d, sauverSuivi }: { d: Donnees; sauverSuivi: (s: SuiviVie)
       <div className="section-title">Long terme</div>
       <CarteProjet d={d} p={queteDeSaison(jour)} cle={`saison_${clePeriodeSaison(jour)}`} fin={finSaison(jour)} titre="Quête de la saison"
         xpEtape={XP_VIE.etapeSaison} xpFin={XP_VIE.saison} sauver={sauverSuivi} celebrer={celebrer} />
+
+      {/* --- Évolution --- */}
+      <div className="section-title">Ton évolution</div>
+      <Calendrier d={d} />
+      <GraphiquesXp d={d} />
 
       {/* --- Récompenses --- */}
       <div className="section-title">Salle des trophées · vie</div>

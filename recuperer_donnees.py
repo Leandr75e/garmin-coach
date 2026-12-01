@@ -249,6 +249,19 @@ def enregistrer_jour(client: Garmin, con: sqlite3.Connection, jour: str) -> None
     con.commit()
 
 
+def nuit_deja_recue() -> bool:
+    """La nuit de cette nuit (sommeil daté d'aujourd'hui) est-elle déjà dans la base ?"""
+    if not BASE_DE_DONNEES.exists():
+        return False
+    con = sqlite3.connect(BASE_DE_DONNEES)
+    try:
+        return con.execute("SELECT 1 FROM sommeil WHERE jour = ?", (date.today().isoformat(),)).fetchone() is not None
+    except sqlite3.OperationalError:
+        return False
+    finally:
+        con.close()
+
+
 # --- 3. Programme principal ---------------------------------------------------
 def main() -> None:
     # Mode automatique (tâche planifiée Windows) : "--auto" dans la commande.
@@ -262,11 +275,15 @@ def main() -> None:
     else:
         sys.stdout.reconfigure(encoding="utf-8")  # pour bien afficher les accents sous Windows
 
-    # La tâche se lance à 20h, à l'ouverture de session et au déverrouillage du PC.
-    # Pour ne pas solliciter Garmin sans arrêt : au plus une fois toutes les 2 heures.
-    if auto and DERNIERE_MAJ.exists() and time.time() - DERNIERE_MAJ.stat().st_mtime < 2 * 3600:
-        print("Déjà mis à jour il y a moins de 2 heures : rien à faire.")
-        return
+    # La tâche se lance toutes les 30 min quand le PC est allumé (+ ouverture de session, déverrouillage).
+    # Pour ne pas solliciter Garmin sans arrêt :
+    #   - la nuit de cette nuit est déjà là  -> au plus une mise à jour toutes les 4 heures
+    #   - elle manque (montre pas encore synchronisée) -> on réessaie toutes les 30 minutes
+    if auto and DERNIERE_MAJ.exists():
+        attente = 4 * 3600 if nuit_deja_recue() else 25 * 60
+        if time.time() - DERNIERE_MAJ.stat().st_mtime < attente:
+            print(f"Déjà mis à jour récemment (prochain essai dans moins de {attente // 60} min) : rien à faire.")
+            return
 
     nombres = [a for a in sys.argv[1:] if a.isdigit()]
     nb_jours = int(nombres[0]) if nombres else 7
