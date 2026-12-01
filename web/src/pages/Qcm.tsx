@@ -67,7 +67,6 @@ export function Qcm({ d, enregistrer }: { d: Donnees; enregistrer: (j: Journal) 
 
   return (
     <div>
-      <h1 className="page-title">Comment tu te sens ?</h1>
       <div className="page-sub">{existant ? '✓ Déjà rempli aujourd\'hui — tu peux le modifier' : '30 secondes pour des conseils sur mesure'}</div>
 
       <div className="card">

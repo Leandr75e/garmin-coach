@@ -10,20 +10,24 @@ import type { Donnees, Journal, Progression, SeanceFaite, SuiviVie } from './lib
 import { Aujourdhui } from './pages/Aujourdhui'
 import { Bilan } from './pages/Bilan'
 import { Connexion } from './pages/Connexion'
-import { Progres } from './pages/Progres'
+import { Objectifs, type VueObjectifs } from './pages/Objectifs'
+import { Profil } from './pages/Profil'
 import { Qcm } from './pages/Qcm'
 import { Seances } from './pages/Seances'
-import { Vie } from './pages/Vie'
-import { ReglagesNotifications } from './components/ReglagesNotifications'
+import { Fiche } from './components/Fiche'
+import type { VueBilan } from './pages/Bilan'
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(MODE_DEMO ? null : undefined)
   const [d, setD] = useState<Donnees | null>(donneesEnCache)
-  // Une notification peut ouvrir directement un onglet (?onglet=vie)
-  const [onglet, setOnglet] = useState<Onglet>(() => {
-    const o = new URLSearchParams(location.search).get('onglet')
-    return (['jour', 'qcm', 'seances', 'progres', 'vie', 'bilan'] as const).find((x) => x === o) ?? 'jour'
-  })
+  // Une notification peut ouvrir directement un écran (?onglet=vie, ?onglet=qcm…)
+  const lien = new URLSearchParams(location.search).get('onglet')
+  const [onglet, setOnglet] = useState<Onglet>(() =>
+    lien === 'vie' || lien === 'progres' || lien === 'objectifs' ? 'objectifs'
+      : (['seances', 'bilan', 'profil'] as const).find((x) => x === lien) ?? 'jour')
+  const [vueObjectifs, setVueObjectifs] = useState<VueObjectifs>(lien === 'progres' ? 'sport' : 'missions')
+  const [vueBilan, setVueBilan] = useState<VueBilan>('semaine')
+  const [qcmOuvert, setQcmOuvert] = useState(lien === 'qcm')
   const [toast, setToast] = useState<string | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const connecte = MODE_DEMO || !!session
@@ -91,8 +95,7 @@ export default function App() {
       setD((x) => x && { ...x, journal: [...x.journal.filter((y) => y.jour !== j.jour), j].sort((a, b) => a.jour.localeCompare(b.jour)) })
       vibrer([12, 40, 12])
       afficher('✓ QCM enregistré')
-      setOnglet('jour')
-      window.scrollTo({ top: 0 })
+      setQcmOuvert(false)
     } catch (e) {
       afficher(`✗ ${(e as Error).message}`)
     }
@@ -156,25 +159,22 @@ export default function App() {
         {MODE_DEMO && <div className="badge" style={{ display: 'block', textAlign: 'center', marginBottom: 10 }}>Mode démo (données locales)</div>}
         <AnimatePresence mode="wait">
           <motion.div key={onglet} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
-            {onglet === 'jour' && <Aujourdhui d={d} allerAuQcm={() => choisir('qcm')} allerVie={() => choisir('vie')} allerBilan={() => { choisir('bilan'); setTimeout(() => document.getElementById('decouvertes')?.scrollIntoView({ behavior: 'smooth' }), 400) }} sauverSuivi={sauverSuiviVie} synchroniser={MODE_DEMO ? undefined : synchroniser} synchro={synchro} />}
-            {onglet === 'qcm' && <Qcm d={d} enregistrer={sauverJournal} />}
+            {onglet === 'jour' && <Aujourdhui d={d} allerAuQcm={() => { vibrer(); setQcmOuvert(true) }}
+              allerVie={() => { setVueObjectifs('missions'); choisir('objectifs') }}
+              allerBilan={() => { setVueBilan('decouvertes'); choisir('bilan') }}
+              sauverSuivi={sauverSuiviVie} synchroniser={MODE_DEMO ? undefined : synchroniser} synchro={synchro} />}
             {onglet === 'seances' && <Seances d={d} sauverSeance={sauverSeance} />}
-            {onglet === 'progres' && <Progres d={d} enregistrer={sauverProgression} />}
-            {onglet === 'vie' && <Vie d={d} sauverSuivi={sauverSuiviVie} />}
-            {onglet === 'bilan' && <Bilan d={d} />}
+            {onglet === 'objectifs' && <Objectifs d={d} vue={vueObjectifs} setVue={setVueObjectifs} sauverSuivi={sauverSuiviVie} sauverProgression={sauverProgression} />}
+            {onglet === 'bilan' && <Bilan d={d} vue={vueBilan} setVue={setVueBilan} />}
+            {onglet === 'profil' && <Profil d={d} testerNotification={MODE_DEMO ? undefined : testerNotification}
+              deconnecter={MODE_DEMO ? undefined : () => supabase!.auth.signOut()} />}
           </motion.div>
         </AnimatePresence>
-        {onglet === 'bilan' && (
-          <>
-            <div className="section-title">Réglages</div>
-            <ReglagesNotifications tester={MODE_DEMO ? undefined : testerNotification} />
-          </>
-        )}
-        {!MODE_DEMO && onglet === 'bilan' && (
-          <button className="btn ghost" style={{ marginTop: 24 }} onClick={() => supabase!.auth.signOut()}>Se déconnecter</button>
-        )}
       </div>
-      <Navigation actif={onglet} choisir={choisir} pastille={qcmFait ? [] : ['qcm']} />
+      <Navigation actif={onglet} choisir={choisir} pastille={qcmFait ? [] : ['jour']} />
+      <Fiche ouverte={qcmOuvert} fermer={() => setQcmOuvert(false)} titre="📝 Comment tu te sens ?" glisser={false}>
+        <Qcm d={d} enregistrer={sauverJournal} />
+      </Fiche>
       <AnimatePresence>
         {toast && <motion.div className="toast" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}>{toast}</motion.div>}
       </AnimatePresence>

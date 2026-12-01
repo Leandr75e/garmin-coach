@@ -48,6 +48,8 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, allerBilan, sauverSuivi, s
 }) {
   const [fiche, setFiche] = useState<'sommeil' | 'recup' | 'effort' | null>(null)
   const [jourChoisi, setJourChoisi] = useState<string | null>(null)
+  const [tousConseils, setTousConseils] = useState(false)
+  const [nuitOuverte, setNuitOuverte] = useState(false)
   const ouvrir = (f: typeof fiche) => { vibrer(); setFiche(f) }
   const jour = aujourdhui()
   const recup = d.recup.find((r) => r.jour === jour) ?? null
@@ -191,13 +193,18 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, allerBilan, sauverSuivi, s
       })()}
 
       <div className="section-title">Conseils du jour</div>
-      {conseils.map((c, i) => (
+      {(tousConseils ? conseils : conseils.slice(0, 2)).map((c, i) => (
         <motion.div key={c.texte} className={`advice ${CLASSE[c.niveau]}`}
           initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.25 + i * 0.07 }}>
           <span className="icon">{c.niveau}</span><span>{c.texte}</span>
         </motion.div>
       ))}
-      {coucherMin != null && (
+      {conseils.length > 2 && (
+        <button className="small muted" style={{ margin: '8px 4px 0' }} onClick={() => { vibrer(6); setTousConseils((x) => !x) }}>
+          {tousConseils ? '▴ Moins de conseils' : `▾ ${conseils.length - 2} autre${conseils.length > 3 ? 's' : ''} conseil${conseils.length > 3 ? 's' : ''}`}
+        </button>
+      )}
+      {(tousConseils || conseils.length <= 2) && coucherMin != null && (
         <motion.div className="advice" initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + conseils.length * 0.07 }}
           style={{ background: 'linear-gradient(135deg, #1d1838, var(--card))', borderColor: '#352d63' }}>
           <span className="icon">🛏️</span>
@@ -207,8 +214,11 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, allerBilan, sauverSuivi, s
 
       {allerBilan && <DecouverteDuJour d={d} voir={() => { vibrer(); allerBilan() }} />}
 
-      <div className="section-title">Cette nuit</div>
-      <div className="grid2">
+      <button className="row" style={{ width: '100%', margin: '26px 0 10px', padding: '0 4px' }} onClick={() => { vibrer(6); setNuitOuverte((x) => !x) }}>
+        <span className="section-title" style={{ margin: 0 }}>Détails de la nuit</span>
+        <span className="small muted">{nuitOuverte ? '▴' : `VFC ${nb(recup?.vfc_ms)} · FC ${nb(recup?.fc_repos_bpm)} · ⚡ ${nb(corps?.bb_reveil)} ▾`}</span>
+      </button>
+      {nuitOuverte && <div className="grid2">
         <Metrique i={0} icone="💓" label="VFC" valeur={nb(recup?.vfc_ms)} unite="ms"
           delta={recup ? `${recup.vfc_ms - recup.vfc_reference_ms >= 0 ? '+' : ''}${nb(recup.vfc_ms - recup.vfc_reference_ms)} vs habitude` : null}
           sens={recup ? (recup.vfc_ms >= recup.vfc_reference_ms ? 'bien' : 'mal') : null} />
@@ -224,7 +234,7 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, allerBilan, sauverSuivi, s
         <Metrique i={5} icone="📈" label="Charge 7 j / 28 j" valeur={nb(ratio, 2)}
           delta={ratio == null ? 'pas assez de recul' : ratio >= 1.5 ? 'trop rapide' : ratio >= 1.3 ? 'en hausse' : ratio <= 0.8 ? 'semaine légère' : 'progression saine'}
           sens={ratio == null ? null : ratio >= 1.3 ? 'mal' : 'bien'} />
-      </div>
+      </div>}
 
       <p className="small muted" style={{ textAlign: 'center', marginTop: 24 }}>
         Dernières données de la montre : {derniere ? dateLongue(derniere) : 'aucune'}.<br />

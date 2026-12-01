@@ -3,9 +3,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Anneau } from '../components/Anneau'
 import { MissionsDuJour } from '../components/Habitudes'
 import { AnneauxMissions, Calendrier, GraphiquesXp } from '../components/GraphiquesVie'
-import { BarreAnimee, GrilleBadges, SalleTrophees } from '../components/Recompenses'
+import { BarreAnimee } from '../components/Recompenses'
 import { aujourdhui, dateCourte, decaler, lundi } from '../lib/dates'
-import { badges, trophees } from '../lib/gamification'
 import type { Donnees, SuiviVie } from '../lib/types'
 import {
   CATEGORIES, clePeriodeMois, clePeriodeSaison, compteHebdo, defiDuMois, etapesFaites, finMois, finSaison, idEtape, idHebdo,
@@ -86,8 +85,6 @@ export function Vie({ d, sauverSuivi }: { d: Donnees; sauverSuivi: (s: SuiviVie)
   const nbJour = missionsDuJour(jour).length
   const semaine = Array.from({ length: 7 }, (_, i) => decaler(jour, i - 6))
   const hebdos = missionsDeLaSemaine(l)
-  const listeTrophees = useMemo(() => trophees(d).filter((x) => x.domaine === 'vie'), [d])
-  const listeBadges = badges(d).filter((b) => b.domaine === 'vie')
 
   const sauverJour = async (s: SuiviVie) => {
     await sauverSuivi(s)
@@ -106,7 +103,6 @@ export function Vie({ d, sauverSuivi }: { d: Donnees; sauverSuivi: (s: SuiviVie)
   return (
     <div>
       <AnimatePresence>{fete && <><Confettis /><motion.div className="toast" style={{ zIndex: 71, whiteSpace: 'normal', textAlign: 'center', maxWidth: '90vw' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>🎉 {fete}</motion.div></>}</AnimatePresence>
-      <h1 className="page-title">Vie</h1>
       <div className="page-sub">L'app choisit tes missions. Toi, tu les accomplis.</div>
 
       {/* --- Bilan des points --- */}
@@ -185,10 +181,6 @@ export function Vie({ d, sauverSuivi }: { d: Donnees; sauverSuivi: (s: SuiviVie)
       <GraphiquesXp d={d} />
 
       {/* --- Récompenses --- */}
-      <div className="section-title">Salle des trophées · vie</div>
-      <SalleTrophees liste={listeTrophees} />
-      <div className="section-title">Badges · {listeBadges.filter((b) => b.ok).length}/{listeBadges.length}</div>
-      <GrilleBadges liste={listeBadges} />
     </div>
   )
 }

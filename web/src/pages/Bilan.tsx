@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Graphique } from '../components/Graphiques'
 import { Metrique } from '../components/Metrique'
 import { Decouvertes } from '../components/Decouvertes'
+import { vibrer } from '../lib/vibrer'
 import { aujourdhui, dateCourte, decaler, duree, lundi, nb } from '../lib/dates'
 import type { Donnees } from '../lib/types'
 
@@ -18,7 +19,9 @@ const ecart = (a: number | null, b: number | null, suffixe = '') => {
   return `${e > 0 ? '+' : ''}${e === 0 ? '=' : e}${e === 0 ? '' : suffixe} vs sem. préc.`
 }
 
-export function Bilan({ d }: { d: Donnees }) {
+export type VueBilan = 'semaine' | 'decouvertes' | 'tendances'
+
+export function Bilan({ d, vue, setVue }: { d: Donnees; vue: VueBilan; setVue: (v: VueBilan) => void }) {
   const lundiActuel = lundi(aujourdhui())
   const [decalage, setDecalage] = useState(0)        // 0 = cette semaine, 1 = la précédente...
   const [periode, setPeriode] = useState(30)
@@ -62,6 +65,14 @@ export function Bilan({ d }: { d: Donnees }) {
   return (
     <div>
       <h1 className="page-title">Bilan</h1>
+      <div className="seg" style={{ display: 'flex', margin: '10px 0 14px' }}>
+        {([['semaine', '📅 Semaine'], ['decouvertes', '🔍 Découvertes'], ['tendances', '📈 Tendances']] as const).map(([v, nom]) => (
+          <button key={v} className={vue === v ? 'on' : ''} style={{ flex: 1, padding: '9px 4px', fontSize: 13.5 }}
+            onClick={() => { vibrer(6); setVue(v); window.scrollTo({ top: 0 }) }}>{nom}</button>
+        ))}
+      </div>
+
+      {vue === 'semaine' && <>
       <div className="row" style={{ margin: '6px 0 4px' }}>
         <button className="chip" onClick={() => setDecalage((x) => Math.min(x + 1, 12))}>‹</button>
         <AnimatePresence mode="wait">
@@ -116,12 +127,16 @@ export function Bilan({ d }: { d: Donnees }) {
           </div>
         </>}
       </motion.div>
+      </>}
 
-      <div className="section-title" id="decouvertes">🔍 Ce qui marche pour toi</div>
+      {vue === 'decouvertes' && <>
+      <div className="section-title" id="decouvertes" style={{ marginTop: 6 }}>Ce qui marche pour toi</div>
       <Decouvertes d={d} />
+      </>}
 
-      <div className="row" style={{ marginTop: 26, marginBottom: 10 }}>
-        <span className="section-title" style={{ margin: '0 4px' }}>Tendances</span>
+      {vue === 'tendances' && <>
+      <div className="row" style={{ marginTop: 6, marginBottom: 10 }}>
+        <span className="section-title" style={{ margin: '0 4px' }}>Sur les derniers jours</span>
         <div className="seg">{[30, 60, 90].map((p) => <button key={p} className={periode === p ? 'on' : ''} onClick={() => setPeriode(p)}>{p} j</button>)}</div>
       </div>
       <Graphique titre="Récupération (%)" type="barres" domaine={[0, 100]} donnees={tendance}
@@ -139,6 +154,7 @@ export function Bilan({ d }: { d: Donnees }) {
         series={[{ cle: 'bb_reveil', nom: 'Body Battery', couleur: '#16c784' }]} />
       <Graphique titre="Respiration la nuit (/min)" donnees={dans(d.corps, depuis, '9999').map((c) => parJour(c.jour))}
         series={[{ cle: 'respiration_nuit', nom: 'Respiration', couleur: '#74c0fc' }]} />
+      </>}
     </div>
   )
 }

@@ -4,8 +4,8 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, ComposedChart, Line, Ref
 import { Anneau } from '../components/Anneau'
 import { Fiche } from '../components/Fiche'
 import { aujourdhui, dateCourte, decaler, lundi, nb } from '../lib/dates'
-import { badges, quetes, trophees } from '../lib/gamification'
-import { BarreAnimee, CarteNiveau, GrilleBadges, SalleTrophees } from '../components/Recompenses'
+import { quetes } from '../lib/gamification'
+import { BarreAnimee } from '../components/Recompenses'
 import { dansCombien, etatObjectif, moisAnnee, OBJECTIFS, predictionMarathon, type EtatObjectif } from '../lib/objectifs'
 import type { Donnees, Progression } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
@@ -239,18 +239,13 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
   }
 
   const listeQuetes = quetes(d)
-  const listeBadges = badges(d).filter((b) => b.domaine !== 'vie')
-  const listeTrophees = trophees(d).filter((x) => x.domaine === 'sport')
   const groupes = Object.entries(d.progression.reduce<Record<string, Progression[]>>((acc, p) => ((acc[p.exercice] ??= []).push(p), acc), {}))
     .map(([ex, l]) => [ex, l.sort((a, b) => a.jour.localeCompare(b.jour))] as const)
 
   return (
     <div>
       <AnimatePresence>{fete && <><Confettis /><motion.div className="toast" style={{ zIndex: 71 }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>🏆 {fete}</motion.div></>}</AnimatePresence>
-      <h1 className="page-title">Progrès</h1>
-      <div className="page-sub">Tes objectifs, tes records, ton niveau</div>
-
-      <CarteNiveau d={d} />
+      <div className="page-sub">Full planche, candlestick, marathon : où tu en es.</div>
       {sansDepart && <PointDeDepart enregistrer={enregistrerPlusieurs} />}
 
       {/* --- Les objectifs --- */}
@@ -323,10 +318,6 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
       </div>
 
       {/* --- Trophées & badges sport --- */}
-      <div className="section-title">Salle des trophées · sport</div>
-      <SalleTrophees liste={listeTrophees} />
-      <div className="section-title">Badges · {listeBadges.filter((b) => b.ok).length}/{listeBadges.length}</div>
-      <GrilleBadges liste={listeBadges} />
 
       {/* --- Carnet --- */}
       <div className="row" style={{ marginTop: 26, marginBottom: 10 }}>

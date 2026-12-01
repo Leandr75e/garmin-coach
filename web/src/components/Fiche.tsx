@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 
 /** Une fiche qui monte du bas de l'écran (on la ferme en tapant à côté ou en la glissant vers le bas) */
-export function Fiche({ ouverte, fermer, titre, children }: { ouverte: boolean; fermer: () => void; titre: string; children: ReactNode }) {
+export function Fiche({ ouverte, fermer, titre, children, glisser = true }: { ouverte: boolean; fermer: () => void; titre: string; children: ReactNode; glisser?: boolean }) {
   return (
     <AnimatePresence>
       {ouverte && (
@@ -12,7 +12,7 @@ export function Fiche({ ouverte, fermer, titre, children }: { ouverte: boolean; 
           <motion.div
             initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
             transition={{ type: 'spring', stiffness: 380, damping: 38 }}
-            drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }}
+            drag={glisser ? 'y' : false} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }}
             onDragEnd={(_, i) => { if (i.offset.y > 100 || i.velocity.y > 500) fermer() }}
             style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 51, maxHeight: '86dvh', overflowY: 'auto',
               background: 'var(--card)', borderTop: '1px solid var(--line)', borderRadius: '26px 26px 0 0',
