@@ -37,7 +37,11 @@ TABLEAUX_APP = ["journal", "progression", "seances", "vie_objectifs", "vie_suivi
 def adresse_en_ligne():
     # Sur les serveurs GitHub (synchro sans PC), l'adresse arrive par une variable secrète
     if os.getenv("GARMIN_COACH_DB_URL"):
-        return os.environ["GARMIN_COACH_DB_URL"].strip()
+        # Tolérant : accepte aussi la ligne copiée telle quelle (url = "postgresql://..."), guillemets compris
+        import re
+        brut = os.environ["GARMIN_COACH_DB_URL"]
+        trouve = re.search(r"postgres(?:ql)?(?:\+\w+)?://[^\s\"']+", brut)
+        return trouve.group(0) if trouve else brut.strip()
     if not SECRETS.exists():
         return None
     secrets = tomllib.loads(SECRETS.read_text(encoding="utf-8"))
