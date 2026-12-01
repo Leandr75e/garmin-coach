@@ -3,6 +3,8 @@
  * Il lit tes données dans la base, décide s'il faut te prévenir, et envoie la notification à ton téléphone.
  *
  *  ☀️ matin    (7h30-11h30) : récup du jour + rappel du QCM, si pas encore rempli
+ *  🥪 midi     (12h15-14h)  : point sur les missions du jour
+ *  🏋️ séance   (45 min avant l'horaire prévu) : si la séance n'est pas encore faite
  *  🎯 missions (20h30-23h)  : missions du jour pas encore faites
  *  🛏️ coucher  (45 min avant l'heure conseillée)
  *  📆 semaine  (dimanche 17h30-23h) : missions de la semaine pas terminées
@@ -17,6 +19,7 @@ import { besoinCetteNuit, effortMaintenant } from '../src/lib/direct'
 import { analyseDuJour } from '../src/lib/jour'
 import { ENDORMISSEMENT_MIN } from '../src/lib/reglages'
 import type { Donnees } from '../src/lib/types'
+import { HORAIRES, PLANNING, SEANCES } from '../src/lib/programme'
 import { compteHebdo, faite, missionsDeLaSemaine, missionsDuJour, XP_VIE } from '../src/lib/vie'
 
 const brut = process.env.GARMIN_COACH_DB_URL ?? ''
@@ -59,48 +62,104 @@ async function principal() {
   const dejaEnvoye = async (cle: string) => !simulation && (await sql`SELECT 1 FROM notif_envois WHERE cle = ${cle}`).length > 0
   const messages: { cle: string; type: string; titre: string; texte: string; onglet: string }[] = []
 
-  if (test) messages.push({ cle: '', type: 'test', titre: '✅ Notifications prêtes', texte: 'Garmin Coach pourra te prévenir le matin, le soir et à l\'heure du coucher.', onglet: 'jour' })
+  // Plusieurs versions de chaque message, qui tournent (même version toute la journée)
+  const varier = <T,>(liste: T[], sel: string) => liste[(Math.round(maintenant.getTime() / 86400000) + sel.length * 7) % liste.length]
+  const s = (n: number) => (n > 1 ? 's' : '')
+
+  if (test) messages.push({ cle: '', type: 'test', titre: '✅ Ça marche. Malheureusement pour toi.',
+    texte: 'Je pourrai désormais te harceler le matin, le midi, avant ta séance, le soir et au coucher. Bienvenue 😈', onglet: 'jour' })
 
   // ☀️ Bilan du matin (seulement si le QCM n'est pas encore rempli)
   if (!test && hm >= 450 && hm < 690 && !d.journal.some((q) => q.jour === jour) && !(await dejaEnvoye(`matin_${jour}`))) {
     const a = analyseDuJour(d)
-    const texte = a.recup
-      ? `Récup ${a.recup.score} % ${a.recup.couleur} · effort conseillé ${a.effortMin} à ${a.effortMax}. Remplis ton QCM (30 s) pour des conseils sur mesure.`
-      : 'Ta nuit n\'est pas encore arrivée : ouvre Garmin Connect pour synchroniser ta montre, puis touche 🔄 dans l\'app.'
-    messages.push({ cle: `matin_${jour}`, type: 'matin', titre: '☀️ Bonjour !', texte, onglet: a.recup ? 'qcm' : 'jour' })
+    if (!a.recup) {
+      messages.push({ cle: `matin_${jour}`, type: 'matin', onglet: 'jour', ...varier([
+        { titre: '☀️ Ta montre boude', texte: 'Ta nuit est coincée dans ta montre. Ouvre Garmin Connect 10 secondes, puis 🔄. Je ne lis pas dans les pensées (pas encore).' },
+        { titre: '☀️ Nuit introuvable', texte: 'Soit tu n\'as pas dormi, soit ta montre n\'a rien envoyé. Synchronise-la, on tranchera après.' },
+      ], 'matin-vide') })
+    } else {
+      const r = a.recup.score, eff = `effort conseillé ${a.effortMin}-${a.effortMax}`
+      const options = a.recup.couleur === '🟢' ? [
+        { titre: `☀️ ${r} % 🟢 Tu es une machine`, texte: `Corps prêt, ${eff}. Plus aucune excuse valable. Le QCM d'abord (30 s), la gloire ensuite.` },
+        { titre: `☀️ Récup ${r} % 🟢`, texte: `Vert. Tout vert. Si tu ne pousses pas aujourd'hui, c'est de la paresse officielle. ${eff}. QCM ?` },
+      ] : a.recup.couleur === '🟡' ? [
+        { titre: `☀️ Récup ${r} % 🟡 Mouais`, texte: `Pas la forme olympique, pas la cata non plus. ${eff}. Remplis le QCM, qu'on comprenne ce qui s'est passé hier soir 👀` },
+        { titre: `☀️ ${r} % 🟡 Journée « technique »`, texte: `Traduction : on garde de la marge, on ne joue pas les héros. ${eff}. QCM (30 s) ?` },
+      ] : [
+        { titre: `☀️ ${r} % 🔴 Aïe`, texte: `Ton corps a déposé une réclamation officielle. ${eff}, et ce n'est pas négociable. Le QCM va nous dire qui est coupable.` },
+        { titre: `☀️ Récup ${r} % 🔴`, texte: `Rouge. Comme un feu. Comme « stop ». Aujourd'hui : repos, mobilité, eau. Dis-moi tout dans le QCM.` },
+      ]
+      messages.push({ cle: `matin_${jour}`, type: 'matin', onglet: 'qcm', ...varier(options, 'matin') })
+    }
   }
 
-  // 🎯 Missions du jour pas encore faites
+  // 🥪 Point de midi : déjà des missions faites ?
+  if (!test && hm >= 735 && hm < 840 && !(await dejaEnvoye(`midi_${jour}`))) {
+    const ms = missionsDuJour(jour), manuelles = ms.filter((m) => !m.auto)
+    const faites = manuelles.filter((m) => faite(d, m, jour)).length
+    if (faites < manuelles.length) messages.push({ cle: `midi_${jour}`, type: 'midi', onglet: 'vie', ...(faites === 0 ? varier([
+      { titre: `🥪 Midi, 0/${manuelles.length} mission${s(manuelles.length)}`, texte: 'La journée est à moitié finie. Tes missions, elles, n\'ont même pas commencé. Juste une, pendant ta pause ?' },
+      { titre: '🥪 Pause déj, petit point', texte: `Zéro mission cochée. Je ne juge pas. Enfin si, un peu. Il en reste ${manuelles.length} : ${manuelles.map((m) => m.emoji).join(' ')}` },
+    ], 'midi0') : varier([
+      { titre: `🥪 ${faites}/${manuelles.length}, pas mal`, texte: `Bien lancé. Il en reste ${manuelles.length - faites} : ${manuelles.filter((m) => !faite(d, m, jour)).map((m) => `${m.emoji} ${m.titre}`).join(' · ')}` },
+      { titre: '🥪 Mi-temps', texte: `${faites} mission${s(faites)} dans la poche, ${manuelles.length - faites} à aller chercher. La journée parfaite est encore jouable ✨` },
+    ], 'midi1')) })
+  }
+
+  // 🏋️ Séance du jour (45 min avant l'horaire prévu), si elle n'est pas encore faite
+  const jsem = maintenant.getDay()
+  const cleSeance = PLANNING.A[jsem]
+  const horaire = HORAIRES[jsem]?.match(/(\d+)h(\d*)/)
+  if (!test && cleSeance && horaire && !(await dejaEnvoye(`seance_${jour}`))) {
+    const debutSeance = +horaire[1] * 60 + +(horaire[2] || 0)
+    const dejaFaite = d.seances.some((x) => x.jour === jour) || d.activites.some((x) => x.jour === jour && x.type === 'strength_training')
+    if (!dejaFaite && hm >= debutSeance - 60 && hm <= debutSeance - 10) {
+      const a = analyseDuJour(d), nom = SEANCES[cleSeance].nom.split(' · ')[0]
+      const version = a.recup?.couleur === '🔴' ? ' version récup active (récup dans le rouge)' : a.recup?.couleur === '🟡' ? ' version allégée' : ''
+      messages.push({ cle: `seance_${jour}`, type: 'seance', onglet: 'seances', ...varier([
+        { titre: `🏋️ ${nom} à ${HORAIRES[jsem]}`, texte: `Ta séance${version} commence bientôt. Le sol t'attend, et il ne va pas se repousser tout seul.` },
+        { titre: `🏋️ ${HORAIRES[jsem]}, ${nom}`, texte: `Rappel amical${version}. La full planche ne va pas venir te chercher en Uber. Échauffe tes poignets 🖐️` },
+        { titre: '🏋️ C\'est bientôt l\'heure', texte: `${nom}${version} à ${HORAIRES[jsem]}. Prépare ton tapis, ta motivation et ton ego.` },
+      ], 'seance') })
+    }
+  }
+
+  // 🎯 Missions du jour pas encore faites (le soir)
   if (!test && hm >= 1230 && hm < 1380 && !(await dejaEnvoye(`missions_${jour}`))) {
     const reste = missionsDuJour(jour).filter((m) => !m.auto && !faite(d, m, jour))
-    if (reste.length) messages.push({
-      cle: `missions_${jour}`, type: 'missions', titre: `🎯 Encore ${reste.length} mission${reste.length > 1 ? 's' : ''} avant minuit`,
-      texte: `${reste.map((m) => `${m.emoji} ${m.titre}`).join(' · ')} — sinon ${reste.length * XP_VIE.rateJour} XP.`, onglet: 'vie',
-    })
+    const liste = reste.map((m) => `${m.emoji} ${m.titre}`).join(' · ')
+    const perte = reste.length * -XP_VIE.rateJour
+    if (reste.length) messages.push({ cle: `missions_${jour}`, type: 'missions', onglet: 'vie', ...varier([
+      { titre: `🎯 ${reste.length} mission${s(reste.length)} en souffrance`, texte: `${liste}. À minuit, je te retire ${perte} XP sans aucune pitié. Tic tac ⏰` },
+      { titre: `🎯 Il te reste ${reste.length} mission${s(reste.length)}`, texte: `${liste}. Tu peux encore sauver ta journée. Ou perdre ${perte} XP. Ton choix 🤷` },
+      { titre: '🎯 Petit rappel totalement neutre', texte: `${liste}. Ça serait dommage de rater ta journée parfaite pour si peu, non ? (−${perte} XP à minuit)` },
+    ], 'missions') })
   }
 
   // 🛏️ Heure du coucher (45 min avant l'heure conseillée)
   const soiree = hm < 300 ? decaler(jour, -1) : jour
-  const levers = d.sommeil.filter((s) => s.jour > decaler(soiree, -7) && s.jour <= soiree).map((s) => minutes(s.lever)).filter((m): m is number => m != null)
+  const levers = d.sommeil.filter((x) => x.jour > decaler(soiree, -7) && x.jour <= soiree).map((x) => minutes(x.lever)).filter((m): m is number => m != null)
   if (!test && levers.length && !(await dejaEnvoye(`coucher_${soiree}`))) {
     const leverMoy = levers.reduce((a, b) => a + b, 0) / levers.length
     const besoin = besoinCetteNuit(d, effortMaintenant(d, maintenant).valeur)
     let coucher = leverMoy - besoin.total - ENDORMISSEMENT_MIN          // en minutes depuis minuit (peut être négatif)
     if (coucher < 12 * 60) coucher += 1440                              // la nuit : 23h30 = 1410, 0h30 = 1470
     const t = hm < 12 * 60 ? hm + 1440 : hm
-    if (t >= coucher - 60 && t <= coucher - 15) messages.push({
-      cle: `coucher_${soiree}`, type: 'coucher', titre: `🛏️ Au lit vers ${hhmm(coucher)}`,
-      texte: `Pour dormir ${duree(besoin.total)} avant ton réveil habituel (${hhmm(leverMoy)}). Pose le téléphone 😉`, onglet: 'jour',
-    })
+    if (t >= coucher - 60 && t <= coucher - 15) messages.push({ cle: `coucher_${soiree}`, type: 'coucher', onglet: 'jour', ...varier([
+      { titre: `🛏️ Au lit vers ${hhmm(coucher)}`, texte: `Pour dormir ${duree(besoin.total)}. Ce TikTok ne va pas améliorer ta VFC. Moi si. Enfin, ton lit.` },
+      { titre: `🛏️ ${hhmm(coucher)}, dodo`, texte: `Tu as besoin de ${duree(besoin.total)} cette nuit. Chaque heure en plus = +7 points de récup chez toi. Ce sont tes chiffres, pas les miens.` },
+      { titre: '🛏️ Le lit t\'appelle', texte: `Vise ${hhmm(coucher)} pour ${duree(besoin.total)} de sommeil. Ta full planche se construit aussi en dormant (si si).` },
+    ], 'coucher') })
   }
 
   // 📆 Fin de semaine (dimanche)
   if (!test && maintenant.getDay() === 0 && hm >= 1050 && hm < 1380 && !(await dejaEnvoye(`semaine_${lundi(jour)}`))) {
     const reste = missionsDeLaSemaine(lundi(jour)).filter((m) => compteHebdo(d, m, lundi(jour)) < m.cible)
-    if (reste.length) messages.push({
-      cle: `semaine_${lundi(jour)}`, type: 'semaine', titre: `📆 Dernier jour : ${reste.length} mission${reste.length > 1 ? 's' : ''} de la semaine`,
-      texte: `${reste.map((m) => `${m.emoji} ${m.titre} (${compteHebdo(d, m, lundi(jour))}/${m.cible})`).join(' · ')} — sinon ${reste.length * XP_VIE.rateHebdo} XP.`, onglet: 'vie',
-    })
+    const liste = reste.map((m) => `${m.emoji} ${m.titre} (${compteHebdo(d, m, lundi(jour))}/${m.cible})`).join(' · ')
+    if (reste.length) messages.push({ cle: `semaine_${lundi(jour)}`, type: 'semaine', onglet: 'vie', ...varier([
+      { titre: `📆 Dimanche soir, ${reste.length} mission${s(reste.length)} en retard`, texte: `${liste}. Il te reste quelques heures pour éviter −${reste.length * -XP_VIE.rateHebdo} XP. Pas de pression. (Si, un peu.)` },
+      { titre: '📆 Dernière chance de la semaine', texte: `${liste}. Lundi, c'est trop tard, et je n'accepte pas les excuses.` },
+    ], 'semaine') })
   }
 
   let envoyes = 0, retires = 0

@@ -9,10 +9,12 @@ import { supabase, MODE_DEMO } from './supabase'
 // Clé publique (pas secrète) : la clé privée correspondante est rangée dans le coffre privé
 const CLE_PUBLIQUE = 'BEa-KwXJADpOc1sn1TtOKZERTrai_nA3RkU9KhctwNUoUYFLHmw9ZYHB-tBTeAKEu5bKCbH30yzUPBcP8T0_pnQ'
 
-export interface Preferences { matin: boolean; missions: boolean; coucher: boolean; semaine: boolean }
-export const PREFERENCES_DEFAUT: Preferences = { matin: true, missions: true, coucher: true, semaine: true }
+export interface Preferences { matin: boolean; midi: boolean; seance: boolean; missions: boolean; coucher: boolean; semaine: boolean }
+export const PREFERENCES_DEFAUT: Preferences = { matin: true, midi: true, seance: true, missions: true, coucher: true, semaine: true }
 export const TYPES_NOTIF: { cle: keyof Preferences; emoji: string; nom: string; quand: string }[] = [
   { cle: 'matin', emoji: '☀️', nom: 'Bilan du matin', quand: 'vers 8h30 : ta récup + rappel du QCM' },
+  { cle: 'midi', emoji: '🥪', nom: 'Point de midi', quand: 'vers 12h30 : où en sont tes missions' },
+  { cle: 'seance', emoji: '🏋️', nom: 'Séance du jour', quand: '45 min avant l\'horaire prévu, si pas encore faite' },
   { cle: 'missions', emoji: '🎯', nom: 'Missions à finir', quand: 'vers 21h, s\'il t\'en reste (avant de perdre des XP)' },
   { cle: 'coucher', emoji: '🛏️', nom: 'Heure du coucher', quand: '45 min avant ton heure de coucher conseillée' },
   { cle: 'semaine', emoji: '📆', nom: 'Fin de semaine', quand: 'dimanche 18h, s\'il reste des missions de la semaine' },

@@ -6,7 +6,8 @@ name: Notifications
 on:
   schedule:
     - cron: "30 6,7 * * *"         # 7h30 et 8h30 à Paris : bilan du matin
-    - cron: "*/30 16-23 * * *"     # 17h-0h30 à Paris : missions, fin de semaine, coucher
+    - cron: "30 11 * * *"          # 12h30 à Paris : point de midi
+    - cron: "*/30 15-23 * * *"     # 16h-0h30 à Paris : séance, missions, fin de semaine, coucher
     - cron: "0,30 0 * * *"         # 1h-1h30 à Paris : coucher (si tu te couches tard)
   workflow_dispatch:
     inputs:
