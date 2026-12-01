@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Graphique } from '../components/Graphiques'
 import { Metrique } from '../components/Metrique'
+import { Decouvertes } from '../components/Decouvertes'
 import { aujourdhui, dateCourte, decaler, duree, lundi, nb } from '../lib/dates'
 import type { Donnees } from '../lib/types'
 
@@ -50,18 +51,6 @@ export function Bilan({ d }: { d: Donnees }) {
   const habitudes = ([['alcool_verres', '🍸 alcool'], ['nuit_blanche', '🌃 nuit blanche'], ['ecran_tard', '📱 écrans'],
     ['repas_tard', '🍔 repas tard'], ['cafeine_tard', '☕ café tard'], ['malade', '🤒 malade']] as const)
     .map(([c, n]) => [n, qcm.filter((q) => (q[c] ?? 0) > 0).length] as const).filter(([, k]) => k > 0)
-
-  // Effet des habitudes sur tout l'historique (au moins 3 jours avec et 3 sans)
-  const effets = ([['alcool_verres', 'Après une soirée avec alcool'], ['nuit_blanche', 'Après une nuit blanche'],
-    ['ecran_tard', 'Après des écrans au lit'], ['repas_tard', 'Après un repas tard'], ['cafeine_tard', 'Après un café après 16h']] as const)
-    .map(([c, n]) => {
-      const lignes = d.journal.map((q) => ({ q, r: d.recup.find((r) => r.jour === q.jour) })).filter((x) => x.r)
-      const oui = lignes.filter((x) => (x.q[c] ?? 0) > 0), non = lignes.filter((x) => !(x.q[c] ?? 0))
-      if (oui.length < 3 || non.length < 3) return null
-      return { n, fois: oui.length,
-        vfc: moyenne(oui.map((x) => x.r!.vfc_ms))! - moyenne(non.map((x) => x.r!.vfc_ms))!,
-        rec: moyenne(oui.map((x) => x.r!.score))! - moyenne(non.map((x) => x.r!.score))! }
-    }).filter(Boolean)
 
   const depuis = decaler(aujourdhui(), -periode)
   const tendance = dans(d.recup, depuis, '9999')
@@ -128,18 +117,8 @@ export function Bilan({ d }: { d: Donnees }) {
         </>}
       </motion.div>
 
-      <div className="section-title">Ce que tes habitudes changent</div>
-      <div className="card">
-        {effets.length === 0
-          ? <span className="small muted">Il faut au moins 3 jours « avec » et 3 « sans » pour chaque habitude. Continue le QCM : les résultats arrivent d'ici quelques semaines.</span>
-          : effets.map((e) => (
-            <div key={e!.n} style={{ padding: '6px 0' }}>
-              <strong>{e!.n}</strong> <span className="small muted">({e!.fois} fois)</span><br />
-              <span className={e!.vfc < 0 ? 'bad' : 'good'}>VFC {e!.vfc >= 0 ? '+' : ''}{nb(e!.vfc)} ms</span> ·{' '}
-              <span className={e!.rec < 0 ? 'bad' : 'good'}>récup. {e!.rec >= 0 ? '+' : ''}{nb(e!.rec)} pts</span>
-            </div>
-          ))}
-      </div>
+      <div className="section-title" id="decouvertes">🔍 Ce qui marche pour toi</div>
+      <Decouvertes d={d} />
 
       <div className="row" style={{ marginTop: 26, marginBottom: 10 }}>
         <span className="section-title" style={{ margin: '0 4px' }}>Tendances</span>

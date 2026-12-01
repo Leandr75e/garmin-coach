@@ -31,7 +31,7 @@ SECRETS = DOSSIER / ".streamlit" / "secrets.toml"
 # Les tableaux envoyés en ligne (sans la colonne "brut", trop lourde et inutile pour l'app)
 TABLEAUX = ["sommeil", "vfc", "stress", "frequence_cardiaque", "activites", "recuperation", "effort", "corps", "energie"]
 # Les tableaux remplis depuis l'application (QCM, carnet, séances faites) : on les rapatrie
-TABLEAUX_APP = ["journal", "progression", "seances", "vie_objectifs", "vie_suivi"]
+TABLEAUX_APP = ["journal", "progression", "seances", "vie_objectifs", "vie_suivi", "notif_abonnements"]
 
 
 def adresse_en_ligne():

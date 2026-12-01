@@ -1,6 +1,6 @@
 // Garde les fichiers de l'app en mémoire pour qu'elle s'ouvre même sans réseau.
 // Les données (Supabase) ne passent pas par ici : l'app garde elle-même les dernières connues.
-const CACHE = 'garmin-coach-v2'
+const CACHE = 'garmin-coach-v3'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest'])))
@@ -23,4 +23,22 @@ self.addEventListener('fetch', (e) => {
       })
       .catch(() => caches.match(e.request).then((r) => r || caches.match('/')))
   )
+})
+
+// --- Notifications : elles arrivent même quand l'app est fermée
+self.addEventListener('push', (e) => {
+  let n = { titre: 'Garmin Coach', texte: '', onglet: 'jour', tag: 'garmin-coach' }
+  try { n = { ...n, ...e.data.json() } } catch { /* message vide */ }
+  e.waitUntil(self.registration.showNotification(n.titre, {
+    body: n.texte, tag: n.tag, icon: '/icone-192.png', badge: '/icone-192.png',
+    data: { onglet: n.onglet }, vibrate: [60, 40, 60],
+  }))
+})
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  const url = `/?onglet=${e.notification.data?.onglet ?? 'jour'}`
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((fenetres) => {
+    for (const f of fenetres) { f.navigate(url); return f.focus() }
+    return self.clients.openWindow(url)
+  }))
 })

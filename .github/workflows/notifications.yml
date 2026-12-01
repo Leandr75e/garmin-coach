@@ -1,0 +1,45 @@
+# Garmin Coach - notifications sur ton téléphone
+# Le script décide lui-même s'il faut envoyer quelque chose (et jamais deux fois le même rappel).
+# Heures en UTC (Paris = UTC+1 en hiver, UTC+2 en été).
+name: Notifications
+
+on:
+  schedule:
+    - cron: "30 6,7 * * *"         # 7h30 et 8h30 à Paris : bilan du matin
+    - cron: "*/30 16-23 * * *"     # 17h-0h30 à Paris : missions, fin de semaine, coucher
+    - cron: "0,30 0 * * *"         # 1h-1h30 à Paris : coucher (si tu te couches tard)
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Envoyer une notification de test"
+        type: boolean
+        default: false
+
+concurrency:
+  group: notifications
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  notifier:
+    if: ${{ vars.SYNCHRO_ACTIVE == 'oui' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Europe/Paris
+      GARMIN_COACH_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      NOTIF_TEST: ${{ github.event_name == 'workflow_dispatch' && inputs.test }}
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsx scripts/notifier.ts

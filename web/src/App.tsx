@@ -14,11 +14,16 @@ import { Progres } from './pages/Progres'
 import { Qcm } from './pages/Qcm'
 import { Seances } from './pages/Seances'
 import { Vie } from './pages/Vie'
+import { ReglagesNotifications } from './components/ReglagesNotifications'
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(MODE_DEMO ? null : undefined)
   const [d, setD] = useState<Donnees | null>(donneesEnCache)
-  const [onglet, setOnglet] = useState<Onglet>('jour')
+  // Une notification peut ouvrir directement un onglet (?onglet=vie)
+  const [onglet, setOnglet] = useState<Onglet>(() => {
+    const o = new URLSearchParams(location.search).get('onglet')
+    return (['jour', 'qcm', 'seances', 'progres', 'vie', 'bilan'] as const).find((x) => x === o) ?? 'jour'
+  })
   const [toast, setToast] = useState<string | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const connecte = MODE_DEMO || !!session
@@ -130,6 +135,13 @@ export default function App() {
     try { await enregistrerSuiviVie(s) } catch (e) { setD(avant); afficher(`✗ ${(e as Error).message}`) }
   }
 
+  // Envoie une vraie notification de test (via le robot GitHub)
+  const testerNotification = async () => {
+    if (!session) throw new Error('Non connecté')
+    const r = await fetch('/api/synchro', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'test-notification' }) })
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erreur ?? `erreur ${r.status}`)
+  }
+
   if (session === undefined) return null
   if (!connecte) return <div className="app"><Connexion /></div>
   if (!d) return <div className="app center"><motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1.2, ease: 'linear' }} style={{ fontSize: 40 }}>💚</motion.div></div>
@@ -144,7 +156,7 @@ export default function App() {
         {MODE_DEMO && <div className="badge" style={{ display: 'block', textAlign: 'center', marginBottom: 10 }}>Mode démo (données locales)</div>}
         <AnimatePresence mode="wait">
           <motion.div key={onglet} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
-            {onglet === 'jour' && <Aujourdhui d={d} allerAuQcm={() => choisir('qcm')} allerVie={() => choisir('vie')} sauverSuivi={sauverSuiviVie} synchroniser={MODE_DEMO ? undefined : synchroniser} synchro={synchro} />}
+            {onglet === 'jour' && <Aujourdhui d={d} allerAuQcm={() => choisir('qcm')} allerVie={() => choisir('vie')} allerBilan={() => { choisir('bilan'); setTimeout(() => document.getElementById('decouvertes')?.scrollIntoView({ behavior: 'smooth' }), 400) }} sauverSuivi={sauverSuiviVie} synchroniser={MODE_DEMO ? undefined : synchroniser} synchro={synchro} />}
             {onglet === 'qcm' && <Qcm d={d} enregistrer={sauverJournal} />}
             {onglet === 'seances' && <Seances d={d} sauverSeance={sauverSeance} />}
             {onglet === 'progres' && <Progres d={d} enregistrer={sauverProgression} />}
@@ -152,6 +164,12 @@ export default function App() {
             {onglet === 'bilan' && <Bilan d={d} />}
           </motion.div>
         </AnimatePresence>
+        {onglet === 'bilan' && (
+          <>
+            <div className="section-title">Réglages</div>
+            <ReglagesNotifications tester={MODE_DEMO ? undefined : testerNotification} />
+          </>
+        )}
         {!MODE_DEMO && onglet === 'bilan' && (
           <button className="btn ghost" style={{ marginTop: 24 }} onClick={() => supabase!.auth.signOut()}>Se déconnecter</button>
         )}

@@ -4,6 +4,7 @@ import { motion } from 'motion/react'
 import { Anneau, COULEURS } from '../components/Anneau'
 import { Fiche } from '../components/Fiche'
 import { FicheJour } from '../components/FicheJour'
+import { DecouverteDuJour } from '../components/Decouvertes'
 import { MissionsDuJour } from '../components/Habitudes'
 import { scoreJour } from '../lib/vie'
 import { JaugeEffort } from '../components/JaugeEffort'
@@ -41,8 +42,8 @@ function Barre({ nom, valeur, max = 100, couleur, detail, i = 0 }: { nom: string
   )
 }
 
-export function Aujourdhui({ d, allerAuQcm, allerVie, sauverSuivi, synchroniser, synchro }: {
-  d: Donnees; allerAuQcm: () => void; allerVie: () => void; sauverSuivi: (s: SuiviVie) => Promise<void>
+export function Aujourdhui({ d, allerAuQcm, allerVie, allerBilan, sauverSuivi, synchroniser, synchro }: {
+  d: Donnees; allerAuQcm: () => void; allerVie: () => void; allerBilan?: () => void; sauverSuivi: (s: SuiviVie) => Promise<void>
   synchroniser?: () => void; synchro?: boolean
 }) {
   const [fiche, setFiche] = useState<'sommeil' | 'recup' | 'effort' | null>(null)
@@ -203,6 +204,8 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, sauverSuivi, synchroniser,
           <span>Ce soir, vise le lit vers <strong>{minEnHeure(coucherMin)}</strong> pour dormir {duree(besoin.total)} avant ton réveil habituel ({minEnHeure(leverMoy!)}){besoin.rattrapage + besoin.effort > 0 ? ` : ton besoin de base + ${besoin.rattrapage + besoin.effort} min pour ta dette et l'effort du jour` : ''}.</span>
         </motion.div>
       )}
+
+      {allerBilan && <DecouverteDuJour d={d} voir={() => { vibrer(); allerBilan() }} />}
 
       <div className="section-title">Cette nuit</div>
       <div className="grid2">

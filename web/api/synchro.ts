@@ -7,6 +7,7 @@
  */
 const DEPOT = 'Leandr75e/garmin-coach'
 const WORKFLOW = 'synchro.yml'
+const WORKFLOW_NOTIF = 'notifications.yml'
 
 async function estConnecte(request: Request): Promise<boolean> {
   const jeton = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
@@ -16,8 +17,8 @@ async function estConnecte(request: Request): Promise<boolean> {
   return r.ok
 }
 
-const github = (chemin: string, init: RequestInit = {}) =>
-  fetch(`https://api.github.com/repos/${DEPOT}/actions/workflows/${WORKFLOW}${chemin}`, {
+const github = (chemin: string, init: RequestInit = {}, workflow = WORKFLOW) =>
+  fetch(`https://api.github.com/repos/${DEPOT}/actions/workflows/${workflow}${chemin}`, {
     ...init,
     headers: {
       Accept: 'application/vnd.github+json',
@@ -33,7 +34,11 @@ const json = (corps: unknown, status = 200) => new Response(JSON.stringify(corps
 export async function POST(request: Request) {
   if (!(await estConnecte(request))) return json({ erreur: 'Non connecté' }, 401)
   if (!process.env.GITHUB_TOKEN) return json({ erreur: 'GITHUB_TOKEN manquant sur Vercel' }, 500)
-  const r = await github('/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { force: true } }) })
+  // { action: 'test-notification' } : envoie une notification de test au lieu de synchroniser
+  const corps = await request.json().catch(() => ({})) as { action?: string }
+  const r = corps.action === 'test-notification'
+    ? await github('/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { test: true } }) }, WORKFLOW_NOTIF)
+    : await github('/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { force: true } }) })
   if (r.status !== 204) return json({ erreur: `GitHub a refusé (${r.status})` }, 502)
   return json({ ok: true }, 202)
 }
