@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
-import { CarteNiveau, GrilleBadges, SalleTrophees } from '../components/Recompenses'
+import { useEffect, useMemo, useState } from 'react'
+import { Celebration, CarteNiveau, GrilleBadges, Presque, SalleTrophees } from '../components/Recompenses'
+import { lireDeblocages, noterDeblocages, type Deblocages, type Nouveaute } from '../lib/deblocages'
 import { ReglagesNotifications } from '../components/ReglagesNotifications'
-import { badges, trophees } from '../lib/gamification'
+import { badges, RARETES, trophees } from '../lib/gamification'
 import type { Donnees } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 
@@ -13,11 +14,22 @@ export function Profil({ d, testerNotification, deconnecter }: { d: Donnees; tes
   const tr = listeTrophees.filter((x) => x.domaine === domaine)
   const ba = listeBadges.filter((b) => (b.domaine ?? 'sport') === domaine)
   const obtenus = listeBadges.filter((b) => b.ok).length
+  // Ce qui a été débloqué depuis ta dernière visite : on le fête
+  const [dates, setDates] = useState<Deblocages>(() => lireDeblocages() ?? {})
+  const [nouveautes, setNouveautes] = useState<Nouveaute[]>([])
+  useEffect(() => {
+    const r = noterDeblocages(listeBadges, listeTrophees, (b) => RARETES[b.rarete].couleur)
+    setDates(r.dates)
+    if (r.nouveautes.length) { setNouveautes(r.nouveautes); vibrer([20, 60, 20, 60, 80]) }
+  }, [listeBadges, listeTrophees])
   return (
     <div>
       <h1 className="page-title">Profil</h1>
       <div className="page-sub">{obtenus} badge{obtenus > 1 ? 's' : ''} sur {listeBadges.length} · {listeTrophees.filter((x) => x.valeur >= x.seuils[0]).length} trophées débloqués</div>
       <CarteNiveau d={d} />
+
+      <div className="section-title">Presque !</div>
+      <Presque badges={listeBadges} trophees={listeTrophees} />
 
       <div className="seg" style={{ display: 'flex', margin: '22px 0 4px' }}>
         {([['sport', '🏋️ Sport'], ['vie', '🌱 Vie']] as const).map(([v, nom]) => (
@@ -25,12 +37,13 @@ export function Profil({ d, testerNotification, deconnecter }: { d: Donnees; tes
         ))}
       </div>
       <div className="section-title">Salle des trophées</div>
-      <SalleTrophees liste={tr} />
+      <SalleTrophees liste={tr} dates={dates} />
       <div className="section-title">Badges · {ba.filter((b) => b.ok).length}/{ba.length}</div>
-      <GrilleBadges liste={ba} />
+      <GrilleBadges liste={ba} dates={dates} />
 
       <div className="section-title">Réglages</div>
       <ReglagesNotifications tester={testerNotification} />
+      <Celebration liste={nouveautes} fermer={() => setNouveautes([])} />
       {deconnecter && <button className="btn ghost" style={{ marginTop: 16 }} onClick={deconnecter}>Se déconnecter</button>}
     </div>
   )

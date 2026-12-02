@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Anneau } from '../components/Anneau'
-import { Fiche } from '../components/Fiche'
+import { Perfs } from '../components/Perfs'
 import { aujourdhui, dateCourte, decaler, lundi, nb } from '../lib/dates'
 import { quetes } from '../lib/gamification'
 import { BarreAnimee } from '../components/Recompenses'
@@ -10,11 +10,6 @@ import { dansCombien, etatObjectif, moisAnnee, OBJECTIFS, predictionMarathon, ty
 import type { Donnees, Progression } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 
-const EXERCICES: Record<string, string> = {
-  'Straddle planche': 's', 'Full planche': 's', 'Half-lay planche': 's', 'Tuck / adv. tuck planche': 's',
-  'OAH straddle bras gauche': 's', 'OAH straddle bras droit': 's', 'OAH candlestick bras gauche': 's', 'OAH candlestick bras droit': 's',
-  "HSPU d'affilée": 'reps',
-}
 const VUS = 'garmin-coach-paliers-vus'
 const t = (jour: string) => new Date(jour + 'T12:00').getTime()
 
@@ -154,63 +149,11 @@ function PointDeDepart({ enregistrer }: { enregistrer: (p: Progression[]) => Pro
   )
 }
 
-/* ---------- Formulaire du carnet ---------- */
-function FormulaireCarnet({ d, enregistrer, fini }: { d: Donnees; enregistrer: (p: Progression) => Promise<void>; fini: () => void }) {
-  const exercices = useMemo(() => {
-    const e = { ...EXERCICES }
-    d.progression.forEach((p) => { e[p.exercice] ??= p.unite })
-    return e
-  }, [d.progression])
-  const [exo, setExo] = useState(Object.keys(exercices)[0])
-  const [nouveau, setNouveau] = useState('')
-  const [uniteNouv, setUniteNouv] = useState('s')
-  const [valeur, setValeur] = useState('')
-  const [jour, setJour] = useState(aujourdhui())
-  const [note, setNote] = useState('')
-  const [envoi, setEnvoi] = useState(false)
-  const estNouveau = exo === '+'
-  const nom = estNouveau ? nouveau.trim() : exo
-  const unite = estNouveau ? uniteNouv : exercices[exo]
-  return (
-    <div>
-      <div className="chips">
-        {Object.keys(exercices).map((e) => <button key={e} className={`chip ${exo === e ? 'on' : ''}`} onClick={() => setExo(e)}>{e}</button>)}
-        <button className={`chip ${estNouveau ? 'on' : ''}`} onClick={() => setExo('+')}>➕ Autre</button>
-      </div>
-      {estNouveau && (
-        <div className="row" style={{ marginTop: 12 }}>
-          <input className="field" placeholder="Nom de l'exercice" value={nouveau} onChange={(e) => setNouveau(e.target.value)} />
-          <div className="seg">{['s', 'reps', 'kg'].map((u) => <button key={u} className={uniteNouv === u ? 'on' : ''} onClick={() => setUniteNouv(u)}>{u}</button>)}</div>
-        </div>
-      )}
-      <div className="row" style={{ marginTop: 12 }}>
-        <input className="field" inputMode="decimal" placeholder={`Meilleur résultat (${unite})`} value={valeur} onChange={(e) => setValeur(e.target.value)} />
-        <input className="field" type="date" value={jour} max={aujourdhui()} onChange={(e) => setJour(e.target.value)} style={{ maxWidth: 160 }} />
-      </div>
-      <input className="field" style={{ marginTop: 10 }} placeholder="Note (élastique, bonne forme…)" value={note} onChange={(e) => setNote(e.target.value)} />
-      <motion.button className="btn" style={{ marginTop: 12 }} whileTap={{ scale: 0.97 }} disabled={envoi || !nom || !valeur}
-        onClick={async () => {
-          const v = parseFloat(valeur.replace(',', '.'))
-          if (!nom || !(v > 0)) return
-          const memeJour = d.progression.find((p) => p.exercice === nom && p.jour === jour)
-          setEnvoi(true)
-          try {
-            await enregistrer({ jour, exercice: nom, valeur: Math.max(v, memeJour?.valeur ?? 0), unite, note })
-            setValeur(''); setNote(''); fini()
-          } finally { setEnvoi(false) }
-        }}>
-        {envoi ? 'Enregistrement…' : 'Enregistrer'}
-      </motion.button>
-    </div>
-  )
-}
-
 /* =========================================================================== */
 export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progression) => Promise<void> }) {
   const etats = useMemo(() => OBJECTIFS.map((o) => etatObjectif(d, o)), [d])
   const [choix, setChoix] = useState(0)
   const [fete, setFete] = useState<string | null>(null)
-  const [carnetOuvert, setCarnetOuvert] = useState(false)
   const e = etats[choix]
   const o = e.objectif
   const prediction = o.id === 'marathon' ? predictionMarathon(d) : null
@@ -232,19 +175,21 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
   }, [etats])
 
   const enregistrerPlusieurs = async (liste: Progression[]) => { for (const p of liste) await enregistrer(p) }
-  const enregistrerUn = async (p: Progression) => {
-    const avant = d.progression.filter((x) => x.exercice === p.exercice)
-    await enregistrer(p)
-    if (avant.length && p.valeur > Math.max(...avant.map((x) => x.valeur))) celebrer(`Nouveau record : ${p.valeur} ${p.unite} en ${p.exercice} !`)
+  const enregistrerSeanceCarnet = async (liste: Progression[]) => {
+    const records = liste.filter((p) => {
+      const avant = d.progression.filter((x) => x.exercice === p.exercice && x.jour !== p.jour)
+      return avant.length && p.valeur > Math.max(...avant.map((x) => x.valeur))
+    })
+    for (const p of liste) await enregistrer(p)
+    if (records.length === 1) celebrer(`Nouveau record : ${records[0].valeur} ${records[0].unite} en ${records[0].exercice} !`)
+    else if (records.length > 1) celebrer(`${records.length} records battus en une séance !`)
   }
 
   const listeQuetes = quetes(d)
-  const groupes = Object.entries(d.progression.reduce<Record<string, Progression[]>>((acc, p) => ((acc[p.exercice] ??= []).push(p), acc), {}))
-    .map(([ex, l]) => [ex, l.sort((a, b) => a.jour.localeCompare(b.jour))] as const)
 
   return (
     <div>
-      <AnimatePresence>{fete && <><Confettis /><motion.div className="toast" style={{ zIndex: 71 }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>🏆 {fete}</motion.div></>}</AnimatePresence>
+      <AnimatePresence>{fete && <><Confettis /><motion.div className="toast" style={{ zIndex: 71, bottom: 'calc(env(safe-area-inset-bottom) + 146px)' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>🏆 {fete}</motion.div></>}</AnimatePresence>
       <div className="page-sub">Full planche, candlestick, marathon : où tu en es.</div>
       {sansDepart && <PointDeDepart enregistrer={enregistrerPlusieurs} />}
 
@@ -317,41 +262,8 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
         })}
       </div>
 
-      {/* --- Trophées & badges sport --- */}
-
-      {/* --- Carnet --- */}
-      <div className="row" style={{ marginTop: 26, marginBottom: 10 }}>
-        <span className="section-title" style={{ margin: '0 4px' }}>Carnet</span>
-        <button className="chip on" onClick={() => { vibrer(); setCarnetOuvert(true) }}>＋ Noter un résultat</button>
-      </div>
-      {groupes.length === 0 && <p className="small muted">Tes résultats apparaîtront ici (le mode séance les note aussi tout seul).</p>}
-      {groupes.map(([ex, liste]) => {
-        const rec = Math.max(...liste.map((p) => p.valeur))
-        return (
-          <div key={ex} className="card" style={{ padding: '12px 14px' }}>
-            <div className="row">
-              <div style={{ minWidth: 0 }}>
-                <strong style={{ fontSize: 14 }}>{ex}</strong>
-                <div className="small muted">{liste.length} mesure{liste.length > 1 ? 's' : ''} · dernière le {dateCourte(liste.at(-1)!.jour)}</div>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                {liste.length > 1 && (
-                  <div style={{ width: 70, height: 32 }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={liste}><YAxis hide domain={['dataMin', 'dataMax']} /><Area type="monotone" dataKey="valeur" stroke="#16c784" fill="#16c78422" strokeWidth={2} isAnimationActive={false} /></AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
-                <span style={{ fontWeight: 800, fontSize: 18, color: 'var(--green)', whiteSpace: 'nowrap' }}>{rec} <span className="small muted">{liste[0].unite}</span></span>
-              </div>
-            </div>
-          </div>
-        )
-      })}
-
-      <Fiche ouverte={carnetOuvert} fermer={() => setCarnetOuvert(false)} titre="📒 Noter un résultat">
-        <FormulaireCarnet d={d} enregistrer={enregistrerUn} fini={() => setCarnetOuvert(false)} />
-      </Fiche>
+      {/* --- Mes perfs (calisthénie + course) --- */}
+      <Perfs d={d} enregistrer={enregistrerSeanceCarnet} />
     </div>
   )
 }

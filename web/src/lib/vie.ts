@@ -1,6 +1,6 @@
 /**
  * La partie "Vie" : c'est l'APP qui choisit tes missions, tu ne choisis pas.
- *  - 5 missions par jour (2 fixes + 3 qui tournent), renouvelées à minuit
+ *  - 6 missions par jour (2 fixes + 4 qui tournent ; 3 avant le 3 décembre 2026), renouvelées à minuit
  *  - 4 missions par semaine (lundi → dimanche)
  *  - 1 défi du mois (4 étapes)
  *  - 1 quête de la saison (3 mois, 6 étapes)
@@ -156,7 +156,11 @@ export const clePeriodeSaison = (j: string) => `${j.slice(0, 4)}-T${Math.floor((
 export const finMois = (j: string) => { const d = new Date(+j.slice(0, 4), +j.slice(5, 7), 0); return `${j.slice(0, 7)}-${String(d.getDate()).padStart(2, '0')}` }
 export const finSaison = (j: string) => { const m = Math.floor((+j.slice(5, 7) - 1) / 3) * 3 + 3; return finMois(`${j.slice(0, 4)}-${String(m).padStart(2, '0')}-01`) }
 
-export const missionsDuJour = (j: string): Mission[] => [...QUOTIDIEN_FIXE, ...tirage(QUOTIDIEN, indexJour(j), 3, 11)]
+// Depuis le 3 décembre 2026 : 4 missions qui tournent au lieu de 3. Les jours d'avant gardent leur tirage
+// d'origine (sinon tes missions cochées dans le passé changeraient, et tes XP avec).
+export const DEBUT_4_MISSIONS = '2026-12-03'
+export const missionsDuJour = (j: string): Mission[] =>
+  [...QUOTIDIEN_FIXE, ...(j >= DEBUT_4_MISSIONS ? tirage(QUOTIDIEN, indexJour(j), 4, 13) : tirage(QUOTIDIEN, indexJour(j), 3, 11))]
 export const missionsDeLaSemaine = (l: string): MissionHebdo[] =>
   [HEBDO_FIXE[Math.floor(indexJour(l) / 7) % 2], ...tirage(HEBDO, Math.floor(indexJour(l) / 7), 3, 23)]
 export const defiDuMois = (j: string): Projet => tirage(MOIS_PROJETS, +j.slice(0, 4) * 12 + +j.slice(5, 7), 1, 37)[0]
