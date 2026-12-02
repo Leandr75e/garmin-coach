@@ -3,7 +3,7 @@ import { Fiche } from './Fiche'
 import { Metrique } from './Metrique'
 import { listeDouleurs } from '../lib/conseils'
 import { aujourdhui, dateLongue, duree, nb } from '../lib/dates'
-import { BESOIN_SOMMEIL_MIN } from '../lib/reglages'
+import { besoinSommeil } from '../lib/sommeil'
 import { SEANCES } from '../lib/programme'
 import type { Donnees } from '../lib/types'
 
@@ -21,7 +21,7 @@ export function FicheJour({ d, jour, fermer }: { d: Donnees; jour: string | null
   const seances = d.seances.filter((s) => s.jour === j)
   const acts = d.activites.filter((a) => a.jour === j && a.type !== 'meditation')
   const carnet = d.progression.filter((p) => p.jour === j)
-  const perf = nuit?.duree_totale_min != null ? Math.round(Math.min(100, (nuit.duree_totale_min / BESOIN_SOMMEIL_MIN) * 100)) : null
+  const perf = nuit?.duree_totale_min != null ? Math.round(Math.min(100, (nuit.duree_totale_min / besoinSommeil(d, j).minutes) * 100)) : null
   const habitudes = q ? [
     (q.alcool_verres ?? 0) > 0 && `🍸 ${q.alcool_verres} verre${(q.alcool_verres ?? 0) > 1 ? 's' : ''}`,
     q.boisson_energisante && '🥤 boisson énergisante', q.nuit_blanche && '🌃 nuit blanche', q.cafeine_tard && '☕ café tard',

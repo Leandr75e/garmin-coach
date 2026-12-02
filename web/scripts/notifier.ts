@@ -8,6 +8,8 @@
  *  🎯 missions (20h30-23h)  : missions du jour pas encore faites
  *  🛏️ coucher  (45 min avant l'heure conseillée)
  *  📆 semaine  (dimanche 17h30-23h) : missions de la semaine pas terminées
+ *  🚨 surcharge (8h-11h30) : charge en hausse + VFC/FC qui décrochent (au plus 1 fois tous les 3 jours)
+ *  ⚠️ panne    (7h30-23h) : aucune synchro réussie depuis 12 h (1 fois par jour)
  * Chaque rappel n'est envoyé qu'une fois (mémorisé dans le tableau privé notif_envois).
  *
  * ⚠️ Le journal GitHub est public : on n'y écrit que des compteurs, jamais le contenu des messages.
@@ -16,6 +18,7 @@ import postgres from 'postgres'
 import webpush from 'web-push'
 import { aujourdhui, decaler, duree, lundi } from '../src/lib/dates'
 import { besoinCetteNuit, effortMaintenant } from '../src/lib/direct'
+import { surcharge } from '../src/lib/conseils'
 import { analyseDuJour } from '../src/lib/jour'
 import { ENDORMISSEMENT_MIN } from '../src/lib/reglages'
 import type { Donnees } from '../src/lib/types'
@@ -150,6 +153,40 @@ async function principal() {
       { titre: `🛏️ ${hhmm(coucher)}, dodo`, texte: `Tu as besoin de ${duree(besoin.total)} cette nuit. Chaque heure en plus = +7 points de récup chez toi. Ce sont tes chiffres, pas les miens.` },
       { titre: '🛏️ Le lit t\'appelle', texte: `Vise ${hhmm(coucher)} pour ${duree(besoin.total)} de sommeil. Ta full planche se construit aussi en dormant (si si).` },
     ], 'coucher') })
+  }
+
+  // 🚨 Surcharge : charge qui monte + corps qui ne suit pas (même règle que le conseil de l'app)
+  if (!test && hm >= 480 && hm < 690 && !(await dejaEnvoye(`surcharge_${jour}`))
+    && !(await dejaEnvoye(`surcharge_${decaler(jour, -1)}`)) && !(await dejaEnvoye(`surcharge_${decaler(jour, -2)}`))) {
+    const recups = d.recup.filter((r) => r.jour <= jour)
+    const alerte = surcharge({
+      charge: d.effort.filter((e) => e.jour < jour).map((e) => e.points_total),
+      vfc: recups.map((r) => r.vfc_ms), vfcRef: recups.map((r) => r.vfc_reference_ms),
+      fcRepos: recups.map((r) => r.fc_repos_bpm), fcRef: recups.map((r) => r.fc_reference_bpm),
+    })
+    if (alerte) {
+      const r = alerte.ratio.toFixed(1).replace('.', ',')
+      const signes = [alerte.baisseVfc != null && alerte.baisseVfc >= 5 && `VFC −${Math.round(alerte.baisseVfc)} %`,
+        alerte.hausseFc != null && alerte.hausseFc >= 2 && `FC repos +${Math.round(alerte.hausseFc)} bpm`].filter(Boolean).join(', ')
+      messages.push({ cle: `surcharge_${jour}`, type: 'surcharge', onglet: 'jour', ...(alerte.niveau === '🛑' ? varier([
+        { titre: '🚨 Surcharge détectée', texte: `Charge ${r}× ton mois, ${signes}. Ton corps a arrêté de suivre. 2-3 jours légers, sinon c'est la blessure qui choisira pour toi.` },
+        { titre: '🚨 Stop, on lève le pied', texte: `${signes}, avec une charge ${r}× ta moyenne. Ce n'est pas la motivation qui manque, c'est la récup. Mobilité et technique.` },
+      ], 'surcharge-stop') : varier([
+        { titre: '⚠️ Ça commence à tirer', texte: `Charge ${r}× ton mois et ${signes}. Séance courte, zéro record aujourd'hui. On regarde demain matin.` },
+        { titre: '⚠️ Petit signal de fatigue', texte: `${signes} pendant que ta charge grimpe (${r}×). Rien de grave si tu lèves un peu le pied maintenant.` },
+      ], 'surcharge-attention')) })
+    }
+  }
+
+  // ⚠️ Synchro en panne : aucune synchro réussie depuis 12 h (session Garmin expirée, Garmin qui bloque…)
+  const derniereSynchro = Number(await coffre('derniere_maj')) * 1000
+  const heuresSansSynchro = derniereSynchro ? (maintenant.getTime() - derniereSynchro) / 3600000 : 0
+  if (!test && heuresSansSynchro >= 12 && hm >= 450 && hm < 1380 && !(await dejaEnvoye(`panne_${jour}`))) {
+    const h = Math.floor(heuresSansSynchro)
+    messages.push({ cle: `panne_${jour}`, type: 'panne', onglet: 'jour', ...varier([
+      { titre: '⚠️ Plus de nouvelles de Garmin', texte: `Aucune synchro depuis ${h} h. La session Garmin a sûrement expiré : lance « Mettre à jour Garmin Coach » sur le PC (1 min).` },
+      { titre: `⚠️ Synchro en panne depuis ${h} h`, texte: 'Je travaille avec des données périmées. Double-clique « Mettre à jour Garmin Coach » sur le PC pour me reconnecter.' },
+    ], 'panne') })
   }
 
   // 📆 Fin de semaine (dimanche)

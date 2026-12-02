@@ -3,10 +3,10 @@
  * de la montre et prolonge jusqu'à maintenant avec TES habitudes (calculées sur tes derniers jours).
  *  - Énergie (type Body Battery) : dernière valeur Garmin − ce que tu dépenses d'habitude par heure éveillée
  *  - Effort : effort mesuré + ton activité habituelle par heure + les séances notées dans l'app
- *  - Sommeil : besoin de cette nuit selon ta dette et l'effort du jour
+ *  - Sommeil : besoin de cette nuit = ton besoin personnel + ta dette + l'effort du jour
  */
 import { aujourdhui, decaler } from './dates'
-import { BESOIN_SOMMEIL_MIN } from './reglages'
+import { besoinSommeil } from './sommeil'
 import type { Donnees } from './types'
 
 const date = (s: string) => new Date(s.replace(' ', 'T'))
@@ -71,13 +71,18 @@ export function effortMaintenant(d: Donnees, maintenant = new Date()): Estimatio
   return { valeur: versEffort21(points), points, estime: h > 0.33 || !e, depuis: e?.mesure_jusqua ? depuis : null, source: e ? 'montre + estimation' : 'estimation' }
 }
 
-/** Sommeil nécessaire cette nuit (minutes) : ton besoin + un peu de ta dette + l'effort du jour */
+/** Dette de sommeil (minutes) sur une liste de nuits, par rapport à un besoin donné */
+export const detteSommeil = (nuits: { duree_totale_min: number | null }[], besoin: number) =>
+  nuits.reduce((t, s) => t + Math.max(0, besoin - (s.duree_totale_min ?? besoin)), 0)
+
+/** Sommeil nécessaire cette nuit (minutes) : ton besoin personnel + un peu de ta dette + l'effort du jour */
 export function besoinCetteNuit(d: Donnees, effort21: number) {
   const auj = aujourdhui()
-  const dette = d.sommeil.filter((s) => s.jour > decaler(auj, -7)).reduce((t, s) => t + Math.max(0, BESOIN_SOMMEIL_MIN - (s.duree_totale_min ?? BESOIN_SOMMEIL_MIN)), 0)
+  const base = besoinSommeil(d)
+  const dette = detteSommeil(d.sommeil.filter((s) => s.jour > decaler(auj, -7)), base.minutes)
   const rattrapage = Math.min(60, Math.round(dette / 7))
   const effort = Math.max(0, Math.round((effort21 - 10) * 4))
-  return { total: BESOIN_SOMMEIL_MIN + rattrapage + effort, rattrapage, effort }
+  return { total: base.minutes + rattrapage + effort, base, rattrapage, effort }
 }
 
 export const couleurEnergie = (v: number) => (v >= 60 ? '#16c784' : v >= 30 ? '#f5c518' : '#ff4d4f')

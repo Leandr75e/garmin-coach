@@ -9,9 +9,12 @@ import { MissionsDuJour } from '../components/Habitudes'
 import { scoreJour } from '../lib/vie'
 import { JaugeEffort } from '../components/JaugeEffort'
 import { Metrique } from '../components/Metrique'
-import { genererConseils, listeDouleurs, rapportCharge } from '../lib/conseils'
-import { aujourdhui, dateLongue, decaler, duree, nb } from '../lib/dates'
-import { BESOIN_SOMMEIL_MIN, ENDORMISSEMENT_MIN } from '../lib/reglages'
+import { rapportCharge } from '../lib/conseils'
+import { dateLongue, decaler, duree, nb } from '../lib/dates'
+import { analyseDuJour } from '../lib/jour'
+import { ENDORMISSEMENT_MIN } from '../lib/reglages'
+import { besoinSommeil, origineBesoin } from '../lib/sommeil'
+import { detteSommeil } from '../lib/direct'
 import type { Donnees, SuiviVie } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 
@@ -51,31 +54,16 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, allerBilan, sauverSuivi, s
   const [tousConseils, setTousConseils] = useState(false)
   const [nuitOuverte, setNuitOuverte] = useState(false)
   const ouvrir = (f: typeof fiche) => { vibrer(); setFiche(f) }
-  const jour = aujourdhui()
-  const recup = d.recup.find((r) => r.jour === jour) ?? null
-  const qcm = d.journal.find((j) => j.jour === jour) ?? null
-  const corps = d.corps.find((c) => c.jour === jour) ?? null
-  const nuit = d.sommeil.find((s) => s.jour === jour) ?? null
-  const avant = d.journal.filter((j) => j.jour < jour).slice(-7)
-  const charge = d.effort.filter((e) => e.jour < jour).map((e) => e.points_total)
-
-  const { effortMin, effortMax, conseils } = genererConseils(recup, qcm, {
-    vfc: d.recup.map((r) => r.vfc_ms),
-    vfcRef: d.recup.map((r) => r.vfc_reference_ms),
-    rpe: [...avant.map((j) => j.rpe_hier), ...(qcm ? [qcm.rpe_hier] : [])],
-    douleurs: avant.map((j) => listeDouleurs(j.douleurs)),
-    sommeilMin: nuit?.duree_totale_min ?? null,
-    charge,
-    spo2Min: corps?.spo2_min ?? null,
-  })
+  const { jour, recup, qcm, corps, nuit, charge, effortMin, effortMax, conseils } = analyseDuJour(d)
   const ratio = rapportCharge(charge)
   const couleur = recup ? COULEURS[recup.couleur] : 'var(--muted)'
   const derniere = d.recup.at(-1)?.jour
 
   // Sommeil : "performance" = sommeil obtenu / sommeil nécessaire (comme Whoop)
-  const perfSommeil = nuit?.duree_totale_min != null ? Math.round(Math.min(100, (nuit.duree_totale_min / BESOIN_SOMMEIL_MIN) * 100)) : null
+  const besoinBase = besoinSommeil(d)
+  const perfSommeil = nuit?.duree_totale_min != null ? Math.round(Math.min(100, (nuit.duree_totale_min / besoinBase.minutes) * 100)) : null
   const nuits7 = d.sommeil.filter((s) => s.jour > decaler(jour, -7))
-  const dette7 = nuits7.reduce((t, s) => t + Math.max(0, BESOIN_SOMMEIL_MIN - (s.duree_totale_min ?? BESOIN_SOMMEIL_MIN)), 0)
+  const dette7 = detteSommeil(nuits7, besoinBase.minutes)
   // Ton heure de réveil habituelle (sert à calculer l'heure de coucher conseillée)
   const levers = nuits7.map((s) => heureEnMin(s.lever)).filter((m): m is number => m != null)
   const leverMoy = levers.length ? levers.reduce((a, b) => a + b, 0) / levers.length : null
@@ -250,7 +238,7 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, allerBilan, sauverSuivi, s
           <Anneau valeur={perfSommeil} couleur={COULEUR_SOMMEIL} taille={110} titre="PERF." />
           <div>
             <div style={{ fontSize: 30, fontWeight: 800 }}>{duree(nuit?.duree_totale_min)}</div>
-            <div className="muted small">sur {BESOIN_SOMMEIL_MIN / 60} h nécessaires</div>
+            <div className="muted small">sur {duree(besoinBase.minutes)} nécessaires{besoinBase.personnalise ? ' (ton besoin)' : ''}</div>
             {nuit?.coucher && <div className="small" style={{ marginTop: 6 }}>🛏️ {nuit.coucher.slice(11, 16)} → ⏰ {nuit.lever?.slice(11, 16)}</div>}
             {nuit?.score != null && <div className="small muted">Score Garmin : {nuit.score}/100</div>}
           </div>
@@ -277,11 +265,14 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, allerBilan, sauverSuivi, s
         <div className="card">
           <div style={{ fontSize: 28, fontWeight: 800 }}>{duree(besoin.total)}</div>
           <div className="small muted" style={{ lineHeight: 1.6 }}>
-            {duree(BESOIN_SOMMEIL_MIN)} de base{besoin.rattrapage > 0 ? ` + ${besoin.rattrapage} min de dette` : ''}{besoin.effort > 0 ? ` + ${besoin.effort} min pour l'effort du jour` : ''}.
+            {duree(besoinBase.minutes)} de base{besoin.rattrapage > 0 ? ` + ${besoin.rattrapage} min de dette` : ''}{besoin.effort > 0 ? ` + ${besoin.effort} min pour l'effort du jour` : ''}.
             {coucherMin != null && <> Au lit vers <strong style={{ color: 'var(--text)' }}>{minEnHeure(coucherMin)}</strong> pour te réveiller à ton heure habituelle.</>}
           </div>
         </div>
-        <p className="small muted" style={{ marginTop: 14 }}>Le profond répare les muscles et tendons, le paradoxal consolide l'apprentissage des mouvements (équilibre en handstand, technique de planche).</p>
+        <p className="small muted" style={{ marginTop: 14 }}>
+          😴 Ton besoin de base ({duree(besoinBase.minutes)}) est {origineBesoin(besoinBase)} : c'est la durée de sommeil typique des nuits après lesquelles tu te réveilles le plus en forme.
+        </p>
+        <p className="small muted">Le profond répare les muscles et tendons, le paradoxal consolide l'apprentissage des mouvements (équilibre en handstand, technique de planche).</p>
       </Fiche>
 
       <Fiche ouverte={fiche === 'recup'} fermer={() => setFiche(null)} titre="💚 Récupération">

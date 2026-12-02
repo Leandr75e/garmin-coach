@@ -14,6 +14,7 @@ export interface Historique {
   sommeilMin: number | null
   charge: number[]
   spo2Min: number | null
+  fcRepos?: number[]; fcRef?: number[]
 }
 
 const EFFORT_CONSEILLE: Record<Couleur, [number, number]> = { '🟢': [14, 18], '🟡': [10, 14], '🔴': [0, 10] }
@@ -29,6 +30,40 @@ export function rapportCharge(charge: number[]): number | null {
   const s7 = c.slice(-7)
   const aigue = s7.reduce((a, b) => a + b, 0) / s7.length
   return chronique ? aigue / chronique : null
+}
+
+/**
+ * Alerte de surcharge : ta charge monte ET ton corps ne suit pas.
+ * Une charge en hausse seule n'est pas un problème (c'est comme ça qu'on progresse).
+ * Ce qui compte, c'est quand elle s'accompagne de signes de fatigue :
+ *  - VFC des 7 derniers jours sous ton habitude (≥ 5 % plus basse)
+ *  - FC au repos des 3 derniers jours au-dessus de ton habitude (≥ 2 bpm)
+ *  ⚠️ attention : charge ≥ 1,3× ta moyenne du mois + un signe de fatigue
+ *  🛑 alerte    : charge ≥ 1,3× + les deux signes, ou charge ≥ 1,5× + un signe
+ */
+export interface Surcharge { niveau: '🛑' | '⚠️'; ratio: number; baisseVfc: number | null; hausseFc: number | null; texte: string }
+const moy = (l: number[]) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : null)
+
+export function surcharge(h: Pick<Historique, 'charge' | 'vfc' | 'vfcRef' | 'fcRepos' | 'fcRef'>): Surcharge | null {
+  const ratio = rapportCharge(h.charge)
+  if (ratio == null || ratio < 1.3) return null
+  const derniers = <T,>(l: T[] | undefined, n: number) => (l ?? []).slice(-n).filter((x) => x != null) as number[]
+  const vfc7 = moy(derniers(h.vfc, 7)), vfcRef = derniers(h.vfcRef, 1)[0]
+  const fc3 = moy(derniers(h.fcRepos, 3)), fcRef = derniers(h.fcRef, 1)[0]
+  const baisseVfc = vfc7 != null && vfcRef ? (1 - vfc7 / vfcRef) * 100 : null
+  const hausseFc = fc3 != null && fcRef ? fc3 - fcRef : null
+  const signes = [baisseVfc != null && baisseVfc >= 5, hausseFc != null && hausseFc >= 2].filter(Boolean).length
+  if (!signes) return null
+  const niveau = signes === 2 || ratio >= 1.5 ? '🛑' : '⚠️'
+  const r = ratio.toFixed(1).replace('.', ',')
+  const preuves = [
+    baisseVfc != null && baisseVfc >= 5 && `ta VFC est ${Math.round(baisseVfc)} % sous ton habitude`,
+    hausseFc != null && hausseFc >= 2 && `ta FC au repos a pris ${Math.round(hausseFc)} bpm`,
+  ].filter(Boolean).join(' et ')
+  const texte = niveau === '🛑'
+    ? `Surcharge : ta charge de la semaine est ${r}× ta moyenne du mois, et ${preuves}. Ton corps n'absorbe plus. Prends 2-3 jours légers (mobilité, technique) avant de remettre du volume.`
+    : `Début de surcharge : charge ${r}× ta moyenne du mois, et ${preuves}. Garde la séance du jour courte et sans record, et surveille demain matin.`
+  return { niveau, ratio, baisseVfc, hausseFc, texte }
 }
 
 export function genererConseils(recup: Recup | null, qcm: Journal | null, h: Historique) {
@@ -110,8 +145,12 @@ export function genererConseils(recup: Recup | null, qcm: Journal | null, h: His
   }
   if (sous >= 5) ajouter('⚠️', `Ta VFC est sous ton habitude depuis ${sous} jours : fatigue accumulée. Une semaine plus légère t'aiderait à repartir.`)
 
+  const alerte = surcharge(h)
   const ratio = rapportCharge(h.charge)
-  if (ratio != null) {
+  if (alerte) {
+    plafonner(alerte.niveau === '🛑' ? 10 : 12)
+    ajouter(alerte.niveau, alerte.texte)
+  } else if (ratio != null) {
     const r = ratio.toFixed(1).replace('.', ',')
     if (ratio >= 1.5) {
       plafonner(12)

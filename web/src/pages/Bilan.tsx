@@ -7,7 +7,8 @@ import { vibrer } from '../lib/vibrer'
 import { aujourdhui, dateCourte, decaler, duree, lundi, nb } from '../lib/dates'
 import type { Donnees } from '../lib/types'
 
-import { BESOIN_SOMMEIL_MIN } from '../lib/reglages'
+import { besoinSommeil } from '../lib/sommeil'
+import { detteSommeil } from '../lib/direct'
 
 const moyenne = (l: (number | null | undefined)[]) => {
   const v = l.filter((x): x is number => x != null && !Number.isNaN(x))
@@ -34,7 +35,7 @@ export function Bilan({ d, vue, setVue }: { d: Donnees; vue: VueBilan; setVue: (
   const acts = dans(d.activites, d1, d2).filter((a) => a.type !== 'meditation')
   const qcm = dans(d.journal, d1, d2)
 
-  const dette = nuits.reduce((t, n) => t + Math.max(0, BESOIN_SOMMEIL_MIN - (n.duree_totale_min ?? BESOIN_SOMMEIL_MIN)), 0)
+  const dette = detteSommeil(nuits, besoinSommeil(d, d1).minutes)
   // Heure du coucher en minutes depuis 18h (pour que 23h30 et 0h30 soient proches)
   const couchers = nuits.map((n) => n.coucher).filter(Boolean).map((h) => ((+h!.slice(11, 13) - 18 + 24) % 24) * 60 + +h!.slice(14, 16))
   const coucherMoy = moyenne(couchers)

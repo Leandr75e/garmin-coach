@@ -13,6 +13,8 @@ export function analyseDuJour(d: Donnees, jour = aujourdhui()) {
   const resultat = genererConseils(recup, qcm, {
     vfc: d.recup.filter((r) => r.jour <= jour).map((r) => r.vfc_ms),
     vfcRef: d.recup.filter((r) => r.jour <= jour).map((r) => r.vfc_reference_ms),
+    fcRepos: d.recup.filter((r) => r.jour <= jour).map((r) => r.fc_repos_bpm),
+    fcRef: d.recup.filter((r) => r.jour <= jour).map((r) => r.fc_reference_bpm),
     rpe: [...avant.map((j) => j.rpe_hier), ...(qcm ? [qcm.rpe_hier] : [])],
     douleurs: avant.map((j) => listeDouleurs(j.douleurs)),
     sommeilMin: nuit?.duree_totale_min ?? null,

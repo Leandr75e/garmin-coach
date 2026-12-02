@@ -1,0 +1,32 @@
+# Garmin Coach - garder les tâches automatiques en vie
+# Sur un dépôt public, GitHub désactive les tâches planifiées après 60 jours sans activité
+# sur le dépôt (aucun commit). Sans ce petit robot, la synchro et les notifications
+# s'arrêteraient sans prévenir si tu ne touches plus au code pendant 2 mois.
+# Deux fois par mois, il « réactive » chaque tâche (y compris lui-même), ce qui remet le compteur à zéro.
+# Aucun commit, aucune donnée lue : il ne fait qu'appeler l'API de GitHub.
+name: Garder actif
+
+on:
+  schedule:
+    - cron: "17 4 1,15 * *"   # le 1er et le 15 de chaque mois, 5h17 à Paris
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  reactiver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Réactiver les tâches planifiées
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for wf in synchro.yml notifications.yml garder-actif.yml; do
+            if gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable" --silent; then
+              echo "::notice::$wf actif ✓"
+            else
+              echo "::warning::$wf : réactivation impossible"
+            fi
+          done
