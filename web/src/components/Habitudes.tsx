@@ -33,13 +33,13 @@ export function MissionsDuJour({ d, sauver, compact }: { d: Donnees; sauver: (s:
             <AnimatePresence>
               {bonus === m.id && (
                 <motion.span initial={{ opacity: 1, y: 0 }} animate={{ opacity: 0, y: -26 }} exit={{ opacity: 0 }} transition={{ duration: 0.9 }}
-                  style={{ position: 'absolute', right: 6, top: 0, fontSize: 12, fontWeight: 800, color: '#a371f7' }}>+10 XP</motion.span>
+                  style={{ position: 'absolute', right: 6, top: 0, fontSize: 12, fontWeight: 600, color: '#9888f0' }}>+10 XP</motion.span>
               )}
             </AnimatePresence>
             <motion.button whileTap={{ scale: 0.8 }} disabled={auto} onClick={basculer}
-              style={{ width: 34, height: 34, flex: 'none', borderRadius: 99, display: 'grid', placeItems: 'center', fontWeight: 800,
+              style={{ width: 34, height: 34, flex: 'none', borderRadius: 99, display: 'grid', placeItems: 'center', fontWeight: 600,
                 border: `2px solid ${etat ? 'var(--green)' : etat === false ? 'var(--red)' : 'var(--line)'}`,
-                background: etat ? 'var(--green)' : 'transparent', color: etat ? '#06130c' : 'var(--muted)' }}>
+                background: etat ? 'var(--green)' : 'transparent', color: etat ? '#03140d' : 'var(--muted)' }}>
               <motion.span key={String(etat)} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 18 }}>
                 {etat ? '✓' : etat === false ? '✗' : auto ? '⏳' : ''}
               </motion.span>

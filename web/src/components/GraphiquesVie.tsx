@@ -8,7 +8,7 @@ import {
   missionsDeLaSemaine, queteDeSaison,
 } from '../lib/vie'
 
-const bulle = { contentStyle: { background: '#18202a', border: '1px solid #222c38', borderRadius: 12, fontSize: 13 }, cursor: { fill: '#ffffff08' } }
+const bulle = { contentStyle: { background: '#0d0f13', border: '1px solid #1b1e24', borderRadius: 12, fontSize: 13 }, cursor: { fill: '#ffffff08' } }
 
 /** Les 3 anneaux : semaine, mois, saison (le jour est dans la carte du haut) */
 export function AnneauxMissions({ d }: { d: Donnees }) {
@@ -19,7 +19,7 @@ export function AnneauxMissions({ d }: { d: Donnees }) {
   const partMois = etapesFaites(d, `mois_${clePeriodeMois(jour)}`, mois.etapes.length).filter(Boolean).length / mois.etapes.length
   const partSaison = etapesFaites(d, `saison_${clePeriodeSaison(jour)}`, saison.etapes.length).filter(Boolean).length / saison.etapes.length
   const anneaux: [string, number, string][] = [
-    ['SEMAINE', partSemaine, '#4ea1ff'], ['MOIS', partMois, '#f5c518'], ['SAISON', partSaison, '#a371f7'],
+    ['SEMAINE', partSemaine, '#5aa9f0'], ['MOIS', partMois, '#e6c178'], ['SAISON', partSaison, '#9888f0'],
   ]
   return (
     <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', justifyItems: 'center', padding: '16px 6px' }}>
@@ -33,7 +33,7 @@ export function Calendrier({ d }: { d: Donnees }) {
   const jours = new Map(historiqueJours(d).map((x) => [x.jour, x.score]))
   const fin = aujourdhui(), debut = decaler(lundi(fin), -7 * 11)
   const semaines = Array.from({ length: 12 }, (_, s) => Array.from({ length: 7 }, (_, i) => decaler(debut, s * 7 + i)))
-  const couleur = (s: number | undefined) => s == null ? 'var(--card-2)' : s === 1 ? '#f5c518' : s >= 0.8 ? '#16c784' : s >= 0.6 ? '#16c784aa' : s >= 0.4 ? '#16c78466' : s > 0 ? '#16c78433' : '#ff4d4f44'
+  const couleur = (s: number | undefined) => s == null ? 'var(--card-2)' : s === 1 ? '#e6c178' : s >= 0.8 ? '#3ddc97' : s >= 0.6 ? '#3ddc97aa' : s >= 0.4 ? '#3ddc9766' : s > 0 ? '#3ddc9733' : '#f0697a44'
   return (
     <div className="card">
       <div style={{ display: 'grid', gridTemplateColumns: '14px repeat(12, 1fr)', gap: 4 }}>
@@ -53,7 +53,7 @@ export function Calendrier({ d }: { d: Donnees }) {
       <div className="row small muted" style={{ marginTop: 10 }}>
         <span>{dateCourte(debut)}</span>
         <span style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-          moins {['#16c78433', '#16c78466', '#16c784aa', '#16c784', '#f5c518'].map((c) => <span key={c} style={{ width: 10, height: 10, borderRadius: 3, background: c }} />)} parfait
+          moins {['#3ddc9733', '#3ddc9766', '#3ddc97aa', '#3ddc97', '#e6c178'].map((c) => <span key={c} style={{ width: 10, height: 10, borderRadius: 3, background: c }} />)} parfait
         </span>
       </div>
     </div>
@@ -71,12 +71,12 @@ export function GraphiquesXp({ d }: { d: Donnees }) {
         <h4>XP par semaine</h4>
         <ResponsiveContainer width="100%" height={150}>
           <BarChart data={semaines} stackOffset="sign" margin={{ top: 6, right: 12, left: -18, bottom: 0 }}>
-            <XAxis dataKey="jour" tickFormatter={dateCourte} stroke="#5b6776" fontSize={11} tickLine={false} axisLine={false} />
-            <YAxis stroke="#5b6776" fontSize={11} tickLine={false} axisLine={false} width={44} />
+            <XAxis dataKey="jour" tickFormatter={dateCourte} stroke="#5d636d" fontSize={11} tickLine={false} axisLine={false} />
+            <YAxis stroke="#5d636d" fontSize={11} tickLine={false} axisLine={false} width={44} />
             <Tooltip {...bulle} labelFormatter={(x) => `Semaine du ${dateCourte(String(x))}`} />
-            <ReferenceLine y={0} stroke="#2a3542" />
-            <Bar dataKey="gain" name="gagnés" stackId="x" fill="#16c784" radius={[4, 4, 0, 0]} />
-            <Bar dataKey="perte" name="perdus" stackId="x" fill="#ff4d4f" radius={[0, 0, 4, 4]} />
+            <ReferenceLine y={0} stroke="#1b1e24" />
+            <Bar dataKey="gain" name="gagnés" stackId="x" fill="#3ddc97" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="perte" name="perdus" stackId="x" fill="#f0697a" radius={[0, 0, 4, 4]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -85,11 +85,11 @@ export function GraphiquesXp({ d }: { d: Donnees }) {
           <h4>Total XP vie</h4>
           <ResponsiveContainer width="100%" height={140}>
             <AreaChart data={total} margin={{ top: 6, right: 12, left: -18, bottom: 0 }}>
-              <defs><linearGradient id="xpvie" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#a371f7" stopOpacity={0.4} /><stop offset="100%" stopColor="#a371f7" stopOpacity={0} /></linearGradient></defs>
-              <XAxis dataKey="jour" tickFormatter={dateCourte} stroke="#5b6776" fontSize={11} tickLine={false} axisLine={false} minTickGap={24} />
-              <YAxis stroke="#5b6776" fontSize={11} tickLine={false} axisLine={false} width={44} />
+              <defs><linearGradient id="xpvie" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#9888f0" stopOpacity={0.4} /><stop offset="100%" stopColor="#9888f0" stopOpacity={0} /></linearGradient></defs>
+              <XAxis dataKey="jour" tickFormatter={dateCourte} stroke="#5d636d" fontSize={11} tickLine={false} axisLine={false} minTickGap={24} />
+              <YAxis stroke="#5d636d" fontSize={11} tickLine={false} axisLine={false} width={44} />
               <Tooltip {...bulle} labelFormatter={(x) => dateCourte(String(x))} />
-              <Area type="monotone" dataKey="xp" name="XP" stroke="#a371f7" strokeWidth={2.5} fill="url(#xpvie)" />
+              <Area type="monotone" dataKey="xp" name="XP" stroke="#9888f0" strokeWidth={2.5} fill="url(#xpvie)" />
             </AreaChart>
           </ResponsiveContainer>
         </div>

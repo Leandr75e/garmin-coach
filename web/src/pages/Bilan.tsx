@@ -22,7 +22,7 @@ const ecart = (a: number | null, b: number | null, suffixe = '') => {
 
 export type VueBilan = 'semaine' | 'decouvertes' | 'tendances'
 
-export function Bilan({ d, vue, setVue }: { d: Donnees; vue: VueBilan; setVue: (v: VueBilan) => void }) {
+export function Bilan({ d, vue, setVue, ouvrirWrapped }: { d: Donnees; vue: VueBilan; setVue: (v: VueBilan) => void; ouvrirWrapped?: (lundi: string) => void }) {
   const lundiActuel = lundi(aujourdhui())
   const [decalage, setDecalage] = useState(0)        // 0 = cette semaine, 1 = la précédente...
   const [periode, setPeriode] = useState(30)
@@ -85,6 +85,13 @@ export function Bilan({ d, vue, setVue }: { d: Donnees; vue: VueBilan; setVue: (
       </div>
 
       <motion.div key={decalage} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+        {ouvrirWrapped && (
+          <motion.button whileTap={{ scale: 0.97 }} onClick={() => { vibrer(); ouvrirWrapped(d1) }}
+            style={{ width: '100%', marginTop: 10, padding: '14px 16px', borderRadius: 18, color: '#fff', fontWeight: 600, fontSize: 15, textAlign: 'left',
+              background: 'linear-gradient(120deg, #e6c17818, #9888f014 60%, transparent), var(--card)', border: '1px solid #e6c17833', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span>🎬 Voir cette semaine en Wrapped</span><span>›</span>
+          </motion.button>
+        )}
         <div className="section-title">Récupération</div>
         <div className="grid3">
           <Metrique label="Récup." valeur={nb(moyenne(rec.map((r) => r.score)))} unite="%" delta={ecart(moyenne(rec.map((r) => r.score)), moyenne(recP.map((r) => r.score)))} />
@@ -96,7 +103,7 @@ export function Bilan({ d, vue, setVue }: { d: Donnees; vue: VueBilan; setVue: (
         <div className="grid3">
           <Metrique label="Par nuit" valeur={duree(moyenne(nuits.map((n) => n.duree_totale_min)))}
             delta={ecart(moyenne(nuits.map((n) => n.duree_totale_min)), moyenne(nuitsP.map((n) => n.duree_totale_min)), ' min')} />
-          <Metrique i={1} label="Dette" valeur={duree(dette)} delta="vs 8 h / nuit" sens={dette > 300 ? 'mal' : null} />
+          <Metrique i={1} label="Dette" valeur={duree(dette)} delta={`vs ${duree(besoinSommeil(d, d1).minutes)} / nuit`} sens={dette > 300 ? 'mal' : null} />
           <Metrique i={2} label="Coucher moyen" valeur={heureCoucher} delta={variation != null ? `± ${Math.round(variation)} min` : null}
             sens={variation == null ? null : variation <= 30 ? 'bien' : 'mal'} />
         </div>
@@ -141,20 +148,20 @@ export function Bilan({ d, vue, setVue }: { d: Donnees; vue: VueBilan; setVue: (
         <div className="seg">{[30, 60, 90].map((p) => <button key={p} className={periode === p ? 'on' : ''} onClick={() => setPeriode(p)}>{p} j</button>)}</div>
       </div>
       <Graphique titre="Récupération (%)" type="barres" domaine={[0, 100]} donnees={tendance}
-        series={[{ cle: 'score', nom: 'Récupération', couleur: '#16c784' }]} />
+        series={[{ cle: 'score', nom: 'Récupération', couleur: '#3ddc97' }]} />
       <Graphique titre="VFC (ms)" donnees={tendance} series={[
-        { cle: 'vfc_ms', nom: 'VFC', couleur: '#16c784' }, { cle: 'vfc_reference_ms', nom: 'Habitude', couleur: '#8b97a6', pointille: true }]} />
+        { cle: 'vfc_ms', nom: 'VFC', couleur: '#3ddc97' }, { cle: 'vfc_reference_ms', nom: 'Habitude', couleur: '#7c828d', pointille: true }]} />
       <Graphique titre="FC au repos (bpm)" donnees={tendance} series={[
-        { cle: 'fc_repos_bpm', nom: 'FC repos', couleur: '#ff4d4f' }, { cle: 'fc_reference_bpm', nom: 'Habitude', couleur: '#8b97a6', pointille: true }]} />
+        { cle: 'fc_repos_bpm', nom: 'FC repos', couleur: '#f0697a' }, { cle: 'fc_reference_bpm', nom: 'Habitude', couleur: '#7c828d', pointille: true }]} />
       <Graphique titre="Effort du jour (/21)" type="barres" domaine={[0, 21]} donnees={dans(d.effort, depuis, '9999')}
-        series={[{ cle: 'score', nom: 'Effort', couleur: '#4ea1ff' }]} />
+        series={[{ cle: 'score', nom: 'Effort', couleur: '#5aa9f0' }]} />
       <Graphique titre="Sommeil (heures)" type="barres" hauteur={190} donnees={sommeilH} series={[
-        { cle: 'Profond', nom: 'Profond', couleur: '#3b5bdb', pile: true }, { cle: 'Paradoxal', nom: 'Paradoxal', couleur: '#a371f7', pile: true },
-        { cle: 'Léger', nom: 'Léger', couleur: '#74c0fc', pile: true }, { cle: 'Éveillé', nom: 'Éveillé', couleur: '#ff8787', pile: true }]} />
+        { cle: 'Profond', nom: 'Profond', couleur: '#4a63d8', pile: true }, { cle: 'Paradoxal', nom: 'Paradoxal', couleur: '#9888f0', pile: true },
+        { cle: 'Léger', nom: 'Léger', couleur: '#7cc4f2', pile: true }, { cle: 'Éveillé', nom: 'Éveillé', couleur: '#f08a94', pile: true }]} />
       <Graphique titre="Body Battery au réveil" type="aire" domaine={[0, 100]} donnees={dans(d.corps, depuis, '9999')}
-        series={[{ cle: 'bb_reveil', nom: 'Body Battery', couleur: '#16c784' }]} />
+        series={[{ cle: 'bb_reveil', nom: 'Body Battery', couleur: '#3ddc97' }]} />
       <Graphique titre="Respiration la nuit (/min)" donnees={dans(d.corps, depuis, '9999').map((c) => parJour(c.jour))}
-        series={[{ cle: 'respiration_nuit', nom: 'Respiration', couleur: '#74c0fc' }]} />
+        series={[{ cle: 'respiration_nuit', nom: 'Respiration', couleur: '#7cc4f2' }]} />
       </>}
     </div>
   )

@@ -4,12 +4,12 @@ import { decouvertes, phrase, tendances, type Confiance, type Decouverte } from 
 import type { Donnees } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 
-const COULEUR_CONFIANCE: Record<Confiance, string> = { forte: '#16c784', probable: '#f5c518', 'à confirmer': '#8b97a6' }
+const COULEUR_CONFIANCE: Record<Confiance, string> = { forte: '#3ddc97', probable: '#e6c178', 'à confirmer': '#7c828d' }
 
 function Comparaison({ avec, sans, couleurAvec, max }: { avec: number; sans: number; couleurAvec: string; max: number }) {
   return (
     <div style={{ display: 'grid', gap: 3, marginTop: 6 }}>
-      {[['avec', avec, couleurAvec], ['sans', sans, '#5b6776']].map(([n, v, c]) => (
+      {[['avec', avec, couleurAvec], ['sans', sans, '#5d636d']].map(([n, v, c]) => (
         <div key={n as string} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ width: 30, fontSize: 10.5, color: 'var(--muted)' }}>{n}</span>
           <div style={{ flex: 1, height: 6, borderRadius: 9, background: 'var(--card-2)', overflow: 'hidden' }}>
@@ -25,14 +25,14 @@ function Comparaison({ avec, sans, couleurAvec, max }: { avec: number; sans: num
 function Carte({ dec, i }: { dec: Decouverte; i: number }) {
   const [ouvert, setOuvert] = useState(i === 0)
   const principal = dec.effets[0]
-  const coul = principal.bon ? '#16c784' : '#ff4d4f'
+  const coul = principal.bon ? '#3ddc97' : '#f0697a'
   return (
     <motion.div className="card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 6) * 0.05 }}
       style={{ borderColor: `color-mix(in srgb, ${coul} 35%, var(--line))` }}>
       <button style={{ display: 'flex', gap: 12, width: '100%', textAlign: 'left', alignItems: 'flex-start' }} onClick={() => { vibrer(); setOuvert((x) => !x) }}>
         <span style={{ fontSize: 26 }}>{dec.facteur.emoji}</span>
         <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'block', fontWeight: 700, lineHeight: 1.35 }}>{dec.facteur.avec}, <span style={{ color: coul }}>{phrase(principal)}</span>.</span>
+          <span style={{ display: 'block', fontWeight: 600, lineHeight: 1.35 }}>{dec.facteur.avec}, <span style={{ color: coul }}>{phrase(principal)}</span>.</span>
           <span className="small muted">
             <span style={{ color: COULEUR_CONFIANCE[principal.confiance] }}>● {principal.confiance}</span> · {dec.nAvec} jours avec, {dec.nSans} {dec.facteur.sans === 'sans' ? 'sans' : `(${dec.facteur.sans})`}
           </span>
@@ -44,13 +44,13 @@ function Carte({ dec, i }: { dec: Decouverte; i: number }) {
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: 'hidden' }}>
             {dec.effets.map((e) => {
               const max = Math.max(e.avec, e.sans) * 1.05
-              const c = e.bon ? '#16c784' : '#ff4d4f'
+              const c = e.bon ? '#3ddc97' : '#f0697a'
               const fmt = (v: number) => e.resultat.unite === 'min' ? `${Math.floor(v / 60)}h${String(Math.round(v % 60)).padStart(2, '0')}` : `${v.toFixed(e.resultat.decimales).replace('.', ',')} ${e.resultat.unite}`
               return (
                 <div key={e.resultat.id} style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
                   <div className="row small">
                     <span style={{ fontWeight: 600 }}>{e.resultat.nom.replace(/^(ta|ton) /, '').replace(/^./, (x) => x.toUpperCase())}</span>
-                    <span><span style={{ color: c, fontWeight: 700 }}>{fmt(e.avec)}</span> <span className="muted">vs {fmt(e.sans)}</span></span>
+                    <span><span style={{ color: c, fontWeight: 600 }}>{fmt(e.avec)}</span> <span className="muted">vs {fmt(e.sans)}</span></span>
                   </div>
                   <Comparaison avec={e.avec} sans={e.sans} couleurAvec={c} max={max} />
                   <div style={{ fontSize: 10.5, color: COULEUR_CONFIANCE[e.confiance], marginTop: 3 }}>● {e.confiance}</div>
@@ -80,13 +80,13 @@ export function Decouvertes({ d }: { d: Donnees }) {
       {liste.map((dec, i) => <Carte key={dec.facteur.id} dec={dec} i={i} />)}
 
       {tend.length > 0 && <>
-        <div className="small muted" style={{ margin: '16px 4px 8px', fontWeight: 650, letterSpacing: '.06em' }}>EN CHIFFRES</div>
+        <div className="small muted" style={{ margin: '16px 4px 8px', fontWeight: 500, letterSpacing: '.06em' }}>EN CHIFFRES</div>
         <div className="card">
           {tend.map((t, i) => (
             <div key={t.id} style={{ display: 'flex', gap: 10, padding: '8px 0', borderTop: i ? '1px solid var(--line)' : 'none' }}>
               <span style={{ fontSize: 20 }}>{t.emoji}</span>
               <span style={{ flex: 1 }}>
-                <span style={{ fontWeight: 600, color: t.id.startsWith('effort') ? 'var(--text)' : t.bon ? '#16c784' : '#ff4d4f' }}>{t.texte}</span><br />
+                <span style={{ fontWeight: 600, color: t.id.startsWith('effort') ? 'var(--text)' : t.bon ? '#3ddc97' : '#f0697a' }}>{t.texte}</span><br />
                 <span className="small muted">corrélation {Math.abs(t.r) >= 0.5 ? 'forte' : 'modérée'} (r = {t.r.toFixed(2).replace('.', ',')}) · {t.n} jours</span>
               </span>
             </div>
@@ -124,7 +124,7 @@ export function DecouverteDuJour({ d, voir }: { d: Donnees; voir: () => void }) 
   const e = dec.effets[0]
   return (
     <motion.button className="advice" onClick={voir} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-      style={{ width: '100%', textAlign: 'left', background: 'linear-gradient(135deg, #10283a, var(--card))', borderColor: '#1f4a66', marginTop: 8 }}>
+      style={{ width: '100%', textAlign: 'left', background: 'linear-gradient(150deg, #5aa9f012, transparent 70%), var(--card)', borderColor: '#5aa9f030', marginTop: 8 }}>
       <span className="icon">🔍</span>
       <span><strong>Découverte :</strong> {dec.facteur.avec.toLowerCase()}, {phrase(e)}. <span className="muted small">Voir tout ›</span></span>
     </motion.button>

@@ -33,9 +33,9 @@ export function FicheJour({ d, jour, fermer }: { d: Donnees; jour: string | null
   return (
     <Fiche ouverte={jour != null} fermer={fermer} titre={dateLongue(j).replace(/^./, (c) => c.toUpperCase())}>
       <div style={{ display: 'flex', justifyContent: 'space-around', marginBottom: 18 }}>
-        <Anneau valeur={perf} couleur="#8b7cf6" taille={88} titre="SOMMEIL" />
+        <Anneau valeur={perf} couleur="#9888f0" taille={88} titre="SOMMEIL" />
         <Anneau valeur={recup?.score ?? null} couleur={recup ? COULEURS[recup.couleur] : 'var(--muted)'} taille={88} titre="RÉCUP." delai={0.1} />
-        <Anneau valeur={effort?.score ?? null} max={21} couleur="#4ea1ff" taille={88} titre="EFFORT" suffixe="" decimales={1} delai={0.2} />
+        <Anneau valeur={effort?.score ?? null} max={21} couleur="#5aa9f0" taille={88} titre="EFFORT" suffixe="" decimales={1} delai={0.2} />
       </div>
 
       <div className="grid2">

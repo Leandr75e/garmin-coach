@@ -15,8 +15,8 @@ import type { Donnees, SuiviVie } from './types'
 export const DEBUT = '2026-11-30'   // jour de lancement des missions (rien n'est compté avant)
 
 export const CATEGORIES: Record<string, string> = {
-  Santé: '#16c784', Sommeil: '#8b7cf6', Sport: '#4ea1ff', Esprit: '#a371f7', Social: '#f5c518',
-  Nutrition: '#ff8f5a', Finances: '#2ec4b6', Carrière: '#ff6b6b', Perso: '#8b97a6', Mental: '#74c0fc',
+  Santé: '#3ddc97', Sommeil: '#9888f0', Sport: '#5aa9f0', Esprit: '#9888f0', Social: '#e6c178',
+  Nutrition: '#f0a35e', Finances: '#3fc9bb', Carrière: '#f0697a', Perso: '#7c828d', Mental: '#7cc4f2',
 }
 
 type Test = (d: Donnees, jour: string) => boolean | null

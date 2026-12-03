@@ -9,8 +9,8 @@ import { supabase, MODE_DEMO } from './supabase'
 // Clé publique (pas secrète) : la clé privée correspondante est rangée dans le coffre privé
 const CLE_PUBLIQUE = 'BEa-KwXJADpOc1sn1TtOKZERTrai_nA3RkU9KhctwNUoUYFLHmw9ZYHB-tBTeAKEu5bKCbH30yzUPBcP8T0_pnQ'
 
-export interface Preferences { matin: boolean; midi: boolean; seance: boolean; missions: boolean; coucher: boolean; semaine: boolean; surcharge: boolean; panne: boolean }
-export const PREFERENCES_DEFAUT: Preferences = { matin: true, midi: true, seance: true, missions: true, coucher: true, semaine: true, surcharge: true, panne: true }
+export interface Preferences { matin: boolean; midi: boolean; seance: boolean; missions: boolean; coucher: boolean; semaine: boolean; surcharge: boolean; panne: boolean; wrapped: boolean }
+export const PREFERENCES_DEFAUT: Preferences = { matin: true, midi: true, seance: true, missions: true, coucher: true, semaine: true, surcharge: true, panne: true, wrapped: true }
 export const TYPES_NOTIF: { cle: keyof Preferences; emoji: string; nom: string; quand: string }[] = [
   { cle: 'matin', emoji: '☀️', nom: 'Bilan du matin', quand: 'vers 8h30 : ta récup + rappel du QCM' },
   { cle: 'midi', emoji: '🥪', nom: 'Point de midi', quand: 'vers 12h30 : où en sont tes missions' },
@@ -18,6 +18,7 @@ export const TYPES_NOTIF: { cle: keyof Preferences; emoji: string; nom: string; 
   { cle: 'missions', emoji: '🎯', nom: 'Missions à finir', quand: 'vers 21h, s\'il t\'en reste (avant de perdre des XP)' },
   { cle: 'coucher', emoji: '🛏️', nom: 'Heure du coucher', quand: '45 min avant ton heure de coucher conseillée' },
   { cle: 'semaine', emoji: '📆', nom: 'Fin de semaine', quand: 'dimanche 18h, s\'il reste des missions de la semaine' },
+  { cle: 'wrapped', emoji: '🎬', nom: 'Wrapped du dimanche', quand: 'dimanche 19h : ta semaine résumée en quelques écrans' },
   { cle: 'surcharge', emoji: '🚨', nom: 'Alerte de surcharge', quand: 'le matin, si ta charge monte et que ta VFC ou ta FC décroche (au plus tous les 3 jours)' },
   { cle: 'panne', emoji: '⚠️', nom: 'Synchro en panne', quand: 'si aucune donnée n\'est arrivée depuis 12 h (1 fois par jour)' },
 ]

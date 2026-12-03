@@ -10,6 +10,8 @@ import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveConta
 import { Fiche } from './Fiche'
 import { aujourdhui, dateCourte, decaler, nb } from '../lib/dates'
 import type { Activite, Donnees, Progression } from '../lib/types'
+import { dansCombien, moisAnnee } from '../lib/objectifs'
+import { chrono, previsionCourse, previsionExercice, TYPES_COURSE } from '../lib/previsions'
 import { vibrer } from '../lib/vibrer'
 
 export const EXERCICES: Record<string, string> = {
@@ -17,10 +19,9 @@ export const EXERCICES: Record<string, string> = {
   'OAH straddle bras gauche': 's', 'OAH straddle bras droit': 's', 'OAH candlestick bras gauche': 's', 'OAH candlestick bras droit': 's',
   "HSPU d'affilée": 'reps',
 }
-export const TYPES_COURSE = ['running', 'treadmill_running', 'trail_running', 'track_running']
-const VERT = '#16c784', BLEU = '#4ea1ff', OR = '#f5c518'
+const VERT = '#3ddc97', BLEU = '#5aa9f0', OR = '#e6c178', VIOLET = '#9888f0'
 const t = (jour: string) => new Date(jour + 'T12:00').getTime()
-const tip = { contentStyle: { background: '#18202a', border: '1px solid #222c38', borderRadius: 12, fontSize: 13 } }
+const tip = { contentStyle: { background: '#0d0f13', border: '1px solid #1b1e24', borderRadius: 12, fontSize: 13 } }
 
 /** Allure en minutes par km -> 5'32 */
 export const allure = (minParKm: number | null) => {
@@ -42,8 +43,34 @@ function Stat({ label, valeur, sous, couleur }: { label: string; valeur: string;
   return (
     <div style={{ background: 'var(--card-2)', borderRadius: 14, padding: '10px 8px', textAlign: 'center' }}>
       <div className="small muted" style={{ fontSize: 11 }}>{label}</div>
-      <div style={{ fontWeight: 800, fontSize: 18, color: couleur }}>{valeur}</div>
+      <div style={{ fontWeight: 600, fontSize: 18, color: couleur }}>{valeur}</div>
       {sous && <div className="small muted" style={{ fontSize: 10.5 }}>{sous}</div>}
+    </div>
+  )
+}
+
+/* ---------- 🔮 Prévision d'un exercice ---------- */
+function CartePrevision({ prev, unite }: { prev: NonNullable<ReturnType<typeof previsionExercice>>; unite: string }) {
+  const v = (x: number) => `${nb(x, x % 1 && x < 20 ? 1 : 0)} ${unite}`
+  const fiab = { bonne: '● tendance nette', moyenne: '◐ tendance moyenne', faible: '○ encore peu de données' }[prev.fiabilite]
+  return (
+    <div style={{ marginTop: 12, padding: 12, borderRadius: 14, background: 'linear-gradient(150deg, #9888f014, transparent 70%), var(--card)', border: '1px solid #9888f030' }}>
+      <div className="row small" style={{ marginBottom: 6 }}>
+        <strong>🔮 Prévision</strong><span className="muted" style={{ fontSize: 11 }}>{fiab}</span>
+      </div>
+      {prev.dateCap ? (
+        <>
+          <div style={{ fontSize: 15 }}>🎯 <strong>{v(prev.cap)}</strong> vers <strong style={{ color: VIOLET }}>{moisAnnee(prev.dateCap)}</strong>
+            <span className="small muted"> (dans {dansCombien(prev.dateCap)})</span></div>
+          {prev.dans4Semaines != null && prev.dans4Semaines > prev.record && (
+            <div className="small" style={{ marginTop: 4 }}>📆 Dans 4 semaines : environ <strong>{v(prev.dans4Semaines)}</strong> <span className="muted">(+{v(prev.parSemaine)} par semaine)</span></div>
+          )}
+        </>
+      ) : prev.plateau >= 4 || prev.parSemaine < 0 ? (
+        <div className="small">⏸️ <strong>Plateau</strong>{prev.plateau ? ` : pas de record depuis ${prev.plateau} séances` : ''}. Change de stimulus : une variante plus facile en volume, des négatives, ou une semaine plus légère pour laisser les tendons rattraper.</div>
+      ) : (
+        <div className="small muted">Encore 2-3 séances sur au moins 10 jours, et je te dis quand tu atteindras {v(prev.cap)}.</div>
+      )}
     </div>
   )
 }
@@ -58,6 +85,13 @@ function Exercice({ liste }: { liste: Progression[] }) {
   const record = Math.max(...liste.map((p) => p.valeur))
   const dernier = liste.at(-1)!, premier = liste[0]
   const p = pente(pts.slice(-10).map((x) => ({ t: x.t, v: x.valeur })))
+  const prev = previsionExercice(liste)
+  // Projection en pointillés : de ta dernière séance jusqu'au prochain cap
+  const donnees: { t: number; valeur?: number; record?: number; projection?: number }[] = [...pts]
+  if (prev?.dateCap) {
+    donnees[donnees.length - 1] = { ...donnees.at(-1)!, projection: dernier.valeur }
+    donnees.push({ t: t(prev.dateCap), projection: prev.cap })
+  }
   const gain = dernier.valeur - premier.valeur
   return (
     <>
@@ -70,20 +104,24 @@ function Exercice({ liste }: { liste: Progression[] }) {
       {liste.length > 1 ? (
         <div style={{ margin: '8px -8px 0 -14px' }}>
           <ResponsiveContainer width="100%" height={190}>
-            <ComposedChart data={pts} margin={{ top: 14, right: 14, left: 0, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="#1c2530" />
-              <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} stroke="#5b6776" fontSize={11} tickLine={false} axisLine={false}
+            <ComposedChart data={donnees} margin={{ top: 14, right: 14, left: 0, bottom: 0 }}>
+              <CartesianGrid vertical={false} stroke="#15181d" />
+              <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} stroke="#5d636d" fontSize={11} tickLine={false} axisLine={false}
                 tickFormatter={(x) => dateCourte(new Date(x).toISOString().slice(0, 10))} minTickGap={30} />
-              <YAxis stroke="#5b6776" fontSize={11} tickLine={false} axisLine={false} width={34} domain={[0, (m: number) => Math.ceil(m * 1.15)]} />
+              <YAxis stroke="#5d636d" fontSize={11} tickLine={false} axisLine={false} width={34} domain={[0, (m: number) => Math.ceil(m * 1.15)]} />
               <Tooltip {...tip} labelFormatter={(x) => dateCourte(new Date(Number(x)).toISOString().slice(0, 10))}
-                formatter={(v, n) => [`${v} ${unite}`, n === 'record' ? '🏆 record' : 'séance']} />
+                formatter={(v, n) => [`${nb(Number(v), Number(v) % 1 ? 1 : 0)} ${unite}`, n === 'record' ? '🏆 record' : n === 'projection' ? '🔮 projection' : 'séance']} />
               <ReferenceLine y={record} stroke={OR} strokeDasharray="4 4" strokeOpacity={0.6} />
               <Line dataKey="valeur" stroke={VERT} strokeWidth={2.5} dot={{ r: 3 }} />
               <Scatter dataKey="record" fill={OR} shape="star" />
+              <Line dataKey="projection" stroke={VIOLET} strokeDasharray="6 5" strokeWidth={2} dot={false} connectNulls />
+              {prev?.dateCap && <ReferenceLine y={prev.cap} stroke={VIOLET} strokeDasharray="2 4" strokeOpacity={0.5}
+                label={{ value: `🎯 ${prev.cap} ${unite}`, position: 'insideTopLeft', fill: VIOLET, fontSize: 11 }} />}
             </ComposedChart>
           </ResponsiveContainer>
         </div>
       ) : <p className="small muted">Note une 2e séance pour voir ta courbe.</p>}
+      {prev && <CartePrevision prev={prev} unite={unite} />}
       {p != null && Math.abs(p) >= 0.05 && (
         <p className="small" style={{ margin: '6px 0 0' }}>{p > 0 ? '📈' : '📉'} Tendance des 10 dernières séances : <strong>{p > 0 ? '+' : ''}{nb(p, 1)} {unite} par semaine</strong></p>
       )}
@@ -116,6 +154,7 @@ function Course({ d }: { d: Donnees }) {
     allure: { cle: 'allure', nom: 'Allure', fmt: (v: number) => `${allure(v)} /km`, inverse: true },
     fc: { cle: 'fc', nom: 'FC moyenne', fmt: (v: number) => `${Math.round(v)} bpm`, inverse: false },
   }[mesure]
+  const prevCourse = previsionCourse(d)
   const p = pente(pts.slice(-10).filter((x) => x[mesure] != null).map((x) => ({ t: x.t, v: x[mesure] as number })))
   return (
     <>
@@ -135,10 +174,10 @@ function Course({ d }: { d: Donnees }) {
       <div style={{ margin: '8px -8px 0 -14px' }}>
         <ResponsiveContainer width="100%" height={190}>
           <ComposedChart data={pts} margin={{ top: 14, right: 14, left: 0, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="#1c2530" />
-            <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} stroke="#5b6776" fontSize={11} tickLine={false} axisLine={false}
+            <CartesianGrid vertical={false} stroke="#15181d" />
+            <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} stroke="#5d636d" fontSize={11} tickLine={false} axisLine={false}
               tickFormatter={(x) => dateCourte(new Date(x).toISOString().slice(0, 10))} minTickGap={30} />
-            <YAxis stroke="#5b6776" fontSize={11} tickLine={false} axisLine={false} width={38} reversed={conf.inverse}
+            <YAxis stroke="#5d636d" fontSize={11} tickLine={false} axisLine={false} width={38} reversed={conf.inverse}
               domain={mesure === 'distance' ? [0, 'auto'] : ['auto', 'auto']} tickFormatter={(v) => (mesure === 'allure' ? allure(v) : String(Math.round(v)))} />
             <Tooltip {...tip} labelFormatter={(x) => dateCourte(new Date(Number(x)).toISOString().slice(0, 10))} formatter={(v) => [conf.fmt(Number(v)), conf.nom]} />
             {mesure === 'distance'
@@ -148,6 +187,27 @@ function Course({ d }: { d: Donnees }) {
         </ResponsiveContainer>
       </div>
       {mesure === 'allure' && <p className="small muted" style={{ margin: '4px 0 0' }}>Plus haut = plus rapide.</p>}
+      {prevCourse && (
+        <div style={{ marginTop: 12, padding: 12, borderRadius: 14, background: 'linear-gradient(150deg, #5aa9f014, transparent 70%), var(--card)', border: '1px solid #5aa9f030' }}>
+          <div className="row small" style={{ marginBottom: 8 }}>
+            <strong>🔮 Tes chronos estimés aujourd'hui</strong>
+            <span className="muted" style={{ fontSize: 11 }}>d'après {nb(prevCourse.depuis.distance_km, 1)} km le {dateCourte(prevCourse.depuis.jour)}</span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, textAlign: 'center' }}>
+            {prevCourse.distances.map((x) => {
+              const gain = x.ilYAUnMois != null ? x.ilYAUnMois - x.minutes : 0
+              return (
+                <div key={x.nom}>
+                  <div className="small muted" style={{ fontSize: 11 }}>{x.nom}</div>
+                  <div style={{ fontWeight: 600, fontSize: 15 }}>{chrono(x.minutes)}</div>
+                  {Math.abs(gain) >= 0.1 && <div style={{ fontSize: 10.5, color: gain > 0 ? VERT : 'var(--red)' }}>{gain > 0 ? '−' : '+'}{chrono(Math.abs(gain))} / 1 mois</div>}
+                </div>
+              )
+            })}
+          </div>
+          <p className="small muted" style={{ margin: '8px 0 0', fontSize: 11 }}>Formule de Riegel : fiable jusqu'à ~4× la distance de référence. Au-delà (marathon depuis un 5 km), c'est optimiste sans sorties longues.</p>
+        </div>
+      )}
       {p != null && mesure !== 'fc' && Math.abs(p) > (mesure === 'allure' ? 0.02 : 0.2) && (
         <p className="small" style={{ margin: '6px 0 0' }}>
           {(mesure === 'allure' ? p < 0 : p > 0) ? '📈' : '📉'} Tendance des 10 dernières sorties :{' '}

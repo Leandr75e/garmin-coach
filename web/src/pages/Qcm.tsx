@@ -96,7 +96,7 @@ export function Qcm({ d, enregistrer }: { d: Donnees; enregistrer: (j: Journal) 
         </div>
         {q.seance_hier !== 'aucune' && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
-            <div className="q-label">Effort ressenti <span style={{ color: couleurRpe(q.rpe_hier ?? 6), fontWeight: 750 }}>{q.rpe_hier}/10</span></div>
+            <div className="q-label">Effort ressenti <span style={{ color: couleurRpe(q.rpe_hier ?? 6), fontWeight: 600 }}>{q.rpe_hier}/10</span></div>
             <input type="range" min={1} max={10} value={q.rpe_hier ?? 6} onChange={(e) => maj({ rpe_hier: +e.target.value })}
               style={{ accentColor: couleurRpe(q.rpe_hier ?? 6) }} />
             <div className="row small muted"><span>très facile</span><span>maximal</span></div>

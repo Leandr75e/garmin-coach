@@ -9,6 +9,7 @@
  *  🛏️ coucher  (45 min avant l'heure conseillée)
  *  📆 semaine  (dimanche 17h30-23h) : missions de la semaine pas terminées
  *  🚨 surcharge (8h-11h30) : charge en hausse + VFC/FC qui décrochent (au plus 1 fois tous les 3 jours)
+ *  🎬 wrapped  (dimanche 19h-23h) : ta semaine résumée, à ouvrir dans l'app
  *  ⚠️ panne    (7h30-23h) : aucune synchro réussie depuis 12 h (1 fois par jour)
  * Chaque rappel n'est envoyé qu'une fois (mémorisé dans le tableau privé notif_envois).
  *
@@ -20,6 +21,7 @@ import { aujourdhui, decaler, duree, lundi } from '../src/lib/dates'
 import { besoinCetteNuit, effortMaintenant } from '../src/lib/direct'
 import { surcharge } from '../src/lib/conseils'
 import { analyseDuJour } from '../src/lib/jour'
+import { wrapped } from '../src/lib/wrapped'
 import { ENDORMISSEMENT_MIN } from '../src/lib/reglages'
 import type { Donnees } from '../src/lib/types'
 import { HORAIRES, PLANNING, SEANCES } from '../src/lib/programme'
@@ -56,7 +58,7 @@ async function principal() {
 
   const d: Donnees = {
     recup: await lire('recuperation'), effort: await lire('effort'), sommeil: await lire('sommeil'), corps: await lire('corps'),
-    journal: await lire('journal'), progression: [], activites: await lire('activites'), seances: await lire('seances'),
+    journal: await lire('journal'), progression: await lire('progression'), activites: await lire('activites'), seances: await lire('seances'),
     vie_objectifs: [], vie_suivi: await lire('vie_suivi'), energie: await lire('energie'), chargeLe: new Date().toISOString(),
   }
   const maintenant = new Date()
@@ -187,6 +189,20 @@ async function principal() {
       { titre: '⚠️ Plus de nouvelles de Garmin', texte: `Aucune synchro depuis ${h} h. La session Garmin a sûrement expiré : lance « Mettre à jour Garmin Coach » sur le PC (1 min).` },
       { titre: `⚠️ Synchro en panne depuis ${h} h`, texte: 'Je travaille avec des données périmées. Double-clique « Mettre à jour Garmin Coach » sur le PC pour me reconnecter.' },
     ], 'panne') })
+  }
+
+  // 🎬 Wrapped du dimanche soir
+  if (!test && maintenant.getDay() === 0 && hm >= 1140 && hm < 1380 && !(await dejaEnvoye(`wrapped_${lundi(jour)}`))) {
+    const w = wrapped(d, lundi(jour))
+    const bouts = [
+      w.recup.moy != null && `récup ${Math.round(w.recup.moy)} %`,
+      w.sport.seances + w.sport.courses > 0 && `${w.sport.seances + w.sport.courses} séance${w.sport.seances + w.sport.courses > 1 ? 's' : ''}`,
+      w.records.length > 0 && `${w.records.length} record${w.records.length > 1 ? 's' : ''} 🏆`,
+    ].filter(Boolean).join(', ')
+    messages.push({ cle: `wrapped_${lundi(jour)}`, type: 'wrapped', onglet: 'wrapped', ...varier([
+      { titre: '🎬 Ton Wrapped de la semaine est prêt', texte: `${bouts ? `${bouts[0].toUpperCase()}${bouts.slice(1)}… ` : ''}et ton titre de la semaine t'attend. Spoiler : ${w.titre.emoji}` },
+      { titre: `🎬 Semaine bouclée : ${w.titre.emoji} ${w.titre.nom}`, texte: `${bouts ? `${bouts[0].toUpperCase()}${bouts.slice(1)}. ` : ''}Viens voir le reste, ça prend 30 secondes.` },
+    ], 'wrapped') })
   }
 
   // 📆 Fin de semaine (dimanche)

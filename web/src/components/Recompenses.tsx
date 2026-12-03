@@ -7,11 +7,11 @@ import { nb } from '../lib/dates'
 import type { Donnees } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 
-export function BarreAnimee({ part, couleur, hauteur = 10, delai = 0 }: { part: number; couleur: string; hauteur?: number; delai?: number }) {
+export function BarreAnimee({ part, couleur, hauteur = 6, delai = 0 }: { part: number; couleur: string; hauteur?: number; delai?: number }) {
   return (
     <div style={{ height: hauteur, borderRadius: 99, background: 'var(--card-2)', overflow: 'hidden' }}>
       <motion.div initial={{ width: 0 }} animate={{ width: `${Math.max(0, Math.min(1, part)) * 100}%` }} transition={{ delay: delai, duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
-        style={{ height: '100%', borderRadius: 99, background: `linear-gradient(90deg, color-mix(in srgb, ${couleur} 55%, transparent), ${couleur})` }} />
+        style={{ height: '100%', borderRadius: 99, background: `linear-gradient(90deg, color-mix(in srgb, ${couleur} 45%, transparent), ${couleur})`, boxShadow: `0 0 10px color-mix(in srgb, ${couleur} 45%, transparent)` }} />
     </div>
   )
 }
@@ -22,28 +22,30 @@ export function CarteNiveau({ d }: { d: Donnees }) {
   const r = 34, c = 2 * Math.PI * r
   return (
     <motion.div className="card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-      style={{ background: 'linear-gradient(135deg, #1a1f3a, var(--card) 70%)', borderColor: '#2b3260' }}>
+      style={{ background: 'linear-gradient(150deg, #e6c17810, transparent 60%), var(--card)', borderColor: '#e6c17826', position: 'relative', overflow: 'hidden' }}>
       <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
         <div style={{ position: 'relative', width: 80, height: 80, flex: 'none' }}>
-          <svg width={80} height={80} style={{ transform: 'rotate(-90deg)' }}>
-            <circle cx={40} cy={40} r={r} fill="none" stroke="#2b3260" strokeWidth={7} />
-            <motion.circle cx={40} cy={40} r={r} fill="none" stroke="#a371f7" strokeWidth={7} strokeLinecap="round" strokeDasharray={c}
+          <div className="couronne" style={{ inset: -10 }} />
+          <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'var(--bg)' }} />
+          <svg width={80} height={80} style={{ transform: 'rotate(-90deg)', position: 'relative' }}>
+            <circle cx={40} cy={40} r={r} fill="none" stroke="rgba(255,255,255,.06)" strokeWidth={4} />
+            <motion.circle cx={40} cy={40} r={r} fill="none" stroke="#e6c178" strokeWidth={4} strokeLinecap="round" strokeDasharray={c}
               initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - p.part) }} transition={{ duration: 1.2, delay: 0.2 }} />
           </svg>
           <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center' }}>
-            <div><div style={{ fontSize: 10, color: 'var(--muted)', letterSpacing: '.1em' }}>NIV.</div><div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>{p.niveau}</div></div>
+            <div><div style={{ fontSize: 10, color: 'var(--muted)', letterSpacing: '.1em' }}>NIV.</div><div style={{ fontSize: 28, fontWeight: 250, lineHeight: 1 }}>{p.niveau}</div></div>
           </div>
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 800, fontSize: 18 }}>{p.titre}</div>
+          <div style={{ fontWeight: 300, fontSize: 19 }}>{p.titre}</div>
           <div className="small muted" style={{ margin: '2px 0 8px' }}>{p.xp} XP · encore {p.reste} XP pour le niveau {p.niveau + 1}</div>
-          <BarreAnimee part={p.part} couleur="#a371f7" hauteur={8} delai={0.3} />
+          <BarreAnimee part={p.part} couleur="#e6c178" hauteur={4} delai={0.3} />
           <div className="small muted" style={{ marginTop: 6 }}>🏋️ {p.xpSport} · 🌱 {p.xpVie} · 🏆 {p.xpTrophees} · 🎖️ {p.xpBadges} XP</div>
         </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', marginTop: 14, gap: 6, textAlign: 'center' }}>
         {[['💪', p.seances, 'séances'], ['🏃', Math.round(p.km), 'km'], ['🏆', p.records, 'records'], ['🚩', p.paliers, 'paliers']].map(([e, v, l]) => (
-          <div key={l as string}><div style={{ fontWeight: 800, fontSize: 18 }}>{e} {v}</div><div className="small muted">{l}</div></div>
+          <div key={l as string}><div style={{ fontWeight: 600, fontSize: 18 }}>{e} {v}</div><div className="small muted">{l}</div></div>
         ))}
       </div>
     </motion.div>
@@ -77,8 +79,8 @@ export function GrilleBadges({ liste, dates }: { liste: Badge[]; dates: Deblocag
                 background: b.ok ? `linear-gradient(160deg, color-mix(in srgb, ${c} 20%, var(--card)), var(--card))` : 'var(--card)',
                 border: `1px solid ${b.ok ? `color-mix(in srgb, ${c} 55%, transparent)` : 'var(--line)'}` }}>
               <div style={{ fontSize: 28, filter: b.ok ? `drop-shadow(0 0 8px ${c}88)` : 'grayscale(1) opacity(.35)' }}>{cache(b) ? '❔' : b.emoji}</div>
-              <div style={{ fontSize: 12, fontWeight: 700, marginTop: 4 }}>{cache(b) ? 'Badge secret' : b.nom}</div>
-              <div style={{ fontSize: 10, color: c, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', marginTop: 2 }}>{RARETES[b.rarete].nom}</div>
+              <div style={{ fontSize: 12, fontWeight: 600, marginTop: 4 }}>{cache(b) ? 'Badge secret' : b.nom}</div>
+              <div style={{ fontSize: 10, color: c, fontWeight: 600, letterSpacing: '.04em', textTransform: 'uppercase', marginTop: 2 }}>{RARETES[b.rarete].nom}</div>
               {!b.ok && b.progres != null && b.progres > 0 && <div style={{ marginTop: 6 }}><BarreAnimee part={b.progres} couleur={c} hauteur={3} /></div>}
             </motion.button>
           )
@@ -93,10 +95,10 @@ export function GrilleBadges({ liste, dates }: { liste: Badge[]; dates: Deblocag
                 boxShadow: ouvert.ok ? `0 0 30px ${r.couleur}77` : 'none', filter: ouvert.ok ? 'none' : 'grayscale(1) opacity(.5)' }}>
               {cache(ouvert) ? '❔' : ouvert.emoji}
             </motion.div>
-            <div style={{ color: r.couleur, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', fontSize: 13 }}>{r.nom} · +{r.xp} XP</div>
+            <div style={{ color: r.couleur, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', fontSize: 13 }}>{r.nom} · +{r.xp} XP</div>
             <p style={{ margin: '10px 0' }}>{cache(ouvert) ? <>Indice : <em>« {ouvert.secret} »</em></> : ouvert.desc}</p>
             {ouvert.ok ? (
-              <p className="small" style={{ color: 'var(--green)', fontWeight: 700 }}>✓ Débloqué {dateTexte(dates[`b:${ouvert.id}`])}</p>
+              <p className="small" style={{ color: 'var(--green)', fontWeight: 600 }}>✓ Débloqué {dateTexte(dates[`b:${ouvert.id}`])}</p>
             ) : (
               <>
                 {ouvert.progres != null && <div style={{ margin: '0 20px 6px' }}><BarreAnimee part={ouvert.progres} couleur={r.couleur} /></div>}
@@ -146,16 +148,16 @@ export function Celebration({ liste, fermer }: { liste: Nouveaute[]; fermer: () 
           style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(5,8,12,.82)', backdropFilter: 'blur(6px)', display: 'grid', placeItems: 'center', padding: 24 }}>
           <div style={{ textAlign: 'center', maxWidth: 340, width: '100%' }}>
             <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 220, damping: 12 }}
-              style={{ fontSize: 13, letterSpacing: '.2em', fontWeight: 800, color: '#f5c518', marginBottom: 18 }}>🎉 DÉBLOQUÉ</motion.div>
+              style={{ fontSize: 13, letterSpacing: '.2em', fontWeight: 600, color: '#e6c178', marginBottom: 18 }}>🎉 DÉBLOQUÉ</motion.div>
             {liste.slice(0, 4).map((n, i) => (
               <motion.div key={n.id} initial={{ opacity: 0, y: 30, scale: 0.7 }} animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ delay: 0.25 + i * 0.35, type: 'spring', stiffness: 200, damping: 14 }}
                 style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 12, marginBottom: 10, borderRadius: 18, textAlign: 'left',
-                  background: `linear-gradient(135deg, color-mix(in srgb, ${n.couleur} 22%, #121821), #121821)`, border: `1px solid ${n.couleur}88` }}>
+                  background: `linear-gradient(135deg, color-mix(in srgb, ${n.couleur} 14%, #0b0c0f), #08090b)`, border: `1px solid ${n.couleur}88` }}>
                 <motion.span animate={{ rotate: [0, -12, 12, 0] }} transition={{ delay: 0.6 + i * 0.35, duration: 0.6 }}
                   style={{ width: 52, height: 52, flex: 'none', borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 28,
                     background: `radial-gradient(circle at 35% 30%, #fff6, ${n.couleur})`, boxShadow: `0 0 24px ${n.couleur}88` }}>{n.emoji}</motion.span>
-                <span><span style={{ display: 'block', fontWeight: 800, fontSize: 16 }}>{n.titre}</span><span className="small muted">{n.sous}</span></span>
+                <span><span style={{ display: 'block', fontWeight: 600, fontSize: 16 }}>{n.titre}</span><span className="small muted">{n.sous}</span></span>
               </motion.div>
             ))}
             {liste.length > 4 && <div className="small muted">et {liste.length - 4} autre{liste.length > 5 ? 's' : ''}…</div>}
@@ -175,7 +177,7 @@ export function SalleTrophees({ liste, dates }: { liste: Trophee[]; dates: Deblo
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
         {liste.map((tr, i) => {
           const n = niveauTrophee(tr)
-          const coul = n ? NIVEAUX_TROPHEE[n - 1].couleur : '#3a4552'
+          const coul = n ? NIVEAUX_TROPHEE[n - 1].couleur : '#2a2e35'
           const suivant = tr.seuils[n]
           const precedent = n ? tr.seuils[n - 1] : 0
           return (
@@ -186,8 +188,8 @@ export function SalleTrophees({ liste, dates }: { liste: Trophee[]; dates: Deblo
               <div style={{ width: 46, height: 46, margin: '0 auto', borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 22,
                 background: n ? `radial-gradient(circle at 35% 30%, #fff6, ${coul})` : 'var(--card-2)', boxShadow: n ? `0 0 16px ${coul}55` : 'none',
                 filter: n ? 'none' : 'grayscale(1) opacity(.5)' }}>{tr.emoji}</div>
-              <div style={{ fontSize: 12, fontWeight: 700, marginTop: 6 }}>{tr.nom}</div>
-              <div style={{ fontSize: 10.5, color: n ? coul : 'var(--muted)', fontWeight: 650 }}>{n ? NIVEAUX_TROPHEE[n - 1].nom : 'À débloquer'}</div>
+              <div style={{ fontSize: 12, fontWeight: 600, marginTop: 6 }}>{tr.nom}</div>
+              <div style={{ fontSize: 10.5, color: n ? coul : 'var(--muted)', fontWeight: 500 }}>{n ? NIVEAUX_TROPHEE[n - 1].nom : 'À débloquer'}</div>
               <div style={{ display: 'flex', gap: 3, justifyContent: 'center', margin: '6px 0 5px' }}>
                 {NIVEAUX_TROPHEE.map((nv, k) => <span key={k} style={{ width: 7, height: 7, borderRadius: 9, background: k < n ? nv.couleur : 'var(--line)' }} />)}
               </div>
@@ -205,7 +207,7 @@ export function SalleTrophees({ liste, dates }: { liste: Trophee[]; dates: Deblo
               return (
                 <div key={k} className="row" style={{ padding: '12px 0', borderTop: '1px solid var(--line)' }}>
                   <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                    <span style={{ width: 28, height: 28, borderRadius: 99, display: 'grid', placeItems: 'center', background: ok ? nv.couleur : 'var(--card-2)', color: '#06130c', fontWeight: 800 }}>{ok ? '✓' : ''}</span>
+                    <span style={{ width: 28, height: 28, borderRadius: 99, display: 'grid', placeItems: 'center', background: ok ? nv.couleur : 'var(--card-2)', color: '#03140d', fontWeight: 600 }}>{ok ? '✓' : ''}</span>
                     <span><strong style={{ color: ok ? nv.couleur : 'var(--muted)', display: 'block' }}>{nv.nom}</strong>
                       {ok && <span className="small muted" style={{ fontSize: 11 }}>{dateTexte(dates[`t:${ouvert.id}:${k + 1}`])}</span>}</span>
                   </span>

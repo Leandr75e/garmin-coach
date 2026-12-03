@@ -20,12 +20,15 @@ const bip = (freq = 880, duree = 0.12) => {
   } catch { /* pas de son disponible */ }
 }
 
-function Cercle({ part, taille = 230, couleur, children }: { part: number; taille?: number; couleur: string; children: React.ReactNode }) {
-  const ep = 12, r = (taille - ep) / 2, c = 2 * Math.PI * r
+function Cercle({ part, taille = 230, couleur, actif = false, children }: { part: number; taille?: number; couleur: string; actif?: boolean; children: React.ReactNode }) {
+  const ep = 6, r = (taille - ep) / 2, c = 2 * Math.PI * r
   return (
     <div style={{ position: 'relative', width: taille, height: taille, margin: '0 auto' }}>
-      <svg width={taille} height={taille} style={{ transform: 'rotate(-90deg)' }}>
-        <circle cx={taille / 2} cy={taille / 2} r={r} fill="none" stroke="var(--card-2)" strokeWidth={ep} />
+      {/* Couronne d'éclipse : tourne vite quand le chrono tourne */}
+      <div className="couronne" style={{ inset: -20, animationDuration: actif ? '3s' : '18s', opacity: actif ? 0.85 : 0.45, '--c1': couleur, '--c2': couleur, '--c3': couleur } as React.CSSProperties} />
+      <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'var(--bg)' }} />
+      <svg width={taille} height={taille} style={{ transform: 'rotate(-90deg)', position: 'relative', filter: `drop-shadow(0 0 6px ${couleur})` }}>
+        <circle cx={taille / 2} cy={taille / 2} r={r} fill="none" stroke="rgba(255,255,255,.06)" strokeWidth={ep} />
         <circle cx={taille / 2} cy={taille / 2} r={r} fill="none" stroke={couleur} strokeWidth={ep} strokeLinecap="round"
           strokeDasharray={c} strokeDashoffset={c * (1 - Math.max(0, Math.min(1, part)))} style={{ transition: 'stroke-dashoffset .25s linear' }} />
       </svg>
@@ -105,13 +108,14 @@ export function ModeSeance({ depart, d, fermer, enregistrer }: {
   return (
     <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 300, damping: 34 }}
       style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'var(--bg)', overflowY: 'auto' }}>
+      <div className="aurore" aria-hidden style={{ '--halo-1': '#0c5545', '--halo-2': '#123d66' } as React.CSSProperties} />
       <div className="app" style={{ paddingBottom: 40 }}>
         <div className="row" style={{ marginBottom: 10 }}>
           <span className="small muted">{etat.seance.emoji} {etat.seance.nom}</span>
           {!fini && <button className="chip" onClick={quitter}>✕</button>}
         </div>
-        <div style={{ height: 6, borderRadius: 9, background: 'var(--card-2)', overflow: 'hidden', marginBottom: 20 }}>
-          <motion.div animate={{ width: `${progression * 100}%` }} style={{ height: '100%', background: 'var(--green)', borderRadius: 9 }} />
+        <div style={{ height: 3, borderRadius: 9, background: 'var(--card-2)', overflow: 'hidden', marginBottom: 20 }}>
+          <motion.div animate={{ width: `${progression * 100}%` }} style={{ height: '100%', background: 'linear-gradient(90deg, #3ddc97, #5aa9f0)', borderRadius: 9, boxShadow: '0 0 10px #3ddc9780' }} />
         </div>
 
         {fini ? (
@@ -119,9 +123,9 @@ export function ModeSeance({ depart, d, fermer, enregistrer }: {
         ) : repos != null ? (
           <motion.div key="repos" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ textAlign: 'center' }}>
             <div className="section-title" style={{ marginTop: 10 }}>Repos</div>
-            <Cercle part={(repos - maintenant) / 1000 / Math.max(1, liste[etat.idx - 1]?.exo.repos ?? 1)} couleur="var(--blue)">
+            <Cercle actif part={(repos - maintenant) / 1000 / Math.max(1, liste[etat.idx - 1]?.exo.repos ?? 1)} couleur="var(--blue)">
               <div>
-                <div style={{ fontSize: 56, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontSize: 56, fontWeight: 250, fontVariantNumeric: 'tabular-nums' }}>
                   {(() => { const t = Math.ceil(Math.max(0, repos - maintenant) / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` })()}
                 </div>
                 <div className="muted small">respire, relâche les avant-bras</div>
@@ -141,7 +145,7 @@ export function ModeSeance({ depart, d, fermer, enregistrer }: {
           </motion.div>
         ) : (
           <motion.div key={etat.idx} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }}>
-            <h2 style={{ fontSize: 26, margin: '0 0 4px', letterSpacing: '-0.02em' }}>{etape.exo.nom}</h2>
+            <h2 style={{ fontSize: 28, fontWeight: 200, margin: '0 0 6px', letterSpacing: '-0.02em' }}>{etape.exo.nom}</h2>
             <div className="chips" style={{ marginBottom: 14 }}>
               <span className="badge">Série {etape.serie}/{etape.exo.series}</span>
               {etape.bras && <span className="badge" style={{ color: 'var(--text)' }}>{etape.bras === 'gauche' ? '🫲 Bras gauche' : '🫱 Bras droit'}</span>}
@@ -153,9 +157,9 @@ export function ModeSeance({ depart, d, fermer, enregistrer }: {
             {etape.exo.unite === 's' ? (
               <div style={{ textAlign: 'center', marginTop: 10 }}>
                 <motion.button whileTap={{ scale: 0.96 }} onClick={() => { bip(chrono ? 520 : 880); vibrer(20); chrono ? valider() : setChrono(Date.now()) }}>
-                  <Cercle part={chrono ? ((maintenant - chrono) / 1000) / etape.exo.cible[1] : 0} couleur={chrono && (maintenant - chrono) / 1000 >= etape.exo.cible[0] ? 'var(--green)' : 'var(--yellow)'}>
+                  <Cercle actif={!!chrono} part={chrono ? ((maintenant - chrono) / 1000) / etape.exo.cible[1] : 0} couleur={chrono && (maintenant - chrono) / 1000 >= etape.exo.cible[0] ? 'var(--green)' : 'var(--yellow)'}>
                     <div>
-                      <div style={{ fontSize: 64, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{chrono ? ((maintenant - chrono) / 1000).toFixed(1).replace('.', ',') : '0'}</div>
+                      <div style={{ fontSize: 64, fontWeight: 250, fontVariantNumeric: 'tabular-nums' }}>{chrono ? ((maintenant - chrono) / 1000).toFixed(1).replace('.', ',') : '0'}</div>
                       <div className="muted small">{chrono ? 'touche pour arrêter' : 'touche pour démarrer'}</div>
                     </div>
                   </Cercle>
@@ -173,7 +177,7 @@ export function ModeSeance({ depart, d, fermer, enregistrer }: {
               <div style={{ textAlign: 'center', margin: '26px 0' }}>
                 <div className="stepper" style={{ justifyContent: 'center', gap: 26 }}>
                   <button style={{ width: 64, height: 64, fontSize: 28, borderRadius: 20 }} onClick={() => { vibrer(5); setValeur((v) => Math.max(0, v - 1)) }}>−</button>
-                  <span style={{ fontSize: 72, fontWeight: 800, minWidth: 80 }}>{valeur}</span>
+                  <span style={{ fontSize: 72, fontWeight: 250, minWidth: 80 }}>{valeur}</span>
                   <button style={{ width: 64, height: 64, fontSize: 28, borderRadius: 20 }} onClick={() => { vibrer(5); setValeur((v) => v + 1) }}>+</button>
                 </div>
                 <div className="muted small">{etape.exo.unite === 'essais' ? 'essais réussis' : 'répétitions faites'}</div>
@@ -246,7 +250,7 @@ function Recap({ etat, d, enregistrer, fermer }: { etat: SeanceEnCours; d: Donne
       </div>
 
       {records.map((r) => (
-        <motion.div key={r.exercice} className="advice" style={{ marginTop: 10, borderColor: '#4d4214', background: 'linear-gradient(135deg,#2a2410,var(--card))' }}
+        <motion.div key={r.exercice} className="advice" style={{ marginTop: 10, borderColor: '#e6c17840', background: 'linear-gradient(150deg, #e6c17814, transparent 70%), var(--card)' }}
           initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}>
           <span className="icon">🏆</span><span>Nouveau record en <strong>{r.exercice}</strong> : {nb(r.valeur)} {r.unite} (ancien : {nb(r.record)})</span>
         </motion.div>
@@ -267,7 +271,7 @@ function Recap({ etat, d, enregistrer, fermer }: { etat: SeanceEnCours; d: Donne
       </div>
 
       <div className="card" style={{ marginTop: 10 }}>
-        <div className="q-label" style={{ marginTop: 0 }}>Effort ressenti <span style={{ fontWeight: 750, color: rpe <= 4 ? 'var(--green)' : rpe <= 7 ? 'var(--yellow)' : 'var(--red)' }}>{rpe}/10</span></div>
+        <div className="q-label" style={{ marginTop: 0 }}>Effort ressenti <span style={{ fontWeight: 600, color: rpe <= 4 ? 'var(--green)' : rpe <= 7 ? 'var(--yellow)' : 'var(--red)' }}>{rpe}/10</span></div>
         <input type="range" min={1} max={10} value={rpe} onChange={(e) => setRpe(+e.target.value)} />
         <input className="field" style={{ marginTop: 12 }} placeholder="Sensations, douleurs, notes…" value={note} onChange={(e) => setNote(e.target.value)} />
         {carnet.length > 0 && <p className="small muted" style={{ marginBottom: 0 }}>📒 {carnet.length} résultat{carnet.length > 1 ? 's' : ''} ajouté{carnet.length > 1 ? 's' : ''} au carnet automatiquement.</p>}

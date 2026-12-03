@@ -18,7 +18,7 @@ const course: Metrique = { type: 'course' }
 
 export const OBJECTIFS: Objectif[] = [
   {
-    id: 'planche', nom: 'Full planche', emoji: '🦅', couleur: '#16c784', semainesParPalier: 6,
+    id: 'planche', nom: 'Full planche', emoji: '🦅', couleur: '#3ddc97', semainesParPalier: 6,
     conseil: 'Les tendons progressent plus lentement que les muscles : la régularité bat l\'intensité.',
     paliers: [
       { id: 'tuck', nom: 'Adv. tuck 10 s', metrique: carnet('Tuck / adv. tuck planche'), seuil: 10, unite: 's' },
@@ -30,7 +30,7 @@ export const OBJECTIFS: Objectif[] = [
     ],
   },
   {
-    id: 'oah', nom: 'Candlestick one arm', emoji: '🕯️', couleur: '#f5c518', semainesParPalier: 5,
+    id: 'oah', nom: 'Candlestick one arm', emoji: '🕯️', couleur: '#e6c178', semainesParPalier: 5,
     conseil: 'L\'équilibre se gagne en volume : beaucoup d\'essais courts et frais valent mieux que peu d\'essais longs.',
     paliers: [
       { id: 'oah-straddle10', nom: 'OAH straddle 10 s', metrique: deuxBras('OAH straddle'), seuil: 10, unite: 's' },
@@ -41,7 +41,7 @@ export const OBJECTIFS: Objectif[] = [
     ],
   },
   {
-    id: 'marathon', nom: 'Marathon', emoji: '🏃', couleur: '#4ea1ff', semainesParPalier: 4,
+    id: 'marathon', nom: 'Marathon', emoji: '🏃', couleur: '#5aa9f0', semainesParPalier: 4,
     conseil: 'Allonge ta sortie longue de 10 % maximum par semaine, et une semaine plus légère toutes les 3-4 semaines.',
     paliers: [
       { id: 'km10', nom: '10 km', metrique: course, seuil: 10, unite: 'km' },

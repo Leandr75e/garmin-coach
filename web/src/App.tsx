@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import type React from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Navigation, type Onglet } from './components/Navigation'
 import { chargerDonnees, donneesEnCache, enregistrerJournal, enregistrerProgression, enregistrerSeance, enregistrerSuiviVie } from './lib/data'
@@ -15,7 +16,17 @@ import { Profil } from './pages/Profil'
 import { Qcm } from './pages/Qcm'
 import { Seances } from './pages/Seances'
 import { Fiche } from './components/Fiche'
+import { Wrapped } from './components/Wrapped'
+import { semaineDuWrapped, wrappedDisponible } from './lib/wrapped'
 import type { VueBilan } from './pages/Bilan'
+
+// Teinte des deux aurores du fond selon l'onglet (sombres exprès : une ambiance, pas une couleur)
+const AURORES: Record<Onglet, [string, string]> = {
+  jour: ['#2c2775', '#0c5545'], seances: ['#0c5545', '#123d66'], objectifs: ['#5e4516', '#2c2775'],
+  bilan: ['#123d66', '#2c2775'], profil: ['#5e4516', '#35266b'],
+}
+const Aurore = ({ onglet }: { onglet: Onglet }) =>
+  <div className="aurore" aria-hidden style={{ '--halo-1': AURORES[onglet][0], '--halo-2': AURORES[onglet][1] } as React.CSSProperties} />
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(MODE_DEMO ? null : undefined)
@@ -28,6 +39,17 @@ export default function App() {
   const [vueObjectifs, setVueObjectifs] = useState<VueObjectifs>(lien === 'progres' ? 'sport' : 'missions')
   const [vueBilan, setVueBilan] = useState<VueBilan>('semaine')
   const [qcmOuvert, setQcmOuvert] = useState(lien === 'qcm')
+  // 🎬 Wrapped : ouvert par la notification du dimanche, ou tout seul le dimanche soir / lundi (une fois par semaine)
+  const WRAPPED_VU = 'garmin-coach-wrapped-vu'
+  const [wrapped, setWrapped] = useState<string | null>(() => {
+    if (lien === 'wrapped') return semaineDuWrapped()
+    try { if (wrappedDisponible() && localStorage.getItem(WRAPPED_VU) !== semaineDuWrapped()) return semaineDuWrapped() } catch { /* rien */ }
+    return null
+  })
+  const fermerWrapped = () => {
+    try { if (wrapped === semaineDuWrapped()) localStorage.setItem(WRAPPED_VU, wrapped) } catch { /* rien */ }
+    setWrapped(null)
+  }
   const [toast, setToast] = useState<string | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const connecte = MODE_DEMO || !!session
@@ -146,14 +168,22 @@ export default function App() {
   }
 
   if (session === undefined) return null
-  if (!connecte) return <div className="app"><Connexion /></div>
-  if (!d) return <div className="app center"><motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1.2, ease: 'linear' }} style={{ fontSize: 40 }}>💚</motion.div></div>
+  if (!connecte) return <><Aurore onglet="jour" /><div className="app"><Connexion /></div></>
+  if (!d) return (
+    <><Aurore onglet="jour" /><div className="app center">
+      <div style={{ position: 'relative', width: 64, height: 64 }}>
+        <div className="couronne" style={{ inset: -10, animationDuration: '2.4s' }} />
+        <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'var(--bg)' }} />
+      </div>
+    </div></>
+  )
 
   const qcmFait = d.journal.some((j) => j.jour === aujourdhui())
   const choisir = (o: Onglet) => { setOnglet(o); window.scrollTo({ top: 0 }) }
 
   return (
     <>
+      <Aurore onglet={onglet} />
       <div className="app">
         {erreur && <div className="badge" style={{ display: 'block', textAlign: 'center', marginBottom: 10 }}>{erreur}</div>}
         {MODE_DEMO && <div className="badge" style={{ display: 'block', textAlign: 'center', marginBottom: 10 }}>Mode démo (données locales)</div>}
@@ -165,7 +195,7 @@ export default function App() {
               sauverSuivi={sauverSuiviVie} synchroniser={MODE_DEMO ? undefined : synchroniser} synchro={synchro} />}
             {onglet === 'seances' && <Seances d={d} sauverSeance={sauverSeance} />}
             {onglet === 'objectifs' && <Objectifs d={d} vue={vueObjectifs} setVue={setVueObjectifs} sauverSuivi={sauverSuiviVie} sauverProgression={sauverProgression} />}
-            {onglet === 'bilan' && <Bilan d={d} vue={vueBilan} setVue={setVueBilan} />}
+            {onglet === 'bilan' && <Bilan d={d} vue={vueBilan} setVue={setVueBilan} ouvrirWrapped={setWrapped} />}
             {onglet === 'profil' && <Profil d={d} testerNotification={MODE_DEMO ? undefined : testerNotification}
               deconnecter={MODE_DEMO ? undefined : () => supabase!.auth.signOut()} />}
           </motion.div>
@@ -175,6 +205,7 @@ export default function App() {
       <Fiche ouverte={qcmOuvert} fermer={() => setQcmOuvert(false)} titre="📝 Comment tu te sens ?" glisser={false}>
         <Qcm d={d} enregistrer={sauverJournal} />
       </Fiche>
+      <AnimatePresence>{wrapped && !qcmOuvert && <Wrapped d={d} lundi={wrapped} fermer={fermerWrapped} />}</AnimatePresence>
       <AnimatePresence>
         {toast && <motion.div className="toast" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}>{toast}</motion.div>}
       </AnimatePresence>

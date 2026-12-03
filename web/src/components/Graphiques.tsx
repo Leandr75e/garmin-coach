@@ -2,9 +2,9 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, Respons
 import type { ReactNode } from 'react'
 import { dateCourte } from '../lib/dates'
 
-const axe = { stroke: '#5b6776', fontSize: 11, tickLine: false, axisLine: false }
+const axe = { stroke: '#5d636d', fontSize: 11, tickLine: false, axisLine: false }
 const bulle = {
-  contentStyle: { background: '#18202a', border: '1px solid #222c38', borderRadius: 12, fontSize: 13 },
+  contentStyle: { background: '#0d0f13', border: '1px solid #1b1e24', borderRadius: 12, fontSize: 13 },
   labelFormatter: (l: unknown) => dateCourte(String(l)),
   cursor: { fill: '#ffffff08', stroke: '#ffffff20' },
 }
@@ -16,7 +16,7 @@ export function Graphique({ titre, donnees, series, type = 'ligne', hauteur = 17
   hauteur?: number; domaine?: [number | string, number | string]; extra?: ReactNode
 }) {
   const communs = { data: donnees, margin: { top: 6, right: 12, left: -18, bottom: 0 } }
-  const grille = <CartesianGrid vertical={false} stroke="#1c2530" />
+  const grille = <CartesianGrid vertical={false} stroke="#15181d" />
   const x = <XAxis dataKey="jour" {...axe} tickFormatter={dateCourte} minTickGap={24} />
   const y = <YAxis {...axe} domain={domaine ?? ['auto', 'auto']} width={44} />
   return (

@@ -85,4 +85,4 @@ export function besoinCetteNuit(d: Donnees, effort21: number) {
   return { total: base.minutes + rattrapage + effort, base, rattrapage, effort }
 }
 
-export const couleurEnergie = (v: number) => (v >= 60 ? '#16c784' : v >= 30 ? '#f5c518' : '#ff4d4f')
+export const couleurEnergie = (v: number) => (v >= 60 ? '#3ddc97' : v >= 30 ? '#e6c178' : '#f0697a')

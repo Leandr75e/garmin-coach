@@ -14,7 +14,7 @@ const VUS = 'garmin-coach-paliers-vus'
 const t = (jour: string) => new Date(jour + 'T12:00').getTime()
 
 function Confettis() {
-  const couleurs = ['#16c784', '#f5c518', '#4ea1ff', '#a371f7', '#ff4d4f']
+  const couleurs = ['#3ddc97', '#e6c178', '#5aa9f0', '#9888f0', '#f0697a']
   return (
     <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 70, overflow: 'hidden' }}>
       {Array.from({ length: 70 }, (_, i) => (
@@ -44,11 +44,11 @@ function GraphiqueObjectif({ e }: { e: EtatObjectif }) {
     <div style={{ margin: '6px -8px 0 -14px' }}>
       <ResponsiveContainer width="100%" height={170}>
         <ComposedChart data={donnees} margin={{ top: 16, right: 14, left: 0, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="#1c2530" />
-          <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} stroke="#5b6776" fontSize={11} tickLine={false} axisLine={false}
+          <CartesianGrid vertical={false} stroke="#15181d" />
+          <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} stroke="#5d636d" fontSize={11} tickLine={false} axisLine={false}
             tickFormatter={(x) => dateCourte(new Date(x).toISOString().slice(0, 10))} minTickGap={30} />
-          <YAxis stroke="#5b6776" fontSize={11} tickLine={false} axisLine={false} width={34} domain={[0, (m: number) => Math.ceil(Math.max(m, c.palier.seuil) * 1.15)]} allowDecimals={false} />
-          <Tooltip contentStyle={{ background: '#18202a', border: '1px solid #222c38', borderRadius: 12, fontSize: 13 }}
+          <YAxis stroke="#5d636d" fontSize={11} tickLine={false} axisLine={false} width={34} domain={[0, (m: number) => Math.ceil(Math.max(m, c.palier.seuil) * 1.15)]} allowDecimals={false} />
+          <Tooltip contentStyle={{ background: '#0d0f13', border: '1px solid #1b1e24', borderRadius: 12, fontSize: 13 }}
             labelFormatter={(x) => dateCourte(new Date(Number(x)).toISOString().slice(0, 10))} />
           <ReferenceLine y={c.palier.seuil} stroke={e.objectif.couleur} strokeDasharray="4 4" strokeOpacity={0.7}
             label={{ value: `🚩 ${c.palier.nom}`, position: 'insideTopLeft', fill: e.objectif.couleur, fontSize: 11 }} />
@@ -75,8 +75,8 @@ function Chemin({ e }: { e: EtatObjectif }) {
             <div style={{ position: 'relative', width: 32, height: 32, flex: 'none' }}>
               {courant && <motion.div animate={{ scale: [1, 1.5], opacity: [0.6, 0] }} transition={{ repeat: Infinity, duration: 1.6 }}
                 style={{ position: 'absolute', inset: 0, borderRadius: 99, background: coul }} />}
-              <div style={{ position: 'absolute', inset: 0, borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 15, fontWeight: 800,
-                background: p.atteint ? coul : courant ? 'var(--card-2)' : 'var(--card)', color: p.atteint ? '#06130c' : 'var(--muted)',
+              <div style={{ position: 'absolute', inset: 0, borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 15, fontWeight: 600,
+                background: p.atteint ? coul : courant ? 'var(--card-2)' : 'var(--card)', color: p.atteint ? '#03140d' : 'var(--muted)',
                 border: `2px solid ${p.atteint || courant ? coul : 'var(--line)'}`, boxShadow: p.atteint ? `0 0 14px ${coul}66` : 'none' }}>
                 {p.atteint ? '✓' : final ? '🏆' : courant ? i + 1 : '🔒'}
               </div>
@@ -108,10 +108,10 @@ function KmSemaines({ d }: { d: Donnees }) {
       <div className="small muted" style={{ margin: '0 0 4px 14px' }}>Kilomètres par semaine</div>
       <ResponsiveContainer width="100%" height={120}>
         <BarChart data={donnees} margin={{ top: 4, right: 14, left: 0, bottom: 0 }}>
-          <XAxis dataKey="jour" tickFormatter={dateCourte} stroke="#5b6776" fontSize={10} tickLine={false} axisLine={false} minTickGap={20} />
-          <YAxis stroke="#5b6776" fontSize={10} tickLine={false} axisLine={false} width={34} />
-          <Tooltip contentStyle={{ background: '#18202a', border: '1px solid #222c38', borderRadius: 12, fontSize: 13 }} labelFormatter={(x) => `Semaine du ${dateCourte(String(x))}`} cursor={{ fill: '#ffffff08' }} />
-          <Bar dataKey="km" fill="#4ea1ff" radius={[4, 4, 0, 0]} />
+          <XAxis dataKey="jour" tickFormatter={dateCourte} stroke="#5d636d" fontSize={10} tickLine={false} axisLine={false} minTickGap={20} />
+          <YAxis stroke="#5d636d" fontSize={10} tickLine={false} axisLine={false} width={34} />
+          <Tooltip contentStyle={{ background: '#0d0f13', border: '1px solid #1b1e24', borderRadius: 12, fontSize: 13 }} labelFormatter={(x) => `Semaine du ${dateCourte(String(x))}`} cursor={{ fill: '#ffffff08' }} />
+          <Bar dataKey="km" fill="#5aa9f0" radius={[4, 4, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -201,7 +201,7 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
             style={{ padding: '12px 6px 10px', borderRadius: 18, textAlign: 'center', background: choix === i ? `color-mix(in srgb, ${x.objectif.couleur} 14%, var(--card))` : 'var(--card)',
               border: `1.5px solid ${choix === i ? x.objectif.couleur : 'var(--line)'}` }}>
             <div style={{ fontSize: 24 }}>{x.objectif.emoji}</div>
-            <div style={{ fontSize: 12, fontWeight: 700, margin: '4px 0 6px', lineHeight: 1.2 }}>{x.objectif.nom}</div>
+            <div style={{ fontSize: 12, fontWeight: 600, margin: '4px 0 6px', lineHeight: 1.2 }}>{x.objectif.nom}</div>
             <BarreAnimee part={x.progression} couleur={x.objectif.couleur} hauteur={5} />
             <div className="small muted" style={{ marginTop: 4 }}>{Math.round(x.progression * 100)} %</div>
           </motion.button>
@@ -214,14 +214,14 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
           <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
             <Anneau valeur={Math.round(e.progression * 100)} couleur={o.couleur} taille={104} titre="OBJECTIF" />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 22, fontWeight: 800 }}>{o.emoji} {o.nom}</div>
+              <div style={{ fontSize: 22, fontWeight: 250 }}>{o.emoji} {o.nom}</div>
               <div className="small muted">{e.atteints}/{e.paliers.length} paliers franchis</div>
               {e.eta ? (
                 <div style={{ marginTop: 8 }}>
                   <div className="small">🎯 Estimé <strong>vers {moisAnnee(e.eta)}</strong></div>
                   <div className="small muted">dans {dansCombien(e.eta)} · {e.fiable ? 'd\'après ta progression' : 'estimation indicative'}</div>
                 </div>
-              ) : <div className="small" style={{ marginTop: 8, color: o.couleur, fontWeight: 700 }}>🏆 Objectif atteint !</div>}
+              ) : <div className="small" style={{ marginTop: 8, color: o.couleur, fontWeight: 600 }}>🏆 Objectif atteint !</div>}
             </div>
           </div>
 
@@ -256,7 +256,7 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
                 <span style={{ fontWeight: 600 }}>{ok ? '✅' : q.emoji} {q.nom}</span>
                 <span className={ok ? 'good' : 'muted'}>{Math.min(q.fait, q.but)}/{q.but} · +{q.xp} XP</span>
               </div>
-              <BarreAnimee part={q.fait / q.but} couleur={ok ? '#16c784' : '#a371f7'} hauteur={6} delai={0.1 * i} />
+              <BarreAnimee part={q.fait / q.but} couleur={ok ? '#3ddc97' : '#9888f0'} hauteur={6} delai={0.1 * i} />
             </div>
           )
         })}

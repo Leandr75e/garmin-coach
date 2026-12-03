@@ -61,10 +61,10 @@ export function profil(d: Donnees) {
 // --- Rareté des badges : plus c'est dur, plus ça rapporte
 export type Rarete = 'commun' | 'rare' | 'epique' | 'legendaire'
 export const RARETES: Record<Rarete, { nom: string; couleur: string; xp: number }> = {
-  commun: { nom: 'Commun', couleur: '#8b97a6', xp: 20 },
-  rare: { nom: 'Rare', couleur: '#4ea1ff', xp: 50 },
-  epique: { nom: 'Épique', couleur: '#a371f7', xp: 120 },
-  legendaire: { nom: 'Légendaire', couleur: '#f5c518', xp: 300 },
+  commun: { nom: 'Commun', couleur: '#7c828d', xp: 20 },
+  rare: { nom: 'Rare', couleur: '#5aa9f0', xp: 50 },
+  epique: { nom: 'Épique', couleur: '#9888f0', xp: 120 },
+  legendaire: { nom: 'Légendaire', couleur: '#e6c178', xp: 300 },
 }
 const RARETE: Record<string, Rarete> = {
   parfaite: 'rare', series100: 'rare', straddle10: 'epique', full: 'legendaire', candle5: 'epique', semi: 'rare', km30: 'epique',
@@ -207,7 +207,7 @@ export function quetes(d: Donnees): Quete[] {
 // --- Trophées à paliers : bronze, argent, or, platine
 export const NIVEAUX_TROPHEE = [
   { nom: 'Bronze', couleur: '#cd7f32' }, { nom: 'Argent', couleur: '#c0c7d1' },
-  { nom: 'Or', couleur: '#f5c518' }, { nom: 'Platine', couleur: '#7fe7ff' }, { nom: 'Diamant', couleur: '#ff7ad9' },
+  { nom: 'Or', couleur: '#e6c178' }, { nom: 'Platine', couleur: '#7fe7ff' }, { nom: 'Diamant', couleur: '#ff7ad9' },
 ]
 export const XP_TROPHEE = [50, 100, 200, 400, 800]
 export interface Trophee { id: string; emoji: string; nom: string; desc: string; unite: string; valeur: number; seuils: [number, number, number, number, number]; domaine: 'sport' | 'vie' }
