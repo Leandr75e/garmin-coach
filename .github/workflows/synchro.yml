@@ -10,7 +10,8 @@ name: Synchro Garmin
 
 on:
   schedule:
-    - cron: "0 6,8,11,15,19,22 * * *"   # heure UTC (= 7h, 9h, 12h, 16h, 20h, 23h à Paris en hiver)
+    # Minutes « bizarres » exprès : GitHub abandonne souvent les tâches programmées pile à l'heure (trop de monde à :00)
+    - cron: "13 6,8,11,15,19,22 * * *"   # heure UTC (≈ 7h13, 9h13, 12h13, 16h13, 20h13, 23h13 à Paris en hiver)
   workflow_dispatch:
     inputs:
       force:
@@ -35,8 +36,8 @@ jobs:
       TZ: Europe/Paris
       GARMIN_COACH_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip

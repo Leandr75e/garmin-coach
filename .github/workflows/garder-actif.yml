@@ -8,7 +8,7 @@ name: Garder actif
 
 on:
   schedule:
-    - cron: "17 4 1,15 * *"   # le 1er et le 15 de chaque mois, 5h17 à Paris
+    - cron: "17 4 1,15 * *"   # le 1er et le 15 de chaque mois, ≈ 5h17 à Paris
   workflow_dispatch:
 
 permissions:
