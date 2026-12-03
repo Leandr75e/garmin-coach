@@ -1,15 +1,15 @@
 # Garmin Coach - notifications sur ton téléphone
-# Le script décide lui-même s'il faut envoyer quelque chose (et jamais deux fois le même rappel).
+# Le script décide lui-même s'il faut envoyer quelque chose (un seul message par passage, jamais deux fois le même).
 # Heures en UTC (Paris = UTC+1 en hiver, UTC+2 en été).
 name: Notifications
 
 on:
   schedule:
-    # Minutes décalées exprès (:07 / :37) : GitHub abandonne souvent les tâches prévues pile à :00 ou :30
-    - cron: "37 6,7 * * *"         # ≈ 7h37 et 8h37 à Paris : bilan du matin
-    - cron: "37 11 * * *"          # ≈ 12h37 à Paris : point de midi
-    - cron: "7,37 15-23 * * *"     # ≈ 16h07-0h37 à Paris : séance, missions, fin de semaine, coucher
-    - cron: "7,37 0 * * *"         # ≈ 1h07-1h37 à Paris : coucher (si tu te couches tard)
+    # Toutes les 30 min de ≈ 6h à 1h30 (heure de Paris). Le robot choisit lui-même s'il envoie quelque chose,
+    # avec un plafond par jour et un écart minimum (réglables dans l'app : chill / normal / sans pitié).
+    # Minutes décalées exprès (:07 / :37) : GitHub abandonne souvent les tâches prévues pile à :00 ou :30.
+    - cron: "7,37 5-23 * * *"
+    - cron: "7,37 0 * * *"
   workflow_dispatch:
     inputs:
       test:

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import {
-  abonnementActuel, activer, desactiver, ecrirePrefs, estIphoneNonInstalle, lirePrefs, mettreAJour, pushPossible, TYPES_NOTIF, type Preferences,
+  abonnementActuel, activer, desactiver, ecrirePrefs, estIphoneNonInstalle, INTENSITES, lirePrefs, mettreAJour, pushPossible, TYPES_NOTIF, type Intensite, type Preferences,
 } from '../lib/notifications'
 import { vibrer } from '../lib/vibrer'
 
@@ -17,11 +17,13 @@ export function ReglagesNotifications({ tester }: { tester?: () => Promise<void>
     setOccupe(true); setMessage(null)
     try { await action(); setMessage(ok); vibrer([10, 30, 10]) } catch (e) { setMessage(`✗ ${(e as Error).message}`) } finally { setOccupe(false) }
   }
-  const basculer = async (cle: keyof Preferences) => {
-    const p = { ...prefs, [cle]: !prefs[cle] }
+  const changer = async (p: Preferences) => {
     setPrefs(p); ecrirePrefs(p); vibrer(6)
     if (actif) await mettreAJour(p).catch(() => setMessage('✗ Réglage non enregistré (réseau ?)'))
   }
+  const basculer = (cle: (typeof TYPES_NOTIF)[number]['cle']) => changer({ ...prefs, [cle]: !prefs[cle] })
+  const choisirIntensite = (i: Intensite) => changer({ ...prefs, intensite: i })
+  const intensite = INTENSITES.find((x) => x.cle === prefs.intensite) ?? INTENSITES[1]
 
   return (
     <div className="card">
@@ -35,7 +37,14 @@ export function ReglagesNotifications({ tester }: { tester?: () => Promise<void>
         </p>
       ) : (
         <>
-          <p className="small muted" style={{ margin: '6px 0 10px' }}>Des rappels pour ne rien rater, même app fermée.</p>
+          <p className="small muted" style={{ margin: '6px 0 12px' }}>Ton coach perso, un peu trop honnête. Même app fermée.</p>
+          <div className="k" style={{ fontSize: 11, letterSpacing: '.18em', color: 'var(--muted)', marginBottom: 8 }}>INTENSITÉ</div>
+          <div className="seg" style={{ display: 'flex' }}>
+            {INTENSITES.map((x) => (
+              <button key={x.cle} className={prefs.intensite === x.cle ? 'on' : ''} style={{ flex: 1, padding: '8px 4px' }} onClick={() => choisirIntensite(x.cle)}>{x.emoji} {x.nom}</button>
+            ))}
+          </div>
+          <p className="small muted" style={{ margin: '8px 0 12px' }}>{intensite.detail}</p>
           {TYPES_NOTIF.map((t) => (
             <button key={t.cle} onClick={() => basculer(t.cle)} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', padding: '9px 0', textAlign: 'left', borderTop: '1px solid var(--line)' }}>
               <span style={{ fontSize: 20 }}>{t.emoji}</span>

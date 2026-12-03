@@ -9,18 +9,31 @@ import { supabase, MODE_DEMO } from './supabase'
 // Clé publique (pas secrète) : la clé privée correspondante est rangée dans le coffre privé
 const CLE_PUBLIQUE = 'BEa-KwXJADpOc1sn1TtOKZERTrai_nA3RkU9KhctwNUoUYFLHmw9ZYHB-tBTeAKEu5bKCbH30yzUPBcP8T0_pnQ'
 
-export interface Preferences { matin: boolean; midi: boolean; seance: boolean; missions: boolean; coucher: boolean; semaine: boolean; surcharge: boolean; panne: boolean; wrapped: boolean }
-export const PREFERENCES_DEFAUT: Preferences = { matin: true, midi: true, seance: true, missions: true, coucher: true, semaine: true, surcharge: true, panne: true, wrapped: true }
-export const TYPES_NOTIF: { cle: keyof Preferences; emoji: string; nom: string; quand: string }[] = [
-  { cle: 'matin', emoji: '☀️', nom: 'Bilan du matin', quand: 'vers 8h30 : ta récup + rappel du QCM' },
+export type Intensite = 'chill' | 'normal' | 'sans-pitie'
+export const INTENSITES: { cle: Intensite; emoji: string; nom: string; detail: string }[] = [
+  { cle: 'chill', emoji: '😌', nom: 'Chill', detail: '5 max par jour, espacés de 2h30, pas de dernier appel' },
+  { cle: 'normal', emoji: '😏', nom: 'Normal', detail: '9 max par jour, au moins 1h15 entre deux' },
+  { cle: 'sans-pitie', emoji: '😈', nom: 'Sans pitié', detail: '14 max par jour, toutes les 40 min si besoin' },
+]
+type Interrupteurs = 'matin' | 'relance' | 'midi' | 'seance' | 'missions' | 'bravo' | 'coucher' | 'semaine' | 'defis' | 'wrapped' | 'surcharge' | 'panne'
+export type Preferences = Record<Interrupteurs, boolean> & { intensite: Intensite }
+export const PREFERENCES_DEFAUT: Preferences = {
+  matin: true, relance: true, midi: true, seance: true, missions: true, bravo: true, coucher: true, semaine: true, defis: true,
+  wrapped: true, surcharge: true, panne: true, intensite: 'normal',
+}
+export const TYPES_NOTIF: { cle: Interrupteurs; emoji: string; nom: string; quand: string }[] = [
+  { cle: 'matin', emoji: '☀️', nom: 'Briefing du matin', quand: 'vers 7h30-9h30 : ta récup, ta séance, tes missions, ton heure de coucher' },
+  { cle: 'relance', emoji: '📝', nom: 'Relances', quand: 'QCM pas rempli, aucune mission en fin de matinée, retard l\'après-midi, dernier appel avant minuit' },
   { cle: 'midi', emoji: '🥪', nom: 'Point de midi', quand: 'vers 12h30 : où en sont tes missions' },
-  { cle: 'seance', emoji: '🏋️', nom: 'Séance du jour', quand: '45 min avant l\'horaire prévu, si pas encore faite' },
-  { cle: 'missions', emoji: '🎯', nom: 'Missions à finir', quand: 'vers 21h, s\'il t\'en reste (avant de perdre des XP)' },
+  { cle: 'seance', emoji: '🏋️', nom: 'Séance', quand: 'avant l\'horaire prévu, et si elle passe à la trappe' },
+  { cle: 'missions', emoji: '🎯', nom: 'Missions du soir', quand: 'vers 20h30, s\'il t\'en reste (avant de perdre des XP)' },
+  { cle: 'bravo', emoji: '✨', nom: 'Bravos', quand: 'quand tu boucles une journée parfaite' },
   { cle: 'coucher', emoji: '🛏️', nom: 'Heure du coucher', quand: '45 min avant ton heure de coucher conseillée' },
-  { cle: 'semaine', emoji: '📆', nom: 'Fin de semaine', quand: 'dimanche 18h, s\'il reste des missions de la semaine' },
-  { cle: 'wrapped', emoji: '🎬', nom: 'Wrapped du dimanche', quand: 'dimanche 19h : ta semaine résumée en quelques écrans' },
-  { cle: 'surcharge', emoji: '🚨', nom: 'Alerte de surcharge', quand: 'le matin, si ta charge monte et que ta VFC ou ta FC décroche (au plus tous les 3 jours)' },
-  { cle: 'panne', emoji: '⚠️', nom: 'Synchro en panne', quand: 'si aucune donnée n\'est arrivée depuis 12 h (1 fois par jour)' },
+  { cle: 'semaine', emoji: '📆', nom: 'Missions de la semaine', quand: 'mercredi soir (mi-parcours) et dimanche soir (dernière chance)' },
+  { cle: 'defis', emoji: '🗺️', nom: 'Défis et quêtes', quand: 'si ton défi du mois ou ta quête n\'avance plus (au plus tous les 4 jours)' },
+  { cle: 'wrapped', emoji: '🎬', nom: 'Wrapped du dimanche', quand: 'dimanche soir : ta semaine résumée en quelques écrans' },
+  { cle: 'surcharge', emoji: '🚨', nom: 'Alerte de surcharge', quand: 'le matin, si ta charge monte et que ta VFC ou ta FC décroche' },
+  { cle: 'panne', emoji: '⚠️', nom: 'Synchro en panne', quand: 'si aucune donnée n\'est arrivée depuis 12 h' },
 ]
 
 export const pushPossible = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
