@@ -1,6 +1,6 @@
 """Logo Garmin Coach : éclipse « bague de diamant » avec aura, sur fond noir et aurores.
 Rendu en 2048 px (calcul pixel par pixel), puis réduit aux tailles d'icônes.
-Usage (depuis le dossier web) : ...venvScriptspython scriptsgenerer_logo.py public
+Usage (depuis le dossier web) : ../.venv/Scripts/python scripts/generer_logo.py public
 (aperçu 1024 px enregistré à côté du script, ignoré par git)"""
 import sys
 from pathlib import Path
