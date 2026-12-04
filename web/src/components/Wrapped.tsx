@@ -38,7 +38,7 @@ export function Wrapped({ d, lundi, fermer }: { d: Donnees; lundi: string; ferme
   const w = useMemo(() => calculer(d, lundi), [d, lundi])
   // Badges et paliers débloqués pendant la semaine (dates gardées sur le téléphone)
   const debloques = useMemo(() => {
-    const dates = lireDeblocages() ?? {}, fin = w.dimanche
+    const dates = lireDeblocages(d.deblocages) ?? {}, fin = w.dimanche
     const noms = new Map<string, string>()
     badges(d).forEach((b) => noms.set(`b:${b.id}`, `${b.emoji} ${b.nom}`))
     trophees(d).forEach((tr) => NIVEAUX_TROPHEE.forEach((nv, k) => noms.set(`t:${tr.id}:${k + 1}`, `${tr.emoji} ${tr.nom} ${nv.nom}`)))

@@ -49,6 +49,7 @@ export interface Donnees {
   vie_objectifs: ObjectifVie[]; vie_suivi: SuiviVie[]
   energie: Energie[]
   activite_jour: ActiviteJour[]
+  deblocages: { id: string; jour: string }[]   // dates d'obtention des badges et paliers (sauvegardées en ligne)
   chargeLe: string   // quand ces données ont été chargées
 }
 

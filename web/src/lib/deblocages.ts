@@ -1,7 +1,9 @@
 /**
  * Mémoire des déblocages (badges et paliers de trophées) : la date où tu les as obtenus,
  * et ce qui est nouveau depuis ta dernière visite du Profil (pour le fêter).
- * Rangé sur le téléphone : à la première ouverture, tout ce qui est déjà acquis est noté sans fête.
+ * Rangé sur le téléphone ET en ligne (tableau « deblocages ») : en changeant de téléphone, tu gardes
+ * tes dates et rien n'est fêté une deuxième fois. À la toute première ouverture (rien nulle part),
+ * tout ce qui est déjà acquis est noté sans fête.
  */
 import { aujourdhui } from './dates'
 import { NIVEAUX_TROPHEE, niveauTrophee, type Badge, type Trophee } from './gamification'
@@ -9,15 +11,24 @@ import { NIVEAUX_TROPHEE, niveauTrophee, type Badge, type Trophee } from './gami
 const CLE = 'garmin-coach-deblocages'
 export type Deblocages = Record<string, string>   // id -> date (AAAA-MM-JJ), ou '' si acquis avant le suivi
 
-export const lireDeblocages = (): Deblocages | null => {
+const lireLocal = (): Deblocages | null => {
   try { return JSON.parse(localStorage.getItem(CLE) || 'null') } catch { return null }
+}
+/** Dates connues : celles du téléphone + celles en ligne (une vraie date l'emporte sur « avant le suivi ») */
+export function lireDeblocages(enLigne: { id: string; jour: string }[] = []): Deblocages | null {
+  const local = lireLocal()
+  if (!local && !enLigne.length) return null
+  const tout: Deblocages = { ...(local ?? {}) }
+  for (const { id, jour } of enLigne) if (!(id in tout) || (!tout[id] && jour)) tout[id] = jour ?? ''
+  return tout
 }
 
 export interface Nouveaute { id: string; emoji: string; titre: string; sous: string; couleur: string; rang: number }   // rang : plus haut = plus prestigieux
 
 /** Enregistre les nouveaux déblocages et renvoie ce qui est nouveau (vide la toute première fois) */
-export function noterDeblocages(badges: Badge[], trophees: Trophee[], couleurBadge: (b: Badge) => string): { dates: Deblocages; nouveautes: Nouveaute[] } {
-  const avant = lireDeblocages()
+export function noterDeblocages(badges: Badge[], trophees: Trophee[], couleurBadge: (b: Badge) => string, enLigne: { id: string; jour: string }[] = []):
+  { dates: Deblocages; nouveautes: Nouveaute[]; aEnvoyer: { id: string; jour: string }[] } {
+  const avant = lireDeblocages(enLigne)
   const dates: Deblocages = { ...(avant ?? {}) }
   const nouveautes: Nouveaute[] = []
   const ajouter = (id: string, n: Nouveaute) => {
@@ -37,5 +48,8 @@ export function noterDeblocages(badges: Badge[], trophees: Trophee[], couleurBad
   // Si un trophée a pris plusieurs paliers d'un coup, on ne fête que le plus haut
   const parTrophee = new Map<string, Nouveaute>()
   for (const n of nouveautes) parTrophee.set(n.sous === 'Trophée amélioré' ? n.id.replace(/\d$/, '') : n.id, n)
-  return { dates, nouveautes: [...parTrophee.values()].sort((a, b) => b.rang - a.rang) }
+  // Ce qui n'est pas encore en ligne (nouveautés, ou dates d'avant la sauvegarde en ligne)
+  const deja = new Map(enLigne.map((x) => [x.id, x.jour]))
+  const aEnvoyer = Object.entries(dates).filter(([id, jour]) => !deja.has(id) || (!deja.get(id) && jour)).map(([id, jour]) => ({ id, jour }))
+  return { dates, nouveautes: [...parTrophee.values()].sort((a, b) => b.rang - a.rang), aEnvoyer }
 }

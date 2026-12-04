@@ -45,3 +45,8 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npx tsx scripts/notifier.ts
+      # En cas d'échec : une notification (au plus 1 par jour)
+      - if: failure()
+        run: npx tsx scripts/alerte.ts
+        env:
+          TACHE: notifications

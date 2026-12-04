@@ -3,6 +3,7 @@ import { Celebration, CarteNiveau, GrilleBadges, Presque, SalleTrophees } from '
 import { lireDeblocages, noterDeblocages, type Deblocages, type Nouveaute } from '../lib/deblocages'
 import { ReglagesNotifications } from '../components/ReglagesNotifications'
 import { badges, RARETES, trophees } from '../lib/gamification'
+import { enregistrerDeblocages } from '../lib/data'
 import type { Donnees } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 
@@ -15,13 +16,15 @@ export function Profil({ d, testerNotification, deconnecter }: { d: Donnees; tes
   const ba = listeBadges.filter((b) => (b.domaine ?? 'sport') === domaine)
   const obtenus = listeBadges.filter((b) => b.ok).length
   // Ce qui a été débloqué depuis ta dernière visite : on le fête
-  const [dates, setDates] = useState<Deblocages>(() => lireDeblocages() ?? {})
+  const [dates, setDates] = useState<Deblocages>(() => lireDeblocages(d.deblocages) ?? {})
   const [nouveautes, setNouveautes] = useState<Nouveaute[]>([])
   useEffect(() => {
-    const r = noterDeblocages(listeBadges, listeTrophees, (b) => RARETES[b.rarete].couleur)
+    const r = noterDeblocages(listeBadges, listeTrophees, (b) => RARETES[b.rarete].couleur, d.deblocages)
     setDates(r.dates)
+    // Sauvegarde en ligne de ce qui manque (sans réseau : réessayé à la prochaine ouverture du Profil)
+    enregistrerDeblocages(r.aEnvoyer).catch(() => { /* hors ligne : plus tard */ })
     if (r.nouveautes.length) { setNouveautes(r.nouveautes); vibrer([20, 60, 20, 60, 80]) }
-  }, [listeBadges, listeTrophees])
+  }, [listeBadges, listeTrophees, d.deblocages])
   return (
     <div>
       <h1 className="page-title">Profil</h1>

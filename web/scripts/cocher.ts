@@ -11,9 +11,10 @@ import { cleSecrete, signatureValide } from './signature'
 const brut = process.env.GARMIN_COACH_DB_URL ?? ''
 const url = brut.match(/postgres(?:ql)?(?:\+\w+)?:\/\/[^\s"']+/)?.[0]?.replace(/^postgresql\+\w+:/, 'postgresql:')
 const mission = process.env.MISSION ?? '', jour = process.env.JOUR ?? '', sig = process.env.SIG ?? ''
-const refus = (raison: string) => { console.log(`::error::Refusé : ${raison}`); process.exit(1) }
+// Une demande refusée n'est pas une panne : on la signale sans faire échouer la tâche (pas d'alerte)
+const refus = (raison: string): never => { console.log(`::warning::Refusé : ${raison}`); process.exit(0) }
 
-if (!url) refus('adresse de la base manquante')
+if (!url) { console.log('::error::Adresse de la base manquante'); process.exit(1) }   // vraie panne : alerte
 if (!/^[a-z0-9-]{1,40}$/.test(mission) || !/^\d{4}-\d{2}-\d{2}$/.test(jour) || !/^[0-9a-f]{32}$/.test(sig)) refus('demande mal formée')
 if (jour > aujourdhui() || jour < decaler(aujourdhui(), -1)) refus('jour hors délai')
 const m = missionsDuJour(jour).find((x) => x.id === mission)

@@ -45,3 +45,26 @@ jobs:
       - run: pip install -q -r requirements-synchro.txt
       - name: Récupérer les données Garmin
         run: python recuperer_donnees.py 3 --cloud ${{ (github.event_name == 'workflow_dispatch' && inputs.force) && '--force' || '' }}
+
+  # Si la synchro plante : une notification (au plus 1 par jour, et seulement si rien n'a réussi depuis 3 h)
+  alerte:
+    needs: synchro
+    if: ${{ failure() && vars.SYNCHRO_ACTIVE == 'oui' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TZ: Europe/Paris
+      GARMIN_COACH_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      TACHE: synchro
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsx scripts/alerte.ts

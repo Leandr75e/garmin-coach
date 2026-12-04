@@ -1,0 +1,43 @@
+# Garmin Coach - installe ou vérifie le réveil dans la base Supabase (pg_cron).
+# Le planificateur de GitHub saute beaucoup de passages : c'est la base qui appelle /api/tick
+# toutes les 15 min, et /api/tick lance la synchro et les notifications.
+# À lancer à la main : « installer » une fois, puis « etat » pour vérifier que ça tourne.
+name: Planificateur
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "installer, etat, ou tester-alerte (vérifie le script d'alerte sans rien envoyer si la synchro va bien)"
+        type: choice
+        options: [etat, installer, tester-alerte]
+        default: etat
+
+permissions:
+  contents: read
+
+jobs:
+  planificateur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GARMIN_COACH_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      MODE: ${{ inputs.mode }}
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - if: inputs.mode != 'tester-alerte'
+        run: npx tsx scripts/planificateur.ts
+      - if: inputs.mode == 'tester-alerte'
+        run: npx tsx scripts/alerte.ts
+        env:
+          TZ: Europe/Paris
+          TACHE: synchro

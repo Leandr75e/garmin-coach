@@ -31,7 +31,7 @@ SECRETS = DOSSIER / ".streamlit" / "secrets.toml"
 # Les tableaux envoyés en ligne (sans la colonne "brut", trop lourde et inutile pour l'app)
 TABLEAUX = ["sommeil", "vfc", "stress", "frequence_cardiaque", "activites", "recuperation", "effort", "corps", "energie", "activite_jour"]
 # Les tableaux remplis depuis l'application (QCM, carnet, séances faites) : on les rapatrie
-TABLEAUX_APP = ["journal", "progression", "seances", "vie_objectifs", "vie_suivi", "notif_abonnements"]
+TABLEAUX_APP = ["journal", "progression", "seances", "vie_objectifs", "vie_suivi", "notif_abonnements", "deblocages"]
 
 
 def adresse_en_ligne():
@@ -125,6 +125,8 @@ def synchroniser(con: sqlite3.Connection) -> None:
                 continue
             df = pd.read_sql(f"SELECT {', '.join(colonnes)} FROM {nom}", con)
             df.to_sql(nom, c, if_exists="replace", index=False)
+        # Tableaux remplis par l'app qui doivent exister avant qu'elle écrive dedans
+        c.execute(text("CREATE TABLE IF NOT EXISTS deblocages (id TEXT PRIMARY KEY, jour TEXT)"))   # dates des badges / trophées
         securiser(c, uid)
     print(f"\nEn ligne : {len(TABLEAUX)} tableaux envoyés et verrouillés en une seule transaction ✓")
 
