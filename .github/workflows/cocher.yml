@@ -1,0 +1,51 @@
+# Garmin Coach - cocher une mission depuis le bouton « ✓ » d'une notification.
+# Lancé par l'app en ligne (api/action.ts) quand tu touches le bouton. Le script vérifie la signature
+# du bouton avant d'écrire quoi que ce soit. Les valeurs passent par des variables, jamais dans les commandes.
+name: Cocher une mission
+
+on:
+  workflow_dispatch:
+    inputs:
+      mission:
+        description: "Identifiant de la mission"
+        required: true
+        type: string
+      jour:
+        description: "AAAA-MM-JJ"
+        required: true
+        type: string
+      sig:
+        description: "Signature du bouton"
+        required: true
+        type: string
+
+concurrency:
+  group: cocher-mission
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  cocher:
+    if: ${{ vars.SYNCHRO_ACTIVE == 'oui' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TZ: Europe/Paris
+      GARMIN_COACH_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      MISSION: ${{ inputs.mission }}
+      JOUR: ${{ inputs.jour }}
+      SIG: ${{ inputs.sig }}
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsx scripts/cocher.ts

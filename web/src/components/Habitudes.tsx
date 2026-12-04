@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { aujourdhui } from '../lib/dates'
 import type { Donnees, SuiviVie } from '../lib/types'
-import { CATEGORIES, faite, idJour, missionsDuJour, suivi } from '../lib/vie'
+import { CATEGORIES, faite, idJour, missionsDuJour, MONTRE, parMontre, suivi } from '../lib/vie'
 import { vibrer } from '../lib/vibrer'
 
 /** Les missions du jour (imposées par l'app), à cocher. Les "auto" se valident toutes seules. */
@@ -14,7 +14,8 @@ export function MissionsDuJour({ d, sauver, compact }: { d: Donnees; sauver: (s:
     <div className="card" style={{ padding: compact ? '6px 14px' : '6px 16px' }}>
       {missions.map((m, i) => {
         const etat = faite(d, m, jour)
-        const auto = !!m.auto
+        const montre = parMontre(d, m, jour)
+        const auto = !!m.auto || montre
         const basculer = async () => {
           if (!etat) { vibrer([10, 30, 10]); setBonus(m.id); setTimeout(() => setBonus(null), 900) } else vibrer(6)
           await sauver(suivi(idJour(m.id, jour), m.id, jour, etat ? 0 : 1))
@@ -26,7 +27,7 @@ export function MissionsDuJour({ d, sauver, compact }: { d: Donnees; sauver: (s:
               <span style={{ minWidth: 0 }}>
                 <span style={{ display: 'block', fontWeight: 600, fontSize: compact ? 14 : 15, textDecoration: etat ? 'line-through' : 'none', opacity: etat ? 0.6 : 1 }}>{m.titre}</span>
                 <span className="small muted" style={{ fontSize: 11.5 }}>
-                  <span style={{ color: CATEGORIES[m.categorie] ?? 'var(--muted)' }}>●</span> {m.categorie}{auto ? ` · ⚡ ${m.detail ?? 'automatique'}` : ''}
+                  <span style={{ color: CATEGORIES[m.categorie] ?? 'var(--muted)' }}>●</span> {m.categorie}{montre ? ' · ⌚ validée par ta montre' : m.auto ? ` · ⚡ ${m.detail ?? 'automatique'}` : m.montre ? ` · ⌚ auto si ${MONTRE[m.montre].texte}` : ''}
                 </span>
               </span>
             </div>

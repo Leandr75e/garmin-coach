@@ -40,8 +40,23 @@ const AUTO: Record<string, Test> = {
   cafeSoir: (d, j) => { const q = qcmLendemain(d, j); return q ? !q.cafeine_tard : null },
 }
 
-export interface Mission { id: string; titre: string; emoji: string; categorie: string; auto?: string; detail?: string }
-export interface MissionHebdo extends Mission { cible: number; autoCompte?: (d: Donnees, l: string) => number }
+export interface Mission { id: string; titre: string; emoji: string; categorie: string; auto?: string; detail?: string; montre?: string }
+export interface MissionHebdo extends Mission { cible: number; autoCompte?: (d: Donnees, l: string) => number; montreCompte?: (d: Donnees, l: string) => number }
+
+// --- Missions que ta montre peut valider toute seule (tu peux toujours les cocher à la main)
+const minutesDe = (d: Donnees, j: string, types: string[]) =>
+  (d.activites ?? []).filter((a) => a.jour === j && types.includes(a.type)).reduce((t, a) => t + (a.duree_min ?? 0), 0)
+const MARCHE = ['walking', 'hiking', 'casual_walking', 'speed_walking']
+const ZEN = ['meditation', 'breathwork']
+const SOUPLESSE = ['yoga', 'pilates', 'stretching', 'mobility']
+export const MONTRE: Record<string, { test: (d: Donnees, j: string) => boolean; texte: string }> = {
+  marche: { texte: '8 000 pas ou 25 min de marche', test: (d, j) => ((d.activite_jour ?? []).find((x) => x.jour === j)?.pas ?? 0) >= 8000 || minutesDe(d, j, MARCHE) >= 25 },
+  zen: { texte: 'une méditation de 10 min', test: (d, j) => minutesDe(d, j, ZEN) >= 9.5 },
+  souplesse: { texte: '10 min de yoga ou d\'étirements', test: (d, j) => minutesDe(d, j, SOUPLESSE) >= 9.5 },
+}
+const joursSemaine = (l: string) => Array.from({ length: 7 }, (_, i) => decaler(l, i))
+/** Validée par la montre (sans que tu aies rien coché) ? */
+export const parMontre = (d: Donnees, m: Mission, j: string) => !!m.montre && !!MONTRE[m.montre]?.test(d, j)
 export interface Projet { id: string; titre: string; emoji: string; categorie: string; etapes: string[] }
 
 // --- Missions quotidiennes fixes (tous les jours)
@@ -53,9 +68,9 @@ export const QUOTIDIEN_FIXE: Mission[] = [
 export const QUOTIDIEN: Mission[] = [
   { id: 'eau', titre: 'Boire 2 L d\'eau', emoji: '💧', categorie: 'Santé' },
   { id: 'poignets', titre: '5 min de mobilité des poignets', emoji: '🖐️', categorie: 'Sport' },
-  { id: 'respiration', titre: '10 min de méditation ou respiration', emoji: '🧘', categorie: 'Esprit' },
+  { id: 'respiration', titre: '10 min de méditation ou respiration', emoji: '🧘', categorie: 'Esprit', montre: 'zen' },
   { id: 'lecture', titre: 'Lire 20 min', emoji: '📖', categorie: 'Esprit' },
-  { id: 'marche', titre: 'Marcher 30 min dehors', emoji: '🚶', categorie: 'Santé' },
+  { id: 'marche', titre: 'Marcher 30 min dehors', emoji: '🚶', categorie: 'Santé', montre: 'marche' },
   { id: 'legumes', titre: 'Des légumes à chaque repas', emoji: '🥦', categorie: 'Nutrition' },
   { id: 'proteines', titre: 'Protéines à chaque repas', emoji: '🥩', categorie: 'Nutrition' },
   { id: 'reseaux', titre: 'Pas de réseaux sociaux avant midi', emoji: '📵', categorie: 'Mental' },
@@ -72,7 +87,7 @@ export const QUOTIDIEN: Mission[] = [
   { id: 'compliment', titre: 'Faire un compliment sincère', emoji: '😊', categorie: 'Social' },
   { id: 'inconfort', titre: 'Faire une chose qui te sort de ta zone de confort', emoji: '🔥', categorie: 'Mental' },
   { id: 'ecran-loisir', titre: 'Moins de 2 h d\'écran loisir', emoji: '📱', categorie: 'Mental' },
-  { id: 'etirements', titre: '10 min d\'étirements le soir', emoji: '🤸', categorie: 'Sport' },
+  { id: 'etirements', titre: '10 min d\'étirements le soir', emoji: '🤸', categorie: 'Sport', montre: 'souplesse' },
   { id: 'podcast', titre: 'Un podcast ou une vidéo qui t\'apprend quelque chose', emoji: '🎧', categorie: 'Carrière' },
   { id: 'coucher-soir', titre: 'Au lit avant 0h30 ce soir', emoji: '🛏️', categorie: 'Sommeil', auto: 'coucherSoir', detail: 'vérifié demain matin par la montre' },
   { id: 'sobre-soir', titre: 'Zéro alcool ce soir', emoji: '🚱', categorie: 'Santé', auto: 'sobreSoir', detail: 'vérifié par le QCM de demain' },
@@ -91,7 +106,7 @@ export const HEBDO_FIXE: MissionHebdo[] = [
 export const HEBDO: MissionHebdo[] = [
   { id: 'h-amis', titre: 'Voir des amis', emoji: '👥', categorie: 'Social', cible: 2 },
   { id: 'h-cuisine', titre: 'Cuisiner maison', emoji: '🍳', categorie: 'Nutrition', cible: 4 },
-  { id: 'h-nature', titre: 'Une sortie nature', emoji: '🌳', categorie: 'Perso', cible: 1 },
+  { id: 'h-nature', titre: 'Une sortie nature', emoji: '🌳', categorie: 'Perso', cible: 1, montreCompte: (d, l) => joursSemaine(l).filter((j) => minutesDe(d, j, ['hiking', 'trail_running']) >= 30).length },
   { id: 'h-famille', titre: 'Appeler la famille', emoji: '📞', categorie: 'Social', cible: 1 },
   { id: 'h-apprendre', titre: 'Sessions d\'apprentissage de 30 min', emoji: '🧠', categorie: 'Carrière', cible: 3 },
   { id: 'h-lecture', titre: 'Lire un chapitre', emoji: '📚', categorie: 'Esprit', cible: 3 },
@@ -99,7 +114,7 @@ export const HEBDO: MissionHebdo[] = [
   { id: 'h-depenses', titre: 'Jours sans dépense superflue', emoji: '💸', categorie: 'Finances', cible: 3 },
   { id: 'h-creatif', titre: 'Une activité créative', emoji: '🎨', categorie: 'Esprit', cible: 1 },
   { id: 'h-service', titre: 'Rendre service à quelqu\'un', emoji: '🤝', categorie: 'Social', cible: 1 },
-  { id: 'h-meditation', titre: 'Méditer 10 min', emoji: '🧘', categorie: 'Esprit', cible: 4 },
+  { id: 'h-meditation', titre: 'Méditer 10 min', emoji: '🧘', categorie: 'Esprit', cible: 4, montreCompte: (d, l) => joursSemaine(l).filter((j) => minutesDe(d, j, ZEN) >= 9.5).length },
   { id: 'h-sans-ecran', titre: 'Une soirée sans écran', emoji: '📵', categorie: 'Mental', cible: 1 },
   { id: 'h-bilan', titre: 'Faire le bilan de ta semaine (10 min)', emoji: '🗓️', categorie: 'Perso', cible: 1 },
   { id: 'h-nouveau', titre: 'Essayer quelque chose de nouveau', emoji: '✨', categorie: 'Mental', cible: 1 },
@@ -173,12 +188,15 @@ export const idEtape = (cle: string, i: number) => `e_${cle}_${i}`
 
 export function faite(d: Donnees, m: Mission, j: string): boolean | null {
   if (m.auto) return AUTO[m.auto](d, j)
+  if (parMontre(d, m, j)) return true                 // validée par ta montre
   const s = d.vie_suivi.find((x) => x.id === idJour(m.id, j))
   return s ? s.valeur > 0 : j === aujourdhui() ? null : false
 }
 export function compteHebdo(d: Donnees, m: MissionHebdo, l: string) {
   if (m.autoCompte) return m.autoCompte(d, l)
-  return d.vie_suivi.filter((s) => s.objectif_id === m.id && s.jour >= l && s.jour < decaler(l, 7)).reduce((t, s) => t + s.valeur, 0)
+  const coche = d.vie_suivi.filter((s) => s.objectif_id === m.id && s.jour >= l && s.jour < decaler(l, 7)).reduce((t, s) => t + s.valeur, 0)
+  // Ce que ta montre a vu compte aussi (sans additionner deux fois : on garde le plus grand)
+  return m.montreCompte ? Math.max(coche, m.montreCompte(d, l)) : coche
 }
 export function etapesFaites(d: Donnees, cle: string, n: number): (string | null)[] {
   return Array.from({ length: n }, (_, i) => { const s = d.vie_suivi.find((x) => x.id === idEtape(cle, i)); return s && s.valeur > 0 ? s.jour : null })

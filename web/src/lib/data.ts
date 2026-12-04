@@ -15,7 +15,7 @@ export function donneesEnCache(): Donnees | null {
 }
 
 /** Ajoute les listes manquantes (une copie gardée par une ancienne version de l'app peut ne pas les avoir) */
-const LISTES = ['recup', 'effort', 'sommeil', 'corps', 'journal', 'progression', 'activites', 'seances', 'vie_objectifs', 'vie_suivi', 'energie'] as const
+const LISTES = ['recup', 'effort', 'sommeil', 'corps', 'journal', 'progression', 'activites', 'seances', 'vie_objectifs', 'vie_suivi', 'energie', 'activite_jour'] as const
 export function completer(d: Partial<Donnees>): Donnees {
   const x = { ...d } as Donnees
   for (const cle of LISTES) if (!Array.isArray(x[cle])) (x as any)[cle] = []
@@ -41,7 +41,7 @@ export async function chargerDonnees(): Promise<Donnees> {
       if (error) throw new Error(`${table} : ${error.message}`)
       return data as any[]
     }
-    const [recup, effort, sommeil, corps, journal, progression, activites, seances, vie_objectifs, vie_suivi, energie] = await Promise.all([
+    const [recup, effort, sommeil, corps, journal, progression, activites, seances, vie_objectifs, vie_suivi, energie, activite_jour] = await Promise.all([
       lire('recuperation'),
       lire('effort', '*'),
       lire('sommeil'),
@@ -53,11 +53,15 @@ export async function chargerDonnees(): Promise<Donnees> {
       supabase!.from('vie_objectifs').select('*').order('ordre').then(({ data }) => data ?? []),
       lire('vie_suivi', '*', false).catch(() => []),
       lire('energie', 'jour,bb_actuel,bb_heure,bb_charge,bb_drain').catch(() => []),
+      lire('activite_jour', 'jour,pas,distance_km,minutes_moderees,minutes_intenses,calories_actives').catch(() => []),
     ])
-    // Les séances faites hors ligne partent maintenant (et restent affichées en attendant)
+    // Ce qui a été fait hors ligne (séances, carnet) part maintenant, et reste affiché en attendant
     await envoyerSeancesEnAttente()
+    await envoyerCarnetEnAttente()
     const attente = seancesEnAttente()
-    d = { recup, effort, sommeil, corps, journal, progression, activites, vie_objectifs: vie_objectifs as ObjectifVie[], vie_suivi, energie,
+    const carnet = carnetEnAttente()
+    const progressionAvecAttente = [...progression.filter((p: Progression) => !carnet.some((c) => cleCarnet(c) === cleCarnet(p))), ...carnet]
+    d = { recup, effort, sommeil, corps, journal, progression: progressionAvecAttente, activites, vie_objectifs: vie_objectifs as ObjectifVie[], vie_suivi, energie, activite_jour,
       seances: [...seances.filter((s) => !attente.some((a) => a.id === s.id)), ...attente], chargeLe: new Date().toISOString() }
   }
   try {
@@ -72,10 +76,42 @@ export async function enregistrerJournal(ligne: Journal) {
   if (error) throw new Error(error.message)
 }
 
-export async function enregistrerProgression(ligne: Progression) {
+// --- Carnet : pareil que les séances, un résultat noté sans réseau attend sur le téléphone
+const ATTENTE_CARNET = 'garmin-coach-carnet-en-attente'
+const cleCarnet = (p: Progression) => `${p.jour}|${p.exercice}`
+export function carnetEnAttente(): Progression[] {
+  try { return JSON.parse(localStorage.getItem(ATTENTE_CARNET) || '[]') } catch { return [] }
+}
+const ecrireCarnet = (l: Progression[]) => { try { localStorage.setItem(ATTENTE_CARNET, JSON.stringify(l)) } catch { /* plein */ } }
+
+async function envoyerCarnetEnAttente() {
   if (MODE_DEMO) return
-  const { error } = await supabase!.from('progression').upsert(ligne, { onConflict: 'jour,exercice' })
-  if (error) throw new Error(error.message)
+  const reste: Progression[] = []
+  for (const p of carnetEnAttente()) {
+    try {
+      const { error } = await supabase!.from('progression').upsert(p, { onConflict: 'jour,exercice' })
+      if (error) reste.push(p)
+    } catch { reste.push(p) }
+  }
+  ecrireCarnet(reste)
+}
+
+/** Enregistre un résultat. Renvoie true s'il est en ligne, false s'il attend le réseau (jamais perdu). */
+export async function enregistrerProgression(ligne: Progression): Promise<boolean> {
+  // On garde le meilleur du jour si une version attend déjà
+  const autres = carnetEnAttente().filter((x) => cleCarnet(x) !== cleCarnet(ligne))
+  const deja = carnetEnAttente().find((x) => cleCarnet(x) === cleCarnet(ligne))
+  ecrireCarnet([...autres, deja && deja.valeur > ligne.valeur ? deja : ligne])
+  if (MODE_DEMO) { ecrireCarnet(autres); return true }
+  await envoyerCarnetEnAttente()
+  return !carnetEnAttente().some((x) => cleCarnet(x) === cleCarnet(ligne))
+}
+
+/** Au retour du réseau : tout ce qui attend part (séances et carnet) */
+export async function envoyerToutEnAttente() {
+  try { await envoyerSeancesEnAttente() } catch { /* toujours pas de réseau */ }
+  try { await envoyerCarnetEnAttente() } catch { /* idem */ }
+  return seancesEnAttente().length + carnetEnAttente().length
 }
 
 // --- Séances : si pas de réseau à la salle, on les garde sur le téléphone et on les envoie plus tard

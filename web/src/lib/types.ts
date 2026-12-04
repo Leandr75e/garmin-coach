@@ -39,12 +39,16 @@ export interface Activite {
   calories: number | null
 }
 
+/** Pas et minutes actives de la journée (montre) */
+export interface ActiviteJour { jour: string; pas: number | null; distance_km: number | null; minutes_moderees: number | null; minutes_intenses: number | null; calories_actives: number | null }
+
 export interface Donnees {
   recup: Recup[]; effort: Effort[]; sommeil: Sommeil[]; corps: Corps[]
   journal: Journal[]; progression: Progression[]; activites: Activite[]
   seances: SeanceFaite[]
   vie_objectifs: ObjectifVie[]; vie_suivi: SuiviVie[]
   energie: Energie[]
+  activite_jour: ActiviteJour[]
   chargeLe: string   // quand ces données ont été chargées
 }
 

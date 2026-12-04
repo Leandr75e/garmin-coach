@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import type React from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Navigation, type Onglet } from './components/Navigation'
-import { chargerDonnees, donneesEnCache, enregistrerJournal, enregistrerProgression, enregistrerSeance, enregistrerSuiviVie } from './lib/data'
+import { chargerDonnees, donneesEnCache, enregistrerJournal, enregistrerProgression, enregistrerSeance, enregistrerSuiviVie, envoyerToutEnAttente } from './lib/data'
 import { aujourdhui } from './lib/dates'
 import { MODE_DEMO, supabase } from './lib/supabase'
 import { vibrer } from './lib/vibrer'
@@ -76,7 +76,14 @@ export default function App() {
     // Rafraîchit quand tu reviens sur l'app
     const auRetour = () => document.visibilityState === 'visible' && recharger()
     document.addEventListener('visibilitychange', auRetour)
-    return () => document.removeEventListener('visibilitychange', auRetour)
+    // Retour du réseau : ce qui attendait sur le téléphone (séances, carnet) part tout de suite
+    const reseau = async () => {
+      if (MODE_DEMO) return
+      const reste = await envoyerToutEnAttente()
+      if (reste === 0) { await recharger(); setToast('📶 Réseau retrouvé : tout est en ligne'); setTimeout(() => setToast(null), 2500) }
+    }
+    window.addEventListener('online', reseau)
+    return () => { document.removeEventListener('visibilitychange', auRetour); window.removeEventListener('online', reseau) }
   }, [connecte, recharger])
 
   const afficher = (t: string, duree = 2200) => { setToast(t); setTimeout(() => setToast(null), duree) }
@@ -123,15 +130,11 @@ export default function App() {
     }
   }
   const sauverProgression = async (p: Progression) => {
-    try {
-      await enregistrerProgression(p)
-      setD((x) => x && { ...x, progression: [...x.progression.filter((y) => !(y.jour === p.jour && y.exercice === p.exercice)), p] })
-      vibrer(12)
-      afficher('✓ Enregistré')
-    } catch (e) {
-      afficher(`✗ ${(e as Error).message}`)
-      throw e
-    }
+    // Jamais perdu : sans réseau, le résultat attend sur le téléphone et part tout seul plus tard
+    const enLigne = await enregistrerProgression(p)
+    setD((x) => x && { ...x, progression: [...x.progression.filter((y) => !(y.jour === p.jour && y.exercice === p.exercice)), p] })
+    vibrer(12)
+    afficher(enLigne ? '✓ Enregistré' : '📴 Gardé sur le téléphone, envoi au retour du réseau')
   }
 
   const sauverSeance = async (s: SeanceFaite, carnet: Progression[]) => {
@@ -142,7 +145,7 @@ export default function App() {
       const deja = d?.progression.find((x) => x.jour === p.jour && x.exercice === p.exercice)
       const ligne = { ...p, valeur: Math.max(p.valeur, deja?.valeur ?? 0) }
       ajouts.push(ligne)
-      try { await enregistrerProgression(ligne) } catch { /* hors ligne : ajouté au carnet plus tard à la main */ }
+      await enregistrerProgression(ligne)   // sans réseau : attend sur le téléphone, part tout seul plus tard
     }
     setD((x) => x && {
       ...x,

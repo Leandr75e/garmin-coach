@@ -31,6 +31,7 @@ import { analyseDuJour } from '../src/lib/jour'
 import { wrapped } from '../src/lib/wrapped'
 import { ENDORMISSEMENT_MIN } from '../src/lib/reglages'
 import type { Donnees } from '../src/lib/types'
+import { cleSecrete, signer } from './signature'
 import { HORAIRES, PLANNING, SEANCES } from '../src/lib/programme'
 import {
   clePeriodeMois, clePeriodeSaison, compteHebdo, defiDuMois, etapesFaites, faite, missionsDeLaSemaine, missionsDuJour, queteDeSaison, XP_VIE,
@@ -68,6 +69,8 @@ const REGLES: Record<Intensite, { max: number; ecart: number }> = {
 }
 
 interface Message { cle: string; type: string; prio: number; urgent?: boolean; titre: string; texte: string; onglet: string }
+// Messages qui parlent des missions du jour : on y ajoute des boutons « ✓ » pour cocher sans ouvrir l'app
+const AVEC_BOUTONS = new Set(['matinee', 'midi', 'aprem', 'missions', 'dernier'])
 
 async function principal() {
   const [prive, publique] = [await coffre('vapid_prive'), await coffre('vapid_public')]
@@ -85,7 +88,7 @@ async function principal() {
   const d: Donnees = {
     recup: await lire('recuperation'), effort: await lire('effort'), sommeil: await lire('sommeil'), corps: await lire('corps'),
     journal: await lire('journal'), progression: await lire('progression'), activites: await lire('activites'), seances: await lire('seances'),
-    vie_objectifs: [], vie_suivi: await lire('vie_suivi'), energie: await lire('energie'), chargeLe: new Date().toISOString(),
+    vie_objectifs: [], vie_suivi: await lire('vie_suivi'), energie: await lire('energie'), activite_jour: await lire('activite_jour'), chargeLe: new Date().toISOString(),
   }
   const maintenant = new Date()
   if (simulation && process.env.NOTIF_HEURE) { const [h, m] = process.env.NOTIF_HEURE.split(':'); maintenant.setHours(+h, +m) }
@@ -348,16 +351,27 @@ async function principal() {
   if (simulation) {
     console.log(`Intensité ${intensite} · ${nbDuJour} envoi(s) aujourd'hui · candidats : ${messages.map((m) => m.cle || m.type).join(', ') || 'aucun'}`)
     for (const m of process.env.NOTIF_TOUT ? messages : choisi ? [choisi] : []) console.log(`[${m.type}] ${m.titre}\n    ${m.texte}`)
+    if (choisi && AVEC_BOUTONS.has(choisi.cle.split('_')[0]) && restantes.length) console.log(`    boutons : ${restantes.slice(0, 2).map((m) => `[✓ ${m.emoji} ${m.titre}]`).join(' ')}`)
     return
   }
   if (!choisi) { console.log(`::notice::Rien à envoyer (${messages.length} en attente)`); return }
+
+  // Boutons « ✓ » (Android : jusqu'à 2 ; iPhone n'affiche pas les boutons, toucher la notif ouvre l'app)
+  let boutons: { action: string; title: string }[] = [], sigs: Record<string, string> = {}
+  if (AVEC_BOUTONS.has(choisi.cle.split('_')[0]) && restantes.length) {
+    const cle = await cleSecrete(sql, true)
+    const court = (t: string) => (t.length > 22 ? `${t.slice(0, 21)}…` : t)
+    const choix = restantes.slice(0, 2)
+    boutons = choix.map((m) => ({ action: `m:${m.id}`, title: `✓ ${m.emoji} ${court(m.titre)}` }))
+    sigs = Object.fromEntries(choix.map((m) => [m.id, signer(cle!, m.id, jour)]))
+  }
 
   let envoyes = 0, retires = 0
   for (const ab of abonnes) {
     if (choisi.type !== 'test' && ab.prefs[choisi.type] === false) continue
     try {
       await webpush.sendNotification({ endpoint: ab.endpoint, keys: { p256dh: ab.p256dh, auth: ab.auth } },
-        JSON.stringify({ titre: choisi.titre, texte: choisi.texte, onglet: choisi.onglet, tag: choisi.type }), { TTL: 3 * 3600 })
+        JSON.stringify({ titre: choisi.titre, texte: choisi.texte, onglet: choisi.onglet, tag: choisi.type, actions: boutons, jour, sigs }), { TTL: 3 * 3600 })
       envoyes++
     } catch (e: any) {
       if (e?.statusCode === 404 || e?.statusCode === 410) { await sql`DELETE FROM notif_abonnements WHERE id = ${ab.id}`; retires++ }

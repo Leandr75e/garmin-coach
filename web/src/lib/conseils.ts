@@ -77,7 +77,7 @@ export function genererConseils(recup: Recup | null, qcm: Journal | null, h: His
   const ajouter = (niveau: Niveau, texte: string) => conseils.push({ niveau, texte })
 
   // Base : la récupération du matin
-  if (!recup) ajouter('💡', "Pas encore de score de récupération pour aujourd'hui (synchronise ta montre, puis allume ton PC).")
+  if (!recup) ajouter('💡', "Pas encore de score de récupération pour aujourd'hui (synchronise ta montre dans Garmin Connect, puis touche 🔄).")
   else if (couleur === '🟢') ajouter('✅', `Récupération ${recup.score} % : ton corps est prêt. Bonne journée pour une séance exigeante (planche, OAHS, volume).`)
   else if (couleur === '🟡') ajouter('💡', `Récupération ${recup.score} % : séance technique ou volume modéré, garde de la marge.`)
   else ajouter('⚠️', `Récupération ${recup.score} % : privilégie repos, mobilité ou une séance très légère.`)
