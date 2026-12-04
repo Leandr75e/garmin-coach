@@ -27,3 +27,4 @@ dist-ssr
 public/demo.json
 .env
 .env.*
+scripts/logo-apercu.png

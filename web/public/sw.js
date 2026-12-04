@@ -1,6 +1,6 @@
 // Garde les fichiers de l'app en mémoire pour qu'elle s'ouvre même sans réseau.
 // Les données (Supabase) ne passent pas par ici : l'app garde elle-même les dernières connues.
-const CACHE = 'garmin-coach-v3'
+const CACHE = 'garmin-coach-v4'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest'])))
@@ -30,7 +30,7 @@ self.addEventListener('push', (e) => {
   let n = { titre: 'Garmin Coach', texte: '', onglet: 'jour', tag: 'garmin-coach' }
   try { n = { ...n, ...e.data.json() } } catch { /* message vide */ }
   e.waitUntil(self.registration.showNotification(n.titre, {
-    body: n.texte, tag: n.tag, icon: '/icone-192.png', badge: '/icone-192.png',
+    body: n.texte, tag: n.tag, icon: '/icone-192.png', badge: '/badge-96.png',
     data: { onglet: n.onglet }, vibrate: [60, 40, 60],
   }))
 })
