@@ -29,7 +29,7 @@ BASE_LOCALE = DOSSIER / "garmin.db"
 SECRETS = DOSSIER / ".streamlit" / "secrets.toml"
 
 # Les tableaux envoyés en ligne (sans la colonne "brut", trop lourde et inutile pour l'app)
-TABLEAUX = ["sommeil", "vfc", "stress", "frequence_cardiaque", "activites", "recuperation", "effort", "corps", "energie"]
+TABLEAUX = ["sommeil", "vfc", "stress", "frequence_cardiaque", "activites", "recuperation", "effort", "corps", "energie", "activite_jour"]
 # Les tableaux remplis depuis l'application (QCM, carnet, séances faites) : on les rapatrie
 TABLEAUX_APP = ["journal", "progression", "seances", "vie_objectifs", "vie_suivi", "notif_abonnements"]
 
@@ -67,29 +67,29 @@ def proprietaire():
     return str(UUID(valeur)) if valeur else None   # UUID() vérifie que c'est bien un identifiant
 
 
-def securiser(en_ligne) -> None:
-    """Verrouille les tableaux en ligne.
+def securiser(c, uid: str | None) -> None:
+    """Verrouille les tableaux en ligne. À appeler DANS la transaction d'envoi (c = connexion).
 
     - Personne d'anonyme ne peut rien lire (RLS activé, aucun droit pour "anon").
     - Seul TON compte (connecté dans l'application téléphone) peut lire les données
       de la montre, et lire/écrire le QCM et le carnet.
     Le PC, lui, utilise l'accès "propriétaire" de la base, qui n'est pas concerné.
-    À refaire après chaque envoi, car l'envoi recrée les tableaux.
     """
-    uid = proprietaire()
-    with en_ligne.begin() as c:
-        for nom in TABLEAUX + [n for n in TABLEAUX_APP if inspect(en_ligne).has_table(n)]:
-            ecriture = nom in TABLEAUX_APP
-            c.execute(text(f"ALTER TABLE {nom} ENABLE ROW LEVEL SECURITY"))
-            c.execute(text(f"REVOKE ALL ON {nom} FROM anon"))
-            c.execute(text(f"DROP POLICY IF EXISTS proprietaire ON {nom}"))
-            if not uid:
-                continue  # pas encore de compte : tout reste fermé
-            c.execute(text(f"GRANT {'SELECT, INSERT, UPDATE' if ecriture else 'SELECT'} ON {nom} TO authenticated"))
-            condition = f"(auth.uid() = '{uid}'::uuid)"
-            c.execute(text(
-                f"CREATE POLICY proprietaire ON {nom} FOR {'ALL' if ecriture else 'SELECT'} TO authenticated "
-                f"USING {condition}" + (f" WITH CHECK {condition}" if ecriture else "")))
+    for nom in TABLEAUX + TABLEAUX_APP:
+        if not inspect(c).has_table(nom):
+            continue
+        ecriture = nom in TABLEAUX_APP
+        c.execute(text(f"ALTER TABLE {nom} ENABLE ROW LEVEL SECURITY"))
+        c.execute(text(f"REVOKE ALL ON {nom} FROM anon"))
+        c.execute(text(f"DROP POLICY IF EXISTS proprietaire ON {nom}"))
+        if not uid:
+            c.execute(text(f"REVOKE ALL ON {nom} FROM authenticated"))
+            continue  # pas encore de compte : tout reste fermé
+        c.execute(text(f"GRANT {'SELECT, INSERT, UPDATE' if ecriture else 'SELECT'} ON {nom} TO authenticated"))
+        condition = f"(auth.uid() = '{uid}'::uuid)"
+        c.execute(text(
+            f"CREATE POLICY proprietaire ON {nom} FOR {'ALL' if ecriture else 'SELECT'} TO authenticated "
+            f"USING {condition}" + (f" WITH CHECK {condition}" if ecriture else "")))
 
 
 def rapatrier(con: sqlite3.Connection) -> None:
@@ -113,15 +113,20 @@ def synchroniser(con: sqlite3.Connection) -> None:
         return
 
     en_ligne = create_engine(url)
+    uid = proprietaire()
 
-    # 1) Envoi des données de la montre et des scores
-    for nom in TABLEAUX:
-        colonnes = [c[1] for c in con.execute(f"PRAGMA table_info({nom})") if c[1] != "brut"]
-        df = pd.read_sql(f"SELECT {', '.join(colonnes)} FROM {nom}", con)
-        df.to_sql(nom, en_ligne, if_exists="replace", index=False)
-
-    securiser(en_ligne)
-    print(f"\nEn ligne : {len(TABLEAUX)} tableaux envoyés et verrouillés ✓")
+    # 1) Envoi des données de la montre et des scores, en UNE SEULE transaction :
+    #    les tableaux sont recréés ET verrouillés avant que quiconque puisse les voir.
+    #    Pendant l'envoi, l'app lit encore l'ancienne version : jamais de tableau vide ni ouvert.
+    with en_ligne.begin() as c:
+        for nom in TABLEAUX:
+            colonnes = [x[1] for x in con.execute(f"PRAGMA table_info({nom})") if x[1] != "brut"]
+            if not colonnes:
+                continue
+            df = pd.read_sql(f"SELECT {', '.join(colonnes)} FROM {nom}", con)
+            df.to_sql(nom, c, if_exists="replace", index=False)
+        securiser(c, uid)
+    print(f"\nEn ligne : {len(TABLEAUX)} tableaux envoyés et verrouillés en une seule transaction ✓")
 
     en_ligne.dispose()
 

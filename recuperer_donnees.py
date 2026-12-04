@@ -154,6 +154,15 @@ def preparer_base(con: sqlite3.Connection) -> None:
             body_battery_diff INTEGER,   -- énergie dépensée selon Garmin
             brut TEXT
         );
+        CREATE TABLE IF NOT EXISTS activite_jour (
+            jour TEXT PRIMARY KEY,
+            pas INTEGER,
+            distance_km REAL,
+            minutes_moderees INTEGER,    -- minutes d'intensité modérée (marche rapide...)
+            minutes_intenses INTEGER,
+            calories_actives INTEGER,
+            brut TEXT
+        );
         CREATE TABLE IF NOT EXISTS energie (
             jour TEXT PRIMARY KEY,
             bb_actuel INTEGER,           -- dernière Body Battery connue
@@ -275,6 +284,20 @@ def enregistrer_jour(client: Garmin, con: sqlite3.Connection, jour: str) -> None
     except Exception as e:
         print(f"  Body Battery {jour} ✗ ({type(e).__name__})")
 
+    # Pas et minutes actives de la journée (servent à valider des missions toutes seules)
+    try:
+        st = client.get_stats(jour) or {}
+        if st.get("totalSteps") is not None:
+            con.execute(
+                "INSERT OR REPLACE INTO activite_jour VALUES (?,?,?,?,?,?,?)",
+                (jour, st.get("totalSteps"),
+                 round(st["totalDistanceMeters"] / 1000, 2) if st.get("totalDistanceMeters") else None,
+                 st.get("moderateIntensityMinutes"), st.get("vigorousIntensityMinutes"),
+                 st.get("activeKilocalories"), json.dumps(st)),
+            )
+    except Exception as e:
+        print(f"  Pas {jour} ✗ ({type(e).__name__})")
+
     # Fréquence cardiaque
     fc = client.get_heart_rates(jour) or {}
     if fc.get("restingHeartRate") or fc.get("maxHeartRate"):
@@ -334,12 +357,32 @@ def main() -> None:
             if erreur:
                 sys.exit(1)
 
-    # Le coffre en ligne : la même base et la même session Garmin pour le PC et GitHub
     import envoyer_en_ligne
+    import coffre
     url = envoyer_en_ligne.adresse_en_ligne()
+
+    # Pour ne pas solliciter Garmin sans arrêt :
+    #   - la nuit de cette nuit est déjà là  -> au plus une mise à jour toutes les 4 heures
+    #   - elle manque (montre pas encore synchronisée) -> on réessaie toutes les 25 minutes
+    # On vérifie AVANT de télécharger la base : si rien à faire, on s'arrête sans rien télécharger.
+    if auto and not force:
+        derniere, nuit_ok = None, False
+        if url:
+            try:
+                derniere = float(coffre.lire_valeur(url, "derniere_maj") or 0) or None
+                nuit_ok = coffre.lire_valeur(url, "nuit_recue") == date.today().isoformat()
+            except Exception:
+                derniere = None
+        if derniere is None and DERNIERE_MAJ.exists():
+            derniere, nuit_ok = DERNIERE_MAJ.stat().st_mtime, nuit_deja_recue()
+        attente = 4 * 3600 if nuit_ok else 25 * 60
+        if derniere and time.time() - derniere < attente:
+            annonce(f"Déjà à jour (prochain essai dans moins de {attente // 60} min).")
+            return
+
+    # Le coffre en ligne : la même base et la même session Garmin pour le PC et GitHub
     if url:
         try:
-            import coffre
             recus = coffre.recuperer(url)
             if recus:
                 print(f"Coffre : {', '.join(recus)} récupéré(s) ✓")
@@ -348,23 +391,6 @@ def main() -> None:
             url = None
     if cloud and not BASE_DE_DONNEES.exists():
         annonce("Le coffre est vide : lance d'abord une mise à jour depuis le PC.", erreur=True)
-
-    # Pour ne pas solliciter Garmin sans arrêt :
-    #   - la nuit de cette nuit est déjà là  -> au plus une mise à jour toutes les 4 heures
-    #   - elle manque (montre pas encore synchronisée) -> on réessaie toutes les 30 minutes
-    if auto and not force:
-        derniere = None
-        if url:
-            try:
-                derniere = float(coffre.lire_valeur(url, "derniere_maj") or 0) or None
-            except Exception:
-                derniere = None
-        if derniere is None and DERNIERE_MAJ.exists():
-            derniere = DERNIERE_MAJ.stat().st_mtime
-        attente = 4 * 3600 if nuit_deja_recue() else 25 * 60
-        if derniere and time.time() - derniere < attente:
-            annonce(f"Déjà à jour (prochain essai dans moins de {attente // 60} min).")
-            return
 
     nombres = [a for a in sys.argv[1:] if a.isdigit()]
     nb_jours = int(nombres[0]) if nombres else 7
@@ -467,6 +493,7 @@ def main() -> None:
     if url:
         try:
             coffre.ecrire_valeur(url, "derniere_maj", str(time.time()))
+            coffre.ecrire_valeur(url, "nuit_recue", date.today().isoformat() if nuit_deja_recue() else "")
             envoyes = coffre.deposer(url)
             print(f"Coffre : {', '.join(envoyes) or 'rien de nouveau'} ✓")
         except Exception as e:
