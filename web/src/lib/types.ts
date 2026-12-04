@@ -50,6 +50,8 @@ export interface Donnees {
   energie: Energie[]
   activite_jour: ActiviteJour[]
   deblocages: { id: string; jour: string }[]   // dates d'obtention des badges et paliers (sauvegardées en ligne)
+  forme?: { jour: string; vo2max: number | null }[]   // VO2max Garmin (après les courses en extérieur)
+  profil?: { cle: string; valeur: string }[]           // sexe, année de naissance (pour se comparer à sa tranche d'âge)
   chargeLe: string   // quand ces données ont été chargées
 }
 

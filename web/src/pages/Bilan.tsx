@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Graphique } from '../components/Graphiques'
 import { Metrique } from '../components/Metrique'
 import { Decouvertes } from '../components/Decouvertes'
+import { Monde } from '../components/Monde'
 import { vibrer } from '../lib/vibrer'
 import { aujourdhui, dateCourte, decaler, duree, lundi, nb } from '../lib/dates'
 import type { Donnees } from '../lib/types'
@@ -20,7 +21,7 @@ const ecart = (a: number | null, b: number | null, suffixe = '') => {
   return `${e > 0 ? '+' : ''}${e === 0 ? '=' : e}${e === 0 ? '' : suffixe} vs sem. préc.`
 }
 
-export type VueBilan = 'semaine' | 'decouvertes' | 'tendances'
+export type VueBilan = 'semaine' | 'decouvertes' | 'tendances' | 'monde'
 
 export function Bilan({ d, vue, setVue, ouvrirWrapped }: { d: Donnees; vue: VueBilan; setVue: (v: VueBilan) => void; ouvrirWrapped?: (lundi: string) => void }) {
   const lundiActuel = lundi(aujourdhui())
@@ -67,8 +68,8 @@ export function Bilan({ d, vue, setVue, ouvrirWrapped }: { d: Donnees; vue: VueB
     <div>
       <h1 className="page-title">Bilan</h1>
       <div className="seg" style={{ display: 'flex', margin: '10px 0 14px' }}>
-        {([['semaine', '📅 Semaine'], ['decouvertes', '🔍 Découvertes'], ['tendances', '📈 Tendances']] as const).map(([v, nom]) => (
-          <button key={v} className={vue === v ? 'on' : ''} style={{ flex: 1, padding: '9px 4px', fontSize: 13.5 }}
+        {([['semaine', '📅 Semaine'], ['decouvertes', '🔍 Découvertes'], ['tendances', '📈 Tendances'], ['monde', '🌍 Monde']] as const).map(([v, nom]) => (
+          <button key={v} className={vue === v ? 'on' : ''} style={{ flex: 1, padding: '9px 2px', fontSize: 12.5, whiteSpace: 'nowrap' }}
             onClick={() => { vibrer(6); setVue(v); window.scrollTo({ top: 0 }) }}>{nom}</button>
         ))}
       </div>
@@ -141,6 +142,8 @@ export function Bilan({ d, vue, setVue, ouvrirWrapped }: { d: Donnees; vue: VueB
       <div className="section-title" id="decouvertes" style={{ marginTop: 6 }}>Ce qui marche pour toi</div>
       <Decouvertes d={d} />
       </>}
+
+      {vue === 'monde' && <Monde d={d} />}
 
       {vue === 'tendances' && <>
       <div className="row" style={{ marginTop: 6, marginBottom: 10 }}>

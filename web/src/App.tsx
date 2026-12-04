@@ -199,7 +199,7 @@ export default function App() {
             {onglet === 'seances' && <Seances d={d} sauverSeance={sauverSeance} />}
             {onglet === 'objectifs' && <Objectifs d={d} vue={vueObjectifs} setVue={setVueObjectifs} sauverSuivi={sauverSuiviVie} sauverProgression={sauverProgression} />}
             {onglet === 'bilan' && <Bilan d={d} vue={vueBilan} setVue={setVueBilan} ouvrirWrapped={setWrapped} />}
-            {onglet === 'profil' && <Profil d={d} testerNotification={MODE_DEMO ? undefined : testerNotification}
+            {onglet === 'profil' && <Profil d={d} voirMonde={() => { setVueBilan('monde'); choisir('bilan') }} testerNotification={MODE_DEMO ? undefined : testerNotification}
               deconnecter={MODE_DEMO ? undefined : () => supabase!.auth.signOut()} />}
           </motion.div>
         </AnimatePresence>

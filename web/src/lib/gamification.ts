@@ -4,6 +4,7 @@ import { etatObjectif, OBJECTIFS } from './objectifs'
 import { PLANNING } from './programme'
 import type { Donnees, SerieFaite } from './types'
 import { DEBUT_4_MISSIONS, missionsDuJour, scoreJour, statsVie } from './vie'
+import { comparaisons } from './monde'
 
 export const XP = { seance: 50, seanceMontre: 30, qcm: 10, km: 2, record: 100, palier: 250 }
 
@@ -70,6 +71,7 @@ const RARETE: Record<string, Rarete> = {
   parfaite: 'rare', series100: 'rare', straddle10: 'epique', full: 'legendaire', candle5: 'epique', semi: 'rare', km30: 'epique',
   marathon: 'legendaire', dormeur: 'rare', recup90: 'rare', records10: 'rare', minuit: 'rare', tension: 'rare',
   notes5: 'rare', progres20: 'rare', allure5: 'epique', records3: 'epique', 'journee6': 'epique',
+  'monde-top10': 'rare', 'monde-vo2': 'epique', 'monde-semi': 'epique', 'monde-triple': 'legendaire', 'coeur-athlete': 'rare',
   serie3: 'rare', serie7: 'epique', serie30: 'legendaire', semaine: 'rare', mois: 'rare', equilibre: 'epique', 'zero-rate': 'epique', centurion: 'rare',
 }
 // Badges secrets : on ne sait pas comment les obtenir avant de tomber dessus
@@ -146,6 +148,12 @@ export function badges(d: Donnees): Badge[] {
     && missionsDuJour(j).length >= 6 && scoreJour(d, j) === 1)
   const equilibre = [...new Set(d.journal.map((q) => q.jour))].filter((j) => j >= '2026-11-30').some((j) => scoreJour(d, j) === 1 && seanceFaiteLe(d, j))
 
+  // Toi vs le monde (repères sourcés, voir lib/monde.ts)
+  const monde = comparaisons(d)
+  const pc = (id: string) => monde.find((c) => c.id === id)
+  const top10 = monde.filter((c) => c.percentile != null && c.percentile >= 90).length
+  const semiReel = pc('course-semi')
+  const fcMonde = pc('fc')
   const liste: Brut[] = [
     { id: 'premiere', emoji: '🥇', nom: 'Première séance', desc: 'Terminer une séance avec le mode séance', ok: d.seances.length >= 1 },
     { id: 'qcm7', emoji: '🔥', nom: 'Série de 7', desc: 'QCM rempli 7 jours d\'affilée', ok: serieQcm >= 7, avance: `${Math.min(serieQcm, 7)}/7` },
@@ -186,6 +194,12 @@ export function badges(d: Donnees): Badge[] {
     { id: 'zero-rate', domaine: 'vie', emoji: '🛡️', nom: 'Sans faute', desc: 'Une semaine entière sans aucune mission ratée', ok: semaineSansFaute(d) },
     { id: 'centurion', domaine: 'vie', emoji: '💯', nom: 'Centurion', desc: '100 missions accomplies', ok: vie.faites >= 100, avance: `${Math.min(vie.faites, 100)}/100` },
     { id: 'journee6', domaine: 'vie', emoji: '🎰', nom: 'Six sur six', desc: 'Une journée parfaite avec 6 missions', ok: journee6 },
+    // --- Toi vs le monde
+    { id: 'monde-top10', emoji: '🌍', nom: 'Top 10 % mondial', desc: 'Un indicateur dans le top 10 % (VO2max, course, VFC…)', ok: top10 >= 1 },
+    { id: 'monde-triple', emoji: '👑', nom: 'Triple menace', desc: 'Top 10 % sur 3 indicateurs en même temps', ok: top10 >= 3, avance: `${Math.min(top10, 3)}/3` },
+    { id: 'monde-vo2', emoji: '🫁', nom: 'Moteur d\'élite', desc: 'VO2max dans le top 5 % de ta tranche d\'âge', ok: (pc('vo2max')?.percentile ?? 0) >= 95 },
+    { id: 'monde-semi', emoji: '🏅', nom: 'Semi d\'élite amateur', desc: 'Un vrai semi (21,1 km) dans le top 10 % des finishers', ok: !!semiReel && !semiReel.estime && (semiReel.percentile ?? 0) >= 90 },
+    { id: 'coeur-athlete', emoji: '❤️', nom: 'Cœur d\'athlète', desc: 'FC au repos sous 50 bpm (moyenne sur 7 jours)', ok: (fcMonde?.rang ?? '').startsWith('Cœur') },
   ]
   return liste.map((b) => ({ ...b, rarete: RARETE[b.id] ?? 'commun', secret: SECRETS[b.id], progres: b.ok ? 1 : progresDe(b.avance) }))
 }

@@ -15,7 +15,7 @@ export function donneesEnCache(): Donnees | null {
 }
 
 /** Ajoute les listes manquantes (une copie gardée par une ancienne version de l'app peut ne pas les avoir) */
-const LISTES = ['recup', 'effort', 'sommeil', 'corps', 'journal', 'progression', 'activites', 'seances', 'vie_objectifs', 'vie_suivi', 'energie', 'activite_jour', 'deblocages'] as const
+const LISTES = ['recup', 'effort', 'sommeil', 'corps', 'journal', 'progression', 'activites', 'seances', 'vie_objectifs', 'vie_suivi', 'energie', 'activite_jour', 'deblocages', 'forme', 'profil'] as const
 export function completer(d: Partial<Donnees>): Donnees {
   const x = { ...d } as Donnees
   for (const cle of LISTES) if (!Array.isArray(x[cle])) (x as any)[cle] = []
@@ -41,7 +41,7 @@ export async function chargerDonnees(): Promise<Donnees> {
       if (error) throw new Error(`${table} : ${error.message}`)
       return data as any[]
     }
-    const [recup, effort, sommeil, corps, journal, progression, activites, seances, vie_objectifs, vie_suivi, energie, activite_jour, deblocages] = await Promise.all([
+    const [recup, effort, sommeil, corps, journal, progression, activites, seances, vie_objectifs, vie_suivi, energie, activite_jour, deblocages, forme, profil] = await Promise.all([
       lire('recuperation'),
       lire('effort', '*'),
       lire('sommeil'),
@@ -55,6 +55,8 @@ export async function chargerDonnees(): Promise<Donnees> {
       lire('energie', 'jour,bb_actuel,bb_heure,bb_charge,bb_drain').catch(() => []),
       lire('activite_jour', 'jour,pas,distance_km,minutes_moderees,minutes_intenses,calories_actives').catch(() => []),
       supabase!.from('deblocages').select('id,jour').then(({ data }) => data ?? [], () => []),
+      lire('forme', 'jour,vo2max').catch(() => []),
+      supabase!.from('profil').select('cle,valeur').then(({ data }) => data ?? [], () => []),
     ])
     // Ce qui a été fait hors ligne (séances, carnet) part maintenant, et reste affiché en attendant
     await envoyerSeancesEnAttente()
@@ -62,7 +64,7 @@ export async function chargerDonnees(): Promise<Donnees> {
     const attente = seancesEnAttente()
     const carnet = carnetEnAttente()
     const progressionAvecAttente = [...progression.filter((p: Progression) => !carnet.some((c) => cleCarnet(c) === cleCarnet(p))), ...carnet]
-    d = { recup, effort, sommeil, corps, journal, progression: progressionAvecAttente, activites, vie_objectifs: vie_objectifs as ObjectifVie[], vie_suivi, energie, activite_jour, deblocages,
+    d = { recup, effort, sommeil, corps, journal, progression: progressionAvecAttente, activites, vie_objectifs: vie_objectifs as ObjectifVie[], vie_suivi, energie, activite_jour, deblocages, forme, profil,
       seances: [...seances.filter((s) => !attente.some((a) => a.id === s.id)), ...attente], chargeLe: new Date().toISOString() }
   }
   try {

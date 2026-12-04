@@ -154,6 +154,15 @@ def preparer_base(con: sqlite3.Connection) -> None:
             body_battery_diff INTEGER,   -- énergie dépensée selon Garmin
             brut TEXT
         );
+        CREATE TABLE IF NOT EXISTS forme (
+            jour TEXT PRIMARY KEY,
+            vo2max REAL,                 -- VO2max estimé par Garmin (mesuré après une course en extérieur)
+            brut TEXT
+        );
+        CREATE TABLE IF NOT EXISTS profil (
+            cle TEXT PRIMARY KEY,        -- sexe, annee_naissance (pour se comparer à sa tranche d'âge)
+            valeur TEXT
+        );
         CREATE TABLE IF NOT EXISTS activite_jour (
             jour TEXT PRIMARY KEY,
             pas INTEGER,
@@ -284,6 +293,9 @@ def enregistrer_jour(client: Garmin, con: sqlite3.Connection, jour: str) -> None
     except Exception as e:
         print(f"  Body Battery {jour} ✗ ({type(e).__name__})")
 
+    # VO2max du jour (Garmin ne le met à jour qu'après une course en extérieur : souvent vide)
+    enregistrer_vo2max(client, con, jour)
+
     # Pas et minutes actives de la journée (servent à valider des missions toutes seules)
     try:
         st = client.get_stats(jour) or {}
@@ -313,6 +325,31 @@ def enregistrer_jour(client: Garmin, con: sqlite3.Connection, jour: str) -> None
             ),
         )
     con.commit()
+
+
+def enregistrer_vo2max(client: Garmin, con: sqlite3.Connection, jour: str) -> None:
+    try:
+        m = client.get_max_metrics(jour) or []
+        g = ((m[0] if isinstance(m, list) and m else m) or {}).get("generic") or {}
+        if g.get("vo2MaxPreciseValue") or g.get("vo2MaxValue"):
+            con.execute("INSERT OR REPLACE INTO forme VALUES (?,?,?)",
+                        (jour, g.get("vo2MaxPreciseValue") or g.get("vo2MaxValue"), json.dumps(g)))
+    except Exception as e:
+        print(f"  VO2max {jour} ✗ ({type(e).__name__})")
+
+
+def enregistrer_profil(client: Garmin, con: sqlite3.Connection) -> None:
+    """Sexe et année de naissance (pas la date complète) : pour te comparer aux gens de ton âge."""
+    try:
+        u = (client.get_user_profile() or {}).get("userData") or {}
+        sexe = {"MALE": "homme", "FEMALE": "femme"}.get(str(u.get("gender") or "").upper())
+        annee = str(u.get("birthDate") or "")[:4]
+        for cle, valeur in (("sexe", sexe), ("annee_naissance", annee if annee.isdigit() else None)):
+            if valeur:
+                con.execute("INSERT OR REPLACE INTO profil VALUES (?,?)", (cle, valeur))
+        con.commit()
+    except Exception as e:
+        print(f"  Profil ✗ ({type(e).__name__})")
 
 
 def nuit_deja_recue() -> bool:
@@ -427,6 +464,14 @@ def main() -> None:
         except Exception as e:
             print(f"  {jour} ✗ ({e})")
         time.sleep(0.5)  # petite pause pour ne pas surcharger Garmin
+
+    # Profil (sexe, année de naissance) et, la première fois, l'historique du VO2max sur 30 jours
+    enregistrer_profil(client, con)
+    if con.execute("SELECT COUNT(*) FROM forme").fetchone()[0] == 0:
+        for k in range(nb_jours, 31):
+            enregistrer_vo2max(client, con, (date.today() - timedelta(days=k)).isoformat())
+            time.sleep(0.3)
+        con.commit()
 
     # Activités / entraînements (une seule demande pour toute la période)
     try:

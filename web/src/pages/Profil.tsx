@@ -4,12 +4,13 @@ import { lireDeblocages, noterDeblocages, type Deblocages, type Nouveaute } from
 import { ReglagesNotifications } from '../components/ReglagesNotifications'
 import { ReglagesMontre } from '../components/ReglagesMontre'
 import { badges, RARETES, trophees } from '../lib/gamification'
+import { MondeApercu } from '../components/Monde'
 import { enregistrerDeblocages } from '../lib/data'
 import type { Donnees } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 
 /** Onglet Profil : ton niveau, tes trophées et badges (sport + vie), tes réglages */
-export function Profil({ d, testerNotification, deconnecter }: { d: Donnees; testerNotification?: () => Promise<void>; deconnecter?: () => void }) {
+export function Profil({ d, testerNotification, deconnecter, voirMonde }: { d: Donnees; testerNotification?: () => Promise<void>; deconnecter?: () => void; voirMonde?: () => void }) {
   const [domaine, setDomaine] = useState<'sport' | 'vie'>('sport')
   const listeTrophees = useMemo(() => trophees(d), [d])
   const listeBadges = useMemo(() => badges(d), [d])
@@ -31,6 +32,7 @@ export function Profil({ d, testerNotification, deconnecter }: { d: Donnees; tes
       <h1 className="page-title">Profil</h1>
       <div className="page-sub">{obtenus} badge{obtenus > 1 ? 's' : ''} sur {listeBadges.length} · {listeTrophees.filter((x) => x.valeur >= x.seuils[0]).length} trophées débloqués</div>
       <CarteNiveau d={d} />
+      <MondeApercu d={d} voir={voirMonde} />
 
       <div className="section-title">Presque !</div>
       <Presque badges={listeBadges} trophees={listeTrophees} />

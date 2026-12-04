@@ -88,7 +88,7 @@ async function principal() {
   const d: Donnees = {
     recup: await lire('recuperation'), effort: await lire('effort'), sommeil: await lire('sommeil'), corps: await lire('corps'),
     journal: await lire('journal'), progression: await lire('progression'), activites: await lire('activites'), seances: await lire('seances'),
-    vie_objectifs: [], vie_suivi: await lire('vie_suivi'), energie: await lire('energie'), activite_jour: await lire('activite_jour'), deblocages: [], chargeLe: new Date().toISOString(),
+    vie_objectifs: [], vie_suivi: await lire('vie_suivi'), energie: await lire('energie'), activite_jour: await lire('activite_jour'), deblocages: [], forme: await lire('forme'), profil: await lire('profil'), chargeLe: new Date().toISOString(),
   }
   const maintenant = new Date()
   if (simulation && process.env.NOTIF_HEURE) { const [h, m] = process.env.NOTIF_HEURE.split(':'); maintenant.setHours(+h, +m) }
