@@ -37,7 +37,9 @@ async function lancer(workflow: string, inputs: Record<string, unknown>) {
 async function reveil() {
   if (!process.env.GITHUB_TOKEN) return json({ erreur: 'GITHUB_TOKEN manquant sur Vercel' }, 500)
   // Heure de Paris (le serveur est en UTC)
-  const h = +new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(new Date())
+  // (format « en-GB » : renvoie juste « 9 » ; le format français renverrait « 9 h », illisible comme nombre)
+  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: 'numeric', hourCycle: 'h23' }).format(new Date()))
+  if (!Number.isInteger(h) || h < 0 || h > 23) return json({ erreur: 'Heure de Paris illisible' }, 500)
   const fait: Record<string, string> = {}
   // Notifications : de 6h à 1h59 (le robot décide lui-même s'il envoie quelque chose)
   if (h >= 6 || h < 2) {
