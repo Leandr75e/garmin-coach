@@ -5,9 +5,9 @@
  *  - Effort : effort mesuré + ton activité habituelle par heure + les séances notées dans l'app
  *  - Sommeil : besoin de cette nuit = ton besoin personnel + ta dette + l'effort du jour
  */
-import { aujourdhui, decaler } from './dates'
-import { besoinSommeil } from './sommeil'
-import type { Donnees } from './types'
+import { aujourdhui, decaler } from './dates.js'
+import { besoinSommeil } from './sommeil.js'
+import type { Donnees } from './types.js'
 
 const date = (s: string) => new Date(s.replace(' ', 'T'))
 const heures = (de: Date, a: Date) => Math.max(0, (a.getTime() - de.getTime()) / 3600000)

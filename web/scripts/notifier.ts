@@ -379,6 +379,14 @@ async function principal() {
     }
   }
   if (choisi.cle) await sql`INSERT INTO notif_envois (cle) VALUES (${choisi.cle}) ON CONFLICT (cle) DO NOTHING`
+  // ⌚ Le même rappel sur la montre : l'appli Garmin Coach le récupère (toutes les 10 min) et fait vibrer ton poignet
+  try {
+    await sql`CREATE TABLE IF NOT EXISTS montre_rappels (id BIGSERIAL PRIMARY KEY, titre TEXT, texte TEXT, onglet TEXT, cree TIMESTAMPTZ DEFAULT now())`
+    await sql`ALTER TABLE montre_rappels ENABLE ROW LEVEL SECURITY`
+    await sql`REVOKE ALL ON montre_rappels FROM anon, authenticated`
+    await sql`INSERT INTO montre_rappels (titre, texte, onglet) VALUES (${choisi.titre}, ${choisi.texte}, ${choisi.onglet})`
+    await sql`DELETE FROM montre_rappels WHERE cree < now() - interval '3 days'`
+  } catch { console.log('::warning::Rappel montre non enregistré') }
   console.log(`::notice::${envoyes} notification(s) envoyée(s) · ${messages.length - 1} autre(s) en attente${retires ? ` · ${retires} abonnement(s) expiré(s) retiré(s)` : ''}`)
 }
 

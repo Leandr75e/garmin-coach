@@ -1,7 +1,7 @@
 /** Tout ce qu'on calcule pour un jour donné (utilisé par plusieurs écrans) */
-import { genererConseils, listeDouleurs } from './conseils'
-import { aujourdhui } from './dates'
-import type { Donnees } from './types'
+import { genererConseils, listeDouleurs } from './conseils.js'
+import { aujourdhui } from './dates.js'
+import type { Donnees } from './types.js'
 
 export function analyseDuJour(d: Donnees, jour = aujourdhui()) {
   const recup = d.recup.find((r) => r.jour === jour) ?? null

@@ -2,7 +2,7 @@
  * Ton programme d'entraînement (cycle Full Planche + OAH).
  * Pour modifier une séance, un exercice ou le planning : c'est ici, tout est en clair.
  */
-import type { Couleur } from './types'
+import type { Couleur } from './types.js'
 
 export type Unite = 's' | 'reps' | 'essais'
 export interface Exercice {

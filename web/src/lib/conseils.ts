@@ -3,7 +3,7 @@
  * Chaque règle regarde tes chiffres (montre) et ton QCM du jour, et ajoute un conseil si elle s'applique.
  * Conseils de coach, pas un avis médical.
  */
-import type { Couleur, Journal, Recup } from './types'
+import type { Couleur, Journal, Recup } from './types.js'
 
 export type Niveau = '🛑' | '⚠️' | '💡' | '✅'
 export interface Conseil { niveau: Niveau; texte: string }

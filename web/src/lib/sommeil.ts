@@ -8,9 +8,9 @@
  * Garde-fous : il faut au moins 14 nuits avec un score de récup, et le résultat reste entre 7 h et 9 h 30
  * (arrondi au quart d'heure). Sinon, on garde la valeur par défaut de reglages.ts.
  */
-import { aujourdhui, decaler } from './dates'
-import { BESOIN_SOMMEIL_MIN } from './reglages'
-import type { Donnees } from './types'
+import { aujourdhui, decaler } from './dates.js'
+import { BESOIN_SOMMEIL_MIN } from './reglages.js'
+import type { Donnees } from './types.js'
 
 const JOURS = 90
 const NUITS_MIN = 14

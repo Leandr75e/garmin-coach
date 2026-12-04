@@ -13,3 +13,11 @@ __pycache__/
 *token*.txt
 *.txt.secret
 ZZ.*
+
+# Montre (Connect IQ) : fichiers compilés et clé de développeur (jamais sur GitHub)
+montre/**/bin/
+montre/**/*.prg
+montre/**/*.iq
+montre/**/*.debug.xml
+*.der
+*.pem

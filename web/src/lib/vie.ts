@@ -8,9 +8,9 @@
  * et font le tour de toute la liste avant de répéter une mission.
  * Une mission ratée fait perdre des points : c'est voulu.
  */
-import { aujourdhui, decaler, lundi } from './dates'
-import { PLANNING } from './programme'
-import type { Donnees, SuiviVie } from './types'
+import { aujourdhui, decaler, lundi } from './dates.js'
+import { PLANNING } from './programme.js'
+import type { Donnees, SuiviVie } from './types.js'
 
 export const DEBUT = '2026-11-30'   // jour de lancement des missions (rien n'est compté avant)
 

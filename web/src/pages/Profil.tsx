@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Celebration, CarteNiveau, GrilleBadges, Presque, SalleTrophees } from '../components/Recompenses'
 import { lireDeblocages, noterDeblocages, type Deblocages, type Nouveaute } from '../lib/deblocages'
 import { ReglagesNotifications } from '../components/ReglagesNotifications'
+import { ReglagesMontre } from '../components/ReglagesMontre'
 import { badges, RARETES, trophees } from '../lib/gamification'
 import { enregistrerDeblocages } from '../lib/data'
 import type { Donnees } from '../lib/types'
@@ -46,6 +47,7 @@ export function Profil({ d, testerNotification, deconnecter }: { d: Donnees; tes
 
       <div className="section-title">Réglages</div>
       <ReglagesNotifications tester={testerNotification} />
+      <ReglagesMontre />
       <Celebration liste={nouveautes} fermer={() => setNouveautes([])} />
       {deconnecter && <button className="btn ghost" style={{ marginTop: 16 }} onClick={deconnecter}>Se déconnecter</button>}
     </div>
