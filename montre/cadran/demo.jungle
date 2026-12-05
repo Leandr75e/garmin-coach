@@ -1,0 +1,4 @@
+# Garmin Coach - cadran, version démo pour le simulateur (fausses données)
+project.manifest = manifest.xml
+base.sourcePath = source;../commun
+base.excludeAnnotations = normal

@@ -1,0 +1,4 @@
+# Version DÉMO (simulateur uniquement) : fausses données, pas de serveur
+project.manifest = manifest.xml
+base.sourcePath = source;../commun
+base.excludeAnnotations = normal

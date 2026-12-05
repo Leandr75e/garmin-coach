@@ -1,0 +1,4 @@
+# Garmin Coach - appli montre. Le dossier "commun" est partagé avec le cadran.
+project.manifest = manifest.xml
+base.sourcePath = source;../commun
+base.excludeAnnotations = demo

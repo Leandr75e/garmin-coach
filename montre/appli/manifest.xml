@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!-- Garmin Coach : l'appli montre (séance au poignet, missions, QCM, rappels) -->
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
+    <iq:application id="9bca82c3d63c4fec8c954922ad431cef" type="watch-app" name="@Strings.Nom" entry="CoachApp" launcherIcon="@Drawables.Icone" minApiLevel="3.3.0">
+        <iq:products>
+            <iq:product id="vivoactive5"/>
+        </iq:products>
+        <iq:permissions>
+            <iq:uses-permission id="Background"/>
+            <iq:uses-permission id="Communications"/>
+            <iq:uses-permission id="Fit"/>
+            <iq:uses-permission id="Sensor"/>
+            <iq:uses-permission id="SensorHistory"/>
+        </iq:permissions>
+        <iq:languages>
+            <iq:language>fre</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>
