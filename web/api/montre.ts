@@ -196,7 +196,9 @@ async function traiter(request: Request) {
     }
     return json({ erreur: 'Action inconnue' }, 400)
   } catch (e) {
-    return json({ erreur: `Erreur serveur (${(e as Error).name})` }, 500)
+    // Seulement le code de l'erreur (ex. 28P01 = mot de passe refusé) : jamais d'adresse ni de détail personnel
+    const code = String((e as { code?: unknown }).code ?? (e as Error).name).replace(/[^A-Za-z0-9_]/g, '').slice(0, 20)
+    return json({ erreur: `Erreur serveur (${code})` }, 500)
   } finally {
     await sql.end({ timeout: 2 }).catch(() => {})
   }
