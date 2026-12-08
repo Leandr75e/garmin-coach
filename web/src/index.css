@@ -439,14 +439,22 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
 @keyframes monte-340 { to { transform: translateY(-340px); } }
 
 /* --- Aperçu d'un thème dans la boutique Style : une mini-app dans son thème --- */
-.apercu-theme { position: relative; width: 84px; height: 62px; border-radius: 12px; overflow: hidden; background: var(--bg); border: 1px solid var(--line-2); isolation: isolate; }
-.apercu-theme .decor { position: absolute; }
+.apercu-theme { position: relative; width: 84px; height: 62px; border-radius: 12px; overflow: hidden; background: var(--bg); border: 1px solid var(--line-2); isolation: isolate; contain: strict; }
+/* Aperçus figés : aucun décor ne bouge dans la boutique (sinon 17 décors animés à recalculer à chaque image) */
+.apercu-theme *, .apercu-theme *::before, .apercu-theme *::after { animation: none !important; }
+.apercu-theme .decor { position: absolute; filter: none; }
+/* Le soleil de Solaire est immense (140vmax) : dans un aperçu de 84 px, on le ramène à sa taille */
+.apercu-theme .decor[data-theme="solaire"]::before { top: -70px; width: 140px; height: 140px; margin-left: -70px; }
 .apercu-theme .mini-titre { position: absolute; left: 8px; top: 5px; font-size: 15px; line-height: 1.25; }
 .apercu-theme .mini-carte { position: absolute; left: 8px; right: 8px; top: 27px; height: 12px; border-radius: calc(var(--radius) / 3);
   background: var(--card-fond, var(--card)); border: 1px solid var(--card-bord, var(--line)); }
 .apercu-theme .mini-btn { position: absolute; left: 8px; right: 30px; bottom: 7px; height: 9px; border-radius: calc(var(--radius) / 3);
   background: var(--btn-fond, linear-gradient(120deg, var(--accent), var(--accent-2))); }
-.apercu-theme .mini-halo { position: absolute; width: 60px; height: 60px; border-radius: 50%; filter: blur(14px); opacity: .7; }
+.apercu-theme .mini-halo { position: absolute; width: 80px; height: 80px; border-radius: 50%; opacity: .75; }
+
+/* Une fiche est ouverte : le fond animé se met en pause (caché derrière le voile, et bien moins de calcul pour le téléphone) */
+[data-fiche] .aurore, [data-fiche] .aurore::before, [data-fiche] .aurore::after, [data-fiche] .decor, [data-fiche] .decor::before, [data-fiche] .decor::after,
+[data-fiche] .etincelles::before, [data-fiche] .etincelles::after { animation-play-state: paused; }
 
 /* Si le téléphone demande moins d'animations : tout devient fixe */
 @media (prefers-reduced-motion: reduce) {

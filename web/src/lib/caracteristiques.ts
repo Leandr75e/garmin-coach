@@ -36,8 +36,17 @@ function recordsEntre(d: Donnees, debut: string, fin: string) {
   return n
 }
 
-/** Les 6 caractéristiques sur les 28 jours qui finissent le jour « fin » */
-export function caracteristiques(d: Donnees, fin = aujourdhui(), jours = historiqueJours(d)): Carac[] {
+/** Les 6 caractéristiques sur les 28 jours qui finissent le jour « fin » (gardées en mémoire pour ces données et ce jour) */
+const memoCaracs = new WeakMap<Donnees, Map<string, Carac[]>>()
+export function caracteristiques(d: Donnees, fin = aujourdhui(), jours?: ReturnType<typeof historiqueJours>): Carac[] {
+  let m = memoCaracs.get(d)
+  if (!m) memoCaracs.set(d, (m = new Map()))
+  const cle = `${aujourdhui()}|${fin}`
+  let r = m.get(cle)
+  if (!r) m.set(cle, (r = calculer(d, fin, jours ?? historiqueJours(d))))
+  return r
+}
+function calculer(d: Donnees, fin: string, jours: ReturnType<typeof historiqueJours>): Carac[] {
   const debut = decaler(fin, -FENETRE)
   const dans = (j: string) => j > debut && j <= fin
   const semaines = FENETRE / 7

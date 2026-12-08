@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 
 const SEUIL = 110       // px tirés vers le bas pour fermer
 const FLICK = 0.6       // ou un coup sec (px/ms)
+let ouvertes = 0        // fiches ouvertes en ce moment (une fiche peut en ouvrir une autre)
 
 /** Une fiche qui monte du bas de l'écran (on la ferme en tapant à côté ou en la glissant vers le bas) */
 export function Fiche({ ouverte, fermer, titre, children, glisser = true }: { ouverte: boolean; fermer: () => void; titre: string; children: ReactNode; glisser?: boolean }) {
@@ -11,6 +12,16 @@ export function Fiche({ ouverte, fermer, titre, children, glisser = true }: { ou
   const y = useMotionValue<number | string>('100%')
   const fermerRef = useRef(fermer)
   useEffect(() => { fermerRef.current = fermer })
+
+  // Tant qu'une fiche est ouverte, le fond animé (aurores, décor du thème) se met en pause : il est caché derrière
+  // le voile, et sinon le téléphone doit recalculer tous les flous à chaque image (c'était la cause des saccades).
+  useEffect(() => {
+    if (!ouverte) return
+    const html = document.documentElement
+    ouvertes++
+    html.dataset.fiche = ''
+    return () => { if (--ouvertes <= 0) { ouvertes = 0; delete html.dataset.fiche } }
+  }, [ouverte])
 
   // Glisser vers le bas pour fermer, même quand la fiche défile : on ne tire la fiche que si son contenu est
   // déjà tout en haut. Les curseurs et champs de saisie gardent leurs gestes.
@@ -59,7 +70,8 @@ export function Fiche({ ouverte, fermer, titre, children, glisser = true }: { ou
     }
   }, [ouverte, glisser, y])
 
-  // Rendue directement dans <body> : une carte en verre fumé (backdrop-filter) ne peut pas la piéger
+  // Rendue directement dans <body> : une carte en verre fumé (backdrop-filter) ne peut pas la piéger.
+  // La feuille n'a pas de flou à elle : elle est presque opaque, posée sur un voile déjà flouté (un flou de moins à chaque image)
   return createPortal(
     <AnimatePresence>
       {ouverte && (
@@ -70,7 +82,7 @@ export function Fiche({ ouverte, fermer, titre, children, glisser = true }: { ou
             initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
             transition={{ type: 'spring', stiffness: 380, damping: 38 }}
             style={{ y, position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 51, maxHeight: '86dvh', overflowY: 'auto', overscrollBehavior: 'contain',
-              background: 'var(--feuille, rgba(11,12,15,.94))', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', border: '1px solid var(--line)', borderBottom: 0, borderRadius: '28px 28px 0 0', boxShadow: '0 -20px 60px -20px #000',
+              background: 'var(--feuille, rgba(11,12,15,.94))', border: '1px solid var(--line)', borderBottom: 0, borderRadius: '28px 28px 0 0', boxShadow: '0 -20px 60px -20px #000',
               padding: '10px 18px calc(env(safe-area-inset-bottom) + 24px)', maxWidth: 520, margin: '0 auto' }}>
             <div style={{ width: 40, height: 5, borderRadius: 9, background: 'var(--line-2)', margin: '0 auto 14px' }} />
             <div className="row" style={{ marginBottom: 14 }}>

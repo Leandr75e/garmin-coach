@@ -10,6 +10,7 @@ import { decaler } from './dates'
 import { RARETES, type Rarete } from './gamification'
 import { BRANCHES } from './arsenal'
 import type { Donnees } from './types'
+import { parDonnees } from './memo'
 import { rangTalent } from './vie'
 
 export interface Succes {
@@ -110,11 +111,8 @@ const MODELES: Modele[] = [
 ]
 export const NB_SUCCES = MODELES.length
 
-const cache = new WeakMap<Donnees, Succes[]>()
 /** Tous les succès cachés, découverts ou non (calcul gardé en mémoire pour ces données) */
-export function succes(d: Donnees): Succes[] {
-  const deja = cache.get(d)
-  if (deja) return deja
+export const succes = parDonnees(function succes(d: Donnees): Succes[] {
   const c = contexte(d)
   const acquis = new Set((d.deblocages ?? []).filter((x) => x.id.startsWith('s:')).map((x) => x.id.slice(2)))
   const res = MODELES.map(({ test, ...m }) => {
@@ -122,7 +120,6 @@ export function succes(d: Donnees): Succes[] {
     if (!ok) { try { ok = test(d, c) } catch { ok = false } }
     return { ...m, ok, pieces: PIECES_SUCCES[m.rarete] }
   })
-  cache.set(d, res)
   return res
-}
+})
 export const couleurSucces = (s: Succes) => RARETES[s.rarete].couleur

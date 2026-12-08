@@ -15,6 +15,7 @@
 import { aujourdhui, decaler, lundi } from './dates'
 import { profil, RARETES, type Rarete } from './gamification'
 import type { Donnees, ObjectifVie, SuiviVie } from './types'
+import { ligneSuivi, parDonnees } from './memo'
 import { choixRoulette, faite, historiqueJours, idPouvoir, rangTalent, usagesPouvoir } from './vie'
 import { succes } from './succes'
 
@@ -167,22 +168,18 @@ function lireContenu(note: string | null): Contenu | null {
 
 // ---------------------------------------------------------------- L'état complet
 /** Les styles débloqués (succès cachés, niveau, collections). Gardé en mémoire pour ces données : le niveau coûte cher à calculer. */
-const cacheDebloques = new WeakMap<Donnees, Set<string>>()
-export function cosmetiquesDebloques(d: Donnees) {
-  const deja = cacheDebloques.get(d)
-  if (deja) return deja
+export const cosmetiquesDebloques = parDonnees(function cosmetiquesDebloques(d: Donnees) {
   const p = profil(d)
   const parSucces = new Set(succes(d).filter((s) => s.ok && s.recompense).map((s) => s.recompense!))
   const res = new Set(COSMETIQUES.filter((c) => c.deblocage && (
     c.deblocage.type === 'niveau' ? p.niveau >= (c.deblocage.niveau ?? 99)
       : c.deblocage.type === 'collection' ? p.xpCollections > 0
       : parSucces.has(c.id))).map((c) => c.id))
-  cacheDebloques.set(d, res)
   return res
-}
+})
 
 /** Ce que tu as en style (offert, débloqué, gagné dans un coffre ou acheté), ce que tu portes, et les thèmes éveillés */
-export function style(d: Donnees) {
+export const style = parDonnees(function style(d: Donnees) {
   const possedes = new Set([...COSMETIQUES.filter((c) => c.prix === 0).map((c) => c.id), ...cosmetiquesDebloques(d)])
   const eveilles = new Set<string>()
   for (const s of d.vie_suivi) {
@@ -191,15 +188,15 @@ export function style(d: Donnees) {
     else if (s.id.startsWith('achat_') && s.objectif_id.startsWith('ev:')) eveilles.add(s.objectif_id.slice(3))
   }
   const porte = (slot: Emplacement) => {
-    const id = d.vie_suivi.find((s) => s.id === `equipe_${slot}`)?.objectif_id
+    const id = ligneSuivi(d, `equipe_${slot}`)?.objectif_id
     return cosmetique(id && possedes.has(id) ? id : DEFAUT[slot])!
   }
   const theme = porte('theme')
   return { possedes, eveilles, theme, cadre: porte('cadre'), titre: porte('titre'), eveil: eveilles.has(theme.id) }
-}
+})
 export type EtatStyle = ReturnType<typeof style>
 
-export function arsenal(d: Donnees) {
+export const arsenal = parDonnees(function arsenal(d: Donnees) {
   const p = profil(d)
   const lignes = d.vie_suivi
   const ouverts = new Map<string, Contenu>()
@@ -249,7 +246,7 @@ export function arsenal(d: Donnees) {
 
   return { niveau: p.niveau, xp: p.xp, depart, departConnu: !!ligneDepart, pieces, gagnees, piecesSucces, coffres, aOuvrir: coffres.filter((c) => !c.contenu),
     stock, rangs, points, pointsGagnes, bonusTalents, style: style(d) }
-}
+})
 export type EtatArsenal = ReturnType<typeof arsenal>
 
 // ---------------------------------------------------------------- Prix et règles
