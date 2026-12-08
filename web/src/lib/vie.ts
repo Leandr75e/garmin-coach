@@ -51,8 +51,8 @@ export interface Mission {
   niveau?: Niveau        // rareté (missions de la roulette)
   roulette?: boolean     // la mission que tu as choisie à la roulette du matin
 }
-// --- Roulette du matin : 3 cartes dont la rareté est tirée au sort chaque jour (souvent Normale, parfois Épique,
-// rarement Légendaire). Tu en gardes une : plus elle est rare, plus elle rapporte… et plus elle coûte si tu la rates.
+// --- Roulette du matin : 3 cartes dont la rareté est tirée au sort chaque jour (Normale 40 %, Rare 30 %, Épique 20 %,
+// Légendaire 10 % par carte : une Légendaire proposée environ un jour sur quatre). Tu en gardes une : plus elle est rare, plus elle rapporte… et plus elle coûte si tu la rates.
 export type Niveau = 1 | 2 | 3 | 4
 export const NIVEAUX: Record<Niveau, { nom: string; etoiles: string; xp: number; rate: number; couleur: string }> = {
   1: { nom: 'Normale', etoiles: '★', xp: 15, rate: -5, couleur: '#aeb4bd' },
@@ -304,7 +304,7 @@ export const nbCartes = (d: Donnees, j: string) => 3 + (pouvoirActif(d, j, 'cart
 /** Chances (en %) de chaque rareté : Normale, Rare, Épique, Légendaire (le talent Œil du joueur les améliore) */
 export function chancesRoulette(d?: Donnees) {
   const r = d ? rangTalent(d, 'oeil') : 0
-  return [55 - 4 * r, 30, 12 + 3 * r, 3 + r]
+  return [40 - 4 * r, 30, 20 + 2 * r, 10 + 2 * r]
 }
 
 /** Les cartes de la roulette ce jour-là : la rareté de chaque carte est tirée au sort (mêmes cartes sur tous tes appareils).

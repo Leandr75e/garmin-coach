@@ -8,6 +8,7 @@ import { analyseDuJour } from '../lib/jour'
 import { adapter, etapes, HORAIRES, minSec, NOTE_JOUR, PLANNING, SEANCES, texteCible } from '../lib/programme'
 import type { Donnees, Progression, SeanceFaite, SerieFaite } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
+import { Progres } from './Progres'
 
 const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
 const ICONE: Record<string, string> = { strength_training: '🤸', running: '🏃', soccer: '⚽', cycling: '🚴', walking: '🚶', hiking: '🥾' }
@@ -19,7 +20,30 @@ const NIVEAU = {
 
 const lireLocal = <T,>(cle: string): T | null => { try { const t = localStorage.getItem(cle); return t ? JSON.parse(t) : null } catch { return null } }
 
-export function Seances({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: SeanceFaite, c: Progression[]) => Promise<void> }) {
+export type VueSport = 'entrainement' | 'progres'
+
+/** Onglet Sport : ton entraînement (plan, séance du jour, historique) et tes progrès (objectifs, paliers, records) */
+export function Seances({ d, vue, setVue, sauverSeance, sauverProgression }: {
+  d: Donnees; vue: VueSport; setVue: (v: VueSport) => void
+  sauverSeance: (s: SeanceFaite, c: Progression[]) => Promise<void>; sauverProgression: (p: Progression) => Promise<void>
+}) {
+  return (
+    <div>
+      <h1 className="page-title">Sport</h1>
+      <div className="seg" style={{ display: 'flex', margin: '10px 0 14px' }}>
+        {([['entrainement', '🏋️ Entraînement'], ['progres', '🏆 Progrès']] as const).map(([v, nom]) => (
+          <button key={v} className={vue === v ? 'on' : ''} style={{ flex: 1, padding: '9px 6px', fontSize: 14 }}
+            onClick={() => { vibrer(6); setVue(v); window.scrollTo({ top: 0 }) }}>{nom}</button>
+        ))}
+      </div>
+      <motion.div key={vue} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
+        {vue === 'entrainement' ? <Entrainement d={d} sauverSeance={sauverSeance} /> : <Progres d={d} enregistrer={sauverProgression} />}
+      </motion.div>
+    </div>
+  )
+}
+
+function Entrainement({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: SeanceFaite, c: Progression[]) => Promise<void> }) {
   const jour = aujourdhui()
   const jsem = new Date(jour + 'T12:00').getDay()
   const cleSemaine = `garmin-coach-plan-${lundi(jour)}`
@@ -59,13 +83,12 @@ export function Seances({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: Sea
         {enCours && <ModeSeance depart={enCours} d={d} enregistrer={sauverSeance} fermer={() => { setEnCours(null); setAReprendre(lireLocal(EN_COURS)) }} />}
       </AnimatePresence>
 
-      <div className="row">
-        <h1 className="page-title">Séances</h1>
+      <div className="row" style={{ marginBottom: 14 }}>
+        <div className="small muted">{plan === 'A' ? 'Week-end calme' : 'Soirée + run le samedi soir'}{planAuto === 'B' && plan === 'B' ? ' · proposé automatiquement' : ''}</div>
         <div className="seg">
           {(['A', 'B'] as const).map((p) => <button key={p} className={plan === p ? 'on' : ''} onClick={() => setPlan(p)}>Plan {p}</button>)}
         </div>
       </div>
-      <div className="page-sub">{plan === 'A' ? 'Week-end calme' : 'Soirée + run le samedi soir'}{planAuto === 'B' && plan === 'B' ? ' · proposé automatiquement' : ''}</div>
 
       {aReprendre && !enCours && (
         <motion.div className="advice warn" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ marginBottom: 12 }}>

@@ -4,10 +4,9 @@ import { motion } from 'motion/react'
 import { Anneau, COULEURS } from '../components/Anneau'
 import { Fiche } from '../components/Fiche'
 import { FicheJour } from '../components/FicheJour'
-import { DecouverteDuJour } from '../components/Decouvertes'
-import { MissionsDuJour } from '../components/Habitudes'
-import { MaTodo } from '../components/Todo'
-import { scoreJour } from '../lib/vie'
+import { ouvrirRoulette } from '../components/Roulette'
+import { choixRoulette, DEBUT_ROULETTE, faite, missionsDuJour, statsVie } from '../lib/vie'
+import { taches } from '../lib/todo'
 import { JaugeEffort } from '../components/JaugeEffort'
 import { Metrique } from '../components/Metrique'
 import { rapportCharge } from '../lib/conseils'
@@ -16,7 +15,7 @@ import { analyseDuJour } from '../lib/jour'
 import { ENDORMISSEMENT_MIN } from '../lib/reglages'
 import { besoinSommeil, origineBesoin } from '../lib/sommeil'
 import { detteSommeil } from '../lib/direct'
-import type { Donnees, ObjectifVie, SuiviVie } from '../lib/types'
+import type { Donnees } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 
 const CLASSE = { '🛑': 'stop', '⚠️': 'warn', '💡': '', '✅': '' } as const
@@ -46,9 +45,8 @@ function Barre({ nom, valeur, max = 100, couleur, detail, i = 0 }: { nom: string
   )
 }
 
-export function Aujourdhui({ d, allerAuQcm, allerVie, allerBilan, sauverSuivi, sauverObjectif, synchroniser, synchro }: {
-  d: Donnees; allerAuQcm: () => void; allerVie: () => void; allerBilan?: () => void; sauverSuivi: (s: SuiviVie) => Promise<void>
-  sauverObjectif: (o: ObjectifVie) => Promise<void>
+export function Aujourdhui({ d, allerAuQcm, allerVie, synchroniser, synchro }: {
+  d: Donnees; allerAuQcm: () => void; allerVie: () => void
   synchroniser?: () => void; synchro?: boolean
 }) {
   const [fiche, setFiche] = useState<'sommeil' | 'recup' | 'effort' | null>(null)
@@ -168,20 +166,7 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, allerBilan, sauverSuivi, s
         </motion.button>
       )}
 
-      {/* Les habitudes du jour (partie Vie) */}
-      {(() => {
-        const s = scoreJour(d, jour)
-        return (
-          <>
-            <div className="row" style={{ marginTop: 26, marginBottom: 10 }}>
-              <span className="section-title" style={{ margin: '0 4px' }}>Missions du jour · {Math.round(s * 100)} %</span>
-              <button className="chip" onClick={() => { vibrer(); allerVie() }}>Tout voir ›</button>
-            </div>
-            <MissionsDuJour d={d} sauver={sauverSuivi} compact />
-            <div style={{ marginTop: 8 }}><MaTodo d={d} compact actions={{ sauverSuivi, sauverObjectif, celebrer: () => vibrer([20, 60, 20, 60, 80]) }} /></div>
-          </>
-        )
-      })()}
+      <ResumeMissions d={d} jour={jour} ouvrir={() => { vibrer(); allerVie() }} />
 
       <div className="section-title">Conseils du jour</div>
       {(tousConseils ? conseils : conseils.slice(0, 2)).map((c, i) => (
@@ -203,7 +188,6 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, allerBilan, sauverSuivi, s
         </motion.div>
       )}
 
-      {allerBilan && <DecouverteDuJour d={d} voir={() => { vibrer(); allerBilan() }} />}
 
       <button className="row" style={{ width: '100%', margin: '26px 0 10px', padding: '0 4px' }} onClick={() => { vibrer(6); setNuitOuverte((x) => !x) }}>
         <span className="section-title" style={{ margin: 0 }}>Détails de la nuit</span>
@@ -344,5 +328,36 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, allerBilan, sauverSuivi, s
         <p className="small muted">Calculé avec le temps passé dans chaque zone cardiaque. Pour la calisthénie, ton effort ressenti du QCM du lendemain est pris en compte.</p>
       </Fiche>
     </div>
+  )
+}
+
+/** Tes missions en une carte : où tu en es, la roulette, la suite. Tout le détail est dans l'onglet Missions. */
+function ResumeMissions({ d, jour, ouvrir }: { d: Donnees; jour: string; ouvrir: () => void }) {
+  const ms = missionsDuJour(jour, d)
+  const etats = ms.map((m) => faite(d, m, jour))
+  const faites = etats.filter(Boolean).length, part = faites / ms.length
+  const aTourner = jour >= DEBUT_ROULETTE && !choixRoulette(d, jour)
+  const suivante = ms.find((m, i) => !etats[i] && !m.auto && m.id !== 'roulette')
+  const nbTaches = taches(d, jour).filter((t) => !t.fait && (t.horizon === 'jour' || t.horizon === 'semaine')).length
+  const serie = statsVie(d).serie
+  return (
+    <motion.div className="card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} onClick={ouvrir}
+      style={{ marginTop: 12, display: 'flex', gap: 14, alignItems: 'center', cursor: 'pointer' }}>
+      <Anneau valeur={Math.round(part * 100)} couleur={part === 1 ? '#e6c178' : '#3ddc97'} taille={62} epaisseur={6} titre="" />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="row" style={{ gap: 8 }}>
+          <span style={{ fontWeight: 600 }}>{part === 1 ? '✨ Journée parfaite' : `Missions · ${faites}/${ms.length}`}</span>
+          {serie > 0 && <span className="small muted">🔥 {serie} j</span>}
+        </div>
+        <div className="small muted" style={{ marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {suivante ? `Ensuite : ${suivante.emoji} ${suivante.titre}` : part === 1 ? 'Tout est fait, bravo.' : 'Le reste se valide tout seul.'}
+        </div>
+        {nbTaches > 0 && <div className="small muted">📋 {nbTaches} tâche{nbTaches > 1 ? 's' : ''} cette semaine</div>}
+      </div>
+      {aTourner
+        ? <motion.button className="chip on" style={{ flex: 'none', fontWeight: 600 }} animate={{ scale: [1, 1.06, 1] }} transition={{ repeat: Infinity, duration: 1.6 }}
+            onClick={(e) => { e.stopPropagation(); vibrer(10); ouvrirRoulette() }}>🎰 Tourner</motion.button>
+        : <span className="muted" style={{ fontSize: 20 }}>›</span>}
+    </motion.div>
   )
 }

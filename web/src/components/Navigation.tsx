@@ -10,7 +10,7 @@ const ICONES: Record<Onglet, string> = {
   bilan: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   profil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9c0-4 3.6-6 8-6s8 2 8 6',
 }
-const NOMS: Record<Onglet, string> = { jour: "Aujourd'hui", seances: 'Séances', objectifs: 'Objectifs', bilan: 'Bilan', profil: 'Profil' }
+const NOMS: Record<Onglet, string> = { jour: "Aujourd'hui", seances: 'Sport', objectifs: 'Missions', bilan: 'Bilan', profil: 'Profil' }
 
 export function Navigation({ actif, choisir, pastille }: { actif: Onglet; choisir: (o: Onglet) => void; pastille?: Onglet[] }) {
   return (

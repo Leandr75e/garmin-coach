@@ -4,6 +4,7 @@ import { Graphique } from '../components/Graphiques'
 import { Metrique } from '../components/Metrique'
 import { Decouvertes } from '../components/Decouvertes'
 import { Monde } from '../components/Monde'
+import { AnneauxMissions, Calendrier, GraphiquesXp } from '../components/GraphiquesVie'
 import { vibrer } from '../lib/vibrer'
 import { aujourdhui, dateCourte, decaler, duree, lundi, nb } from '../lib/dates'
 import type { Donnees } from '../lib/types'
@@ -165,6 +166,11 @@ export function Bilan({ d, vue, setVue, ouvrirWrapped }: { d: Donnees; vue: VueB
         series={[{ cle: 'bb_reveil', nom: 'Body Battery', couleur: '#3ddc97' }]} />
       <Graphique titre="Respiration la nuit (/min)" donnees={dans(d.corps, depuis, '9999').map((c) => parJour(c.jour))}
         series={[{ cle: 'respiration_nuit', nom: 'Respiration', couleur: '#7cc4f2' }]} />
+
+      <div className="section-title">Missions et XP</div>
+      <AnneauxMissions d={d} />
+      <div style={{ marginTop: 10 }}><Calendrier d={d} /></div>
+      <GraphiquesXp d={d} />
       </>}
     </div>
   )

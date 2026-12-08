@@ -4,14 +4,16 @@ import { lireDeblocages, noterDeblocages, type Deblocages, type Nouveaute } from
 import { ReglagesNotifications } from '../components/ReglagesNotifications'
 import { ReglagesMontre } from '../components/ReglagesMontre'
 import { badges, collections, RARETES, trophees } from '../lib/gamification'
-import { MondeApercu } from '../components/Monde'
 import { ArsenalApercu } from '../components/Arsenal'
 import { enregistrerDeblocages } from '../lib/data'
 import type { Donnees } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 
 /** Onglet Profil : ton niveau, tes trophées et badges (sport + vie), tes réglages */
-export function Profil({ d, testerNotification, deconnecter, voirMonde }: { d: Donnees; testerNotification?: () => Promise<void>; deconnecter?: () => void; voirMonde?: () => void }) {
+type VueProfil = 'trophees' | 'badges' | 'reglages'
+
+export function Profil({ d, testerNotification, deconnecter }: { d: Donnees; testerNotification?: () => Promise<void>; deconnecter?: () => void }) {
+  const [vue, setVue] = useState<VueProfil>('trophees')
   const [domaine, setDomaine] = useState<'sport' | 'vie'>('sport')
   const listeTrophees = useMemo(() => trophees(d), [d])
   const listeBadges = useMemo(() => badges(d), [d])
@@ -42,31 +44,44 @@ export function Profil({ d, testerNotification, deconnecter, voirMonde }: { d: D
       <div className="page-sub">{obtenus} badge{obtenus > 1 ? 's' : ''} sur {listeBadges.length} · {listeTrophees.filter((x) => x.valeur >= x.seuils[0]).length} trophées · {listeCollections.filter((c) => c.complete).length}/{listeCollections.length} collections</div>
       <CarteNiveau d={d} liste={listeBadges} />
       <ArsenalApercu d={d} />
-      <MondeApercu d={d} voir={voirMonde} />
 
-      <div className="section-title">Édition limitée</div>
-      <EditionLimitee liste={listeBadges} dates={dates} />
-
-      <div className="section-title">Presque !</div>
-      <Presque badges={listeBadges} trophees={listeTrophees} />
-
-      <div className="seg" style={{ display: 'flex', margin: '22px 0 4px' }}>
-        {([['sport', '🏋️ Sport'], ['vie', '🌱 Vie']] as const).map(([v, nom]) => (
-          <button key={v} className={domaine === v ? 'on' : ''} style={{ flex: 1, padding: '8px 6px' }} onClick={() => { vibrer(6); setDomaine(v); setCollection(null) }}>{nom}</button>
+      <div className="seg" style={{ display: 'flex', margin: '22px 0 6px' }}>
+        {([['trophees', '🏆 Trophées'], ['badges', '🎖️ Badges'], ['reglages', '⚙️ Réglages']] as const).map(([v, nom]) => (
+          <button key={v} className={vue === v ? 'on' : ''} style={{ flex: 1, padding: '9px 4px', fontSize: 13.5 }} onClick={() => { vibrer(6); setVue(v) }}>{nom}</button>
         ))}
       </div>
-      <div className="section-title">Salle des trophées</div>
-      <SalleTrophees liste={tr} dates={dates} />
-      <div className="section-title">Collections · {cols.filter((c) => c.complete).length}/{cols.length}</div>
-      <Collections liste={cols} choisie={collection} choisir={choisirCollection} />
-      <div ref={refBadges} className="section-title" style={{ scrollMarginTop: 16 }}>Badges · {ba.filter((b) => b.ok).length}/{ba.length}</div>
-      <GrilleBadges liste={ba} dates={dates} collection={collection} effacerCollection={() => setCollection(null)} />
+      {vue !== 'reglages' && (
+        <div className="chips" style={{ margin: '10px 0 0' }}>
+          {([['sport', '🏋️ Sport'], ['vie', '🌱 Vie']] as const).map(([v, nom]) => (
+            <button key={v} className={`chip${domaine === v ? ' on' : ''}`} onClick={() => { vibrer(6); setDomaine(v); setCollection(null) }}>{nom}</button>
+          ))}
+        </div>
+      )}
 
-      <div className="section-title">Réglages</div>
-      <ReglagesNotifications tester={testerNotification} />
-      <ReglagesMontre />
+      {vue === 'trophees' && <>
+        <div className="section-title">Salle des trophées</div>
+        <SalleTrophees liste={tr} dates={dates} />
+        <div className="section-title">Presque !</div>
+        <Presque badges={listeBadges} trophees={listeTrophees} />
+      </>}
+
+      {vue === 'badges' && <>
+        <div className="section-title">Édition limitée</div>
+        <EditionLimitee liste={listeBadges} dates={dates} />
+        <div className="section-title">Collections · {cols.filter((c) => c.complete).length}/{cols.length}</div>
+        <Collections liste={cols} choisie={collection} choisir={choisirCollection} />
+        <div ref={refBadges} className="section-title" style={{ scrollMarginTop: 16 }}>Badges · {ba.filter((b) => b.ok).length}/{ba.length}</div>
+        <GrilleBadges liste={ba} dates={dates} collection={collection} effacerCollection={() => setCollection(null)} />
+      </>}
+
+      {vue === 'reglages' && <>
+        <div className="section-title">Notifications</div>
+        <ReglagesNotifications tester={testerNotification} />
+        <div className="section-title">Montre</div>
+        <ReglagesMontre />
+        {deconnecter && <button className="btn ghost" style={{ marginTop: 16 }} onClick={deconnecter}>Se déconnecter</button>}
+      </>}
       <Celebration liste={nouveautes} fermer={() => setNouveautes([])} />
-      {deconnecter && <button className="btn ghost" style={{ marginTop: 16 }} onClick={deconnecter}>Se déconnecter</button>}
     </div>
   )
 }

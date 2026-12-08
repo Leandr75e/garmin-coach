@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
-  arsenal, BRANCHES, COSMETIQUES, ligneAchat, ligneStyle, ligneTalent, ligneUsage, POUVOIRS, prixCosmetique, prixPouvoir,
-  prixReinitialiser, raisonTalent, verrouille, type Cosmetique, type Emplacement, type EtatArsenal, type IdPouvoir,
+  achatsRecompenses, arsenal, BRANCHES, COSMETIQUES, IDEES_RECOMPENSES, ligneAchat, ligneAchatRecompense, ligneStyle, ligneTalent, ligneUsage,
+  nouvelleRecompense, POUVOIRS, prixCosmetique, prixPouvoir, prixRecompense, prixReinitialiser, raisonTalent, recompenses, verrouille,
+  type Cosmetique, type Emplacement, type EtatArsenal, type IdPouvoir,
 } from '../lib/arsenal'
-import { aujourdhui } from '../lib/dates'
+import { aujourdhui, dateCourte } from '../lib/dates'
 import { RARETES } from '../lib/gamification'
-import type { Donnees, SuiviVie } from '../lib/types'
+import type { Donnees, ObjectifVie, SuiviVie } from '../lib/types'
 import { pouvoirActif } from '../lib/vie'
 import { vibrer } from '../lib/vibrer'
 import { Fiche } from './Fiche'
 
 /** Ouvrir l'Arsenal ou les coffres depuis n'importe où */
-export type OngletArsenal = 'pouvoirs' | 'talents' | 'style'
+export type OngletArsenal = 'boutique' | 'pouvoirs' | 'talents' | 'style'
 export const EVENEMENT_ARSENAL = 'garmin-coach-arsenal'
 export const EVENEMENT_COFFRES = 'garmin-coach-coffres'
 export const ouvrirArsenal = (o: OngletArsenal = 'pouvoirs') => window.dispatchEvent(new CustomEvent(EVENEMENT_ARSENAL, { detail: o }))
@@ -51,11 +52,11 @@ export function ArsenalApercu({ d }: { d: Donnees }) {
   ]
   return (
     <motion.button className="card" whileTap={{ scale: 0.98 }} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-      onClick={() => { vibrer(8); ouvrirArsenal(a.points > 0 && !a.aOuvrir.length ? 'talents' : 'pouvoirs') }}
+      onClick={() => { vibrer(8); ouvrirArsenal(a.points > 0 && !a.aOuvrir.length ? 'talents' : 'boutique') }}
       style={{ display: 'block', width: '100%', textAlign: 'left', marginTop: 10, padding: '12px 14px' }}>
       <div className="row">
         <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.18em', color: 'var(--muted)' }}>ARSENAL</span>
-        <span className="small muted">Pouvoirs · Talents · Style ›</span>
+        <span className="small muted">Boutique · Pouvoirs · Talents · Style ›</span>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginTop: 10, textAlign: 'center' }}>
         {cases.map(([e, v, l, chaud]) => (
@@ -73,8 +74,9 @@ export function ArsenalApercu({ d }: { d: Donnees }) {
 }
 
 /** L'Arsenal : pouvoirs, arbre de talents, style. Les coffres s'ouvrent depuis la bannière du haut. */
-export function FicheArsenal({ d, onglet, setOnglet, fermer, sauver }: {
-  d: Donnees; onglet: OngletArsenal | null; setOnglet: (o: OngletArsenal) => void; fermer: () => void; sauver: (s: SuiviVie) => Promise<void>
+export function FicheArsenal({ d, onglet, setOnglet, fermer, sauver, sauverObjectif }: {
+  d: Donnees; onglet: OngletArsenal | null; setOnglet: (o: OngletArsenal) => void; fermer: () => void
+  sauver: (s: SuiviVie) => Promise<void>; sauverObjectif: (o: ObjectifVie) => Promise<void>
 }) {
   const a = useMemo(() => arsenal(d), [d])
   return (
@@ -105,18 +107,118 @@ export function FicheArsenal({ d, onglet, setOnglet, fermer, sauver }: {
       )}
 
       <div className="seg" style={{ display: 'flex', margin: '16px 0 14px' }}>
-        {([['pouvoirs', '⚡ Pouvoirs'], ['talents', '🌳 Talents'], ['style', '🎨 Style']] as const).map(([v, nom]) => (
-          <button key={v} className={onglet === v ? 'on' : ''} style={{ flex: 1, padding: '8px 6px' }} onClick={() => { vibrer(6); setOnglet(v) }}>{nom}</button>
+        {([['boutique', '🛍️', 'Boutique'], ['pouvoirs', '⚡', 'Pouvoirs'], ['talents', '🌳', 'Talents'], ['style', '🎨', 'Style']] as const).map(([v, e, nom]) => (
+          <button key={v} className={onglet === v ? 'on' : ''} style={{ flex: 1, padding: '6px 2px', fontSize: 12, lineHeight: 1.25 }} onClick={() => { vibrer(6); setOnglet(v) }}>
+            <span style={{ display: 'block', fontSize: 16 }}>{e}</span>{nom}
+          </button>
         ))}
       </div>
       <AnimatePresence mode="wait">
         <motion.div key={onglet} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.16 }}>
+          {onglet === 'boutique' && <Boutique d={d} a={a} sauver={sauver} sauverObjectif={sauverObjectif} />}
           {onglet === 'pouvoirs' && <Pouvoirs d={d} a={a} sauver={sauver} />}
           {onglet === 'talents' && <Talents d={d} a={a} sauver={sauver} />}
           {onglet === 'style' && <Style d={d} a={a} sauver={sauver} />}
         </motion.div>
       </AnimatePresence>
     </Fiche>
+  )
+}
+
+// ------------------------------------------------------------------ 🛍️ Boutique : tes vraies récompenses
+function Boutique({ d, a, sauver, sauverObjectif }: { d: Donnees; a: EtatArsenal; sauver: (s: SuiviVie) => Promise<void>; sauverObjectif: (o: ObjectifVie) => Promise<void> }) {
+  const liste = recompenses(d)
+  const historique = achatsRecompenses(d)
+  const [ajout, setAjout] = useState(false)
+  const [fete, setFete] = useState<string | null>(null)
+  const [emoji, setEmoji] = useState('🎁'), [titre, setTitre] = useState(''), [prix, setPrix] = useState(150)
+  const offrir = async (o: ObjectifVie, p: number) => {
+    vibrer([20, 60, 20, 60, 120])
+    await sauver(ligneAchatRecompense(o, p))
+    setFete(`${o.emoji} ${o.titre}`); setTimeout(() => setFete(null), 3500)
+  }
+  const ajouter = async () => {
+    if (!titre.trim()) return
+    vibrer([10, 30, 10])
+    await sauverObjectif(nouvelleRecompense(emoji, titre, prix))
+    setAjout(false); setTitre(''); setEmoji('🎁'); setPrix(150)
+  }
+  const retirer = async (o: ObjectifVie) => { vibrer(8); await sauverObjectif({ ...o, archive: 1 }) }
+  return (
+    <div>
+      <p className="small muted" style={{ marginTop: 0 }}>Tes vraies récompenses, au prix que tu fixes. Repère : une bonne journée de missions rapporte 10 à 20 🪙.</p>
+      <AnimatePresence>
+        {fete && (
+          <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
+            style={{ padding: '12px 14px', marginBottom: 10, borderRadius: 16, textAlign: 'center', fontWeight: 600, background: 'linear-gradient(120deg, #3ddc9726, #e6c17826)', border: '1px solid #3ddc9766' }}>
+            🎉 Tu l'as mérité. Profite bien : {fete} !
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {!liste.length && !ajout && <div className="small muted" style={{ textAlign: 'center', padding: '14px 0' }}>Pas encore de récompense. Ajoute ce qui te fait vraiment plaisir.</div>}
+      {liste.map((o, i) => {
+        const p = prixRecompense(d, o), manque = Math.max(0, p - a.pieces)
+        const achats = historique.filter((h) => h.objectif_id === `rc:${o.id}`)
+        return (
+          <div key={o.id} style={{ padding: '11px 0', borderTop: i ? '1px solid var(--line)' : 'none' }}>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+              <div style={{ width: 46, height: 46, flex: 'none', borderRadius: 14, display: 'grid', placeItems: 'center', fontSize: 24, background: 'var(--card-2)', border: '1px solid var(--line)' }}>{o.emoji}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 600, fontSize: 14.5 }}>{o.titre}</div>
+                <div className="small muted" style={{ fontSize: 12 }}>
+                  {achats.length ? `Offerte ${achats.length} fois · dernière le ${dateCourte(achats[0].jour)}` : manque ? `Encore ${manque} 🪙` : 'Tu peux te l\'offrir'}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flex: 'none' }}>
+                <Confirmer texte={`🪙 ${p}`} confirmer="Me l'offrir" couleur="#3ddc97" desactive={!!manque} faire={() => offrir(o, p)} />
+                <Confirmer texte="✕" confirmer="Retirer" couleur="#7c828d" faire={() => retirer(o)} />
+              </div>
+            </div>
+            {manque > 0 && <div style={{ height: 3, borderRadius: 3, background: 'var(--line)', marginTop: 9, marginLeft: 58, overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: `${Math.min(100, (a.pieces / p) * 100)}%`, background: '#e6c178', borderRadius: 3 }} />
+            </div>}
+          </div>
+        )
+      })}
+
+      {ajout ? (
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} style={{ marginTop: 12, padding: 14, borderRadius: 18, background: 'var(--card)', border: '1px solid var(--line-2)' }}>
+          <div className="small muted" style={{ marginBottom: 8 }}>Une idée pour démarrer</div>
+          <div className="chips" style={{ marginBottom: 12 }}>
+            {IDEES_RECOMPENSES.filter((x) => !liste.some((o) => o.titre === x.titre)).slice(0, 6).map((x) => (
+              <button key={x.titre} className="chip" style={{ fontSize: 12.5, padding: '6px 10px' }} onClick={() => { vibrer(6); setEmoji(x.emoji); setTitre(x.titre); setPrix(x.prix) }}>{x.emoji} {x.titre}</button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input className="field" value={emoji} onChange={(e) => setEmoji([...e.target.value].slice(-2).join(''))} style={{ width: 54, textAlign: 'center', fontSize: 20 }} aria-label="Emoji" />
+            <input className="field" value={titre} onChange={(e) => setTitre(e.target.value)} placeholder="Ta récompense" style={{ flex: 1 }} />
+          </div>
+          <div className="row" style={{ marginTop: 12 }}>
+            <span className="small muted">Prix</span>
+            <strong style={{ color: '#e6c178' }}>🪙 {prix}</strong>
+          </div>
+          <input type="range" min={20} max={2000} step={10} value={prix} onChange={(e) => setPrix(+e.target.value)} style={{ width: '100%', accentColor: '#e6c178' }} />
+          <div className="small muted" style={{ fontSize: 11.5 }}>≈ {Math.max(1, Math.round(prix / 15))} jour{prix / 15 >= 1.5 ? 's' : ''} de bonnes missions</div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+            <button className="btn" style={{ flex: 2, padding: 12 }} disabled={!titre.trim()} onClick={ajouter}>Ajouter</button>
+            <button className="btn ghost" style={{ flex: 1, padding: 12 }} onClick={() => setAjout(false)}>Annuler</button>
+          </div>
+        </motion.div>
+      ) : (
+        <button className="btn ghost" style={{ marginTop: 12, padding: 12 }} onClick={() => { vibrer(6); setAjout(true) }}>＋ Ajouter une récompense</button>
+      )}
+
+      {historique.length > 0 && (
+        <>
+          <div className="small muted" style={{ margin: '18px 0 6px', letterSpacing: '.12em', fontSize: 11 }}>DÉJÀ OFFERTES</div>
+          {historique.slice(0, 5).map((h) => (
+            <div key={h.id} className="row small" style={{ padding: '5px 0' }}>
+              <span>{h.note}</span><span className="muted">{dateCourte(h.jour)} · 🪙 {h.valeur}</span>
+            </div>
+          ))}
+        </>
+      )}
+    </div>
   )
 }
 

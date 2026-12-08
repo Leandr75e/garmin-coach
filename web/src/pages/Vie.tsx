@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Anneau } from '../components/Anneau'
 import { MissionsDuJour } from '../components/Habitudes'
-import { AnneauxMissions, Calendrier, GraphiquesXp } from '../components/GraphiquesVie'
 import { BarreAnimee } from '../components/Recompenses'
 import { EpinglerEtape, MaTodo, MesObjectifs, type ActionsVie } from '../components/Todo'
 import { ouvrirArsenal } from '../components/Arsenal'
@@ -78,7 +77,9 @@ function CarteProjet({ d, p, cle, fin, titre, xpEtape, xpFin, sauver, celebrer, 
 }
 
 /* =========================================================================== */
-export function Vie({ d, sauverSuivi, sauverObjectif }: { d: Donnees; sauverSuivi: (s: SuiviVie) => Promise<void>; sauverObjectif: (o: ObjectifVie) => Promise<void> }) {
+export function Vie({ d, vue, sauverSuivi, sauverObjectif }: {
+  d: Donnees; vue: 'jour' | 'semaine' | 'objectifs'; sauverSuivi: (s: SuiviVie) => Promise<void>; sauverObjectif: (o: ObjectifVie) => Promise<void>
+}) {
   const jour = aujourdhui()
   const l = lundi(jour)
   const [fete, setFete] = useState<string | null>(null)
@@ -108,8 +109,7 @@ export function Vie({ d, sauverSuivi, sauverObjectif }: { d: Donnees; sauverSuiv
   return (
     <div>
       <AnimatePresence>{fete && <><Confettis /><motion.div className="toast" style={{ zIndex: 71, whiteSpace: 'normal', textAlign: 'center', maxWidth: '90vw' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>🎉 {fete}</motion.div></>}</AnimatePresence>
-      <div className="page-sub">Tes missions, ta to-do et tes objectifs : tout est relié.</div>
-
+      {vue === 'jour' && <>
       {/* --- Bilan des points --- */}
       <motion.div className="card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
         <Anneau couronne valeur={Math.round(score * 100)} couleur={score === 1 ? '#e6c178' : '#3ddc97'} taille={96} titre="JOURNÉE" />
@@ -134,25 +134,23 @@ export function Vie({ d, sauverSuivi, sauverObjectif }: { d: Donnees; sauverSuiv
         </div>
       </motion.div>
 
-      <div style={{ marginTop: 10 }}><AnneauxMissions d={d} /></div>
-
       {/* --- Missions du jour --- */}
-      <div className="row" style={{ marginTop: 26, marginBottom: 10 }}>
+      <div className="row" style={{ marginTop: 22, marginBottom: 10 }}>
         <span className="section-title" style={{ margin: '0 4px' }}>Missions du jour</span>
         <span className="small muted"><button className="small" style={{ color: '#e6c178', fontWeight: 600, marginRight: 10 }} onClick={() => { vibrer(6); ouvrirArsenal('pouvoirs') }}>⚡ Pouvoirs</button>🔄 <Minuit /></span>
       </div>
       <MissionsDuJour d={d} sauver={sauverJour} />
-      <p className="small muted" style={{ margin: '8px 4px 0' }}>+{XP_VIE.mission} XP par mission, +{XP_VIE.journeeParfaite} si tout est fait · {XP_VIE.rateJour} XP par mission ratée à minuit.</p>
 
       {/* --- Ma to-do --- */}
       <div className="row" style={{ marginTop: 26, marginBottom: 10 }}>
         <span className="section-title" style={{ margin: '0 4px' }}>Ma to-do</span>
-        <span className="small muted">+{XP_VIE.tache} XP par tâche</span>
       </div>
       <MaTodo d={d} actions={actions} />
+      </>}
 
+      {vue === 'semaine' && <>
       {/* --- Missions de la semaine --- */}
-      <div className="row" style={{ marginTop: 26, marginBottom: 10 }}>
+      <div className="row" style={{ marginTop: 4, marginBottom: 10 }}>
         <span className="section-title" style={{ margin: '0 4px' }}>Missions de la semaine</span>
         <span className="small muted">⏳ {jusqua(decaler(l, 6)) === 0 ? 'dernier jour' : `${jusqua(decaler(l, 6))} j`}</span>
       </div>
@@ -177,10 +175,11 @@ export function Vie({ d, sauverSuivi, sauverObjectif }: { d: Donnees; sauverSuiv
           </div>
         )
       })}
-      <p className="small muted" style={{ margin: '8px 4px 0' }}>+{XP_VIE.hebdo} XP par mission, +{XP_VIE.semaineParfaite} si tout est réussi · {XP_VIE.rateHebdo} XP par mission ratée dimanche soir.</p>
+      </>}
 
+      {vue === 'objectifs' && <>
       {/* --- Moyen et long terme --- */}
-      <div className="section-title">Moyen terme</div>
+      <div className="section-title" style={{ marginTop: 4 }}>Moyen terme</div>
       <CarteProjet d={d} p={defiDuMois(jour)} cle={`mois_${clePeriodeMois(jour)}`} fin={finMois(jour)} titre="Défi du mois"
         xpEtape={XP_VIE.etapeMois} xpFin={XP_VIE.mois} sauver={sauverSuivi} celebrer={celebrer} actions={actions} />
       <MesObjectifs d={d} type="moyen" actions={actions} />
@@ -188,13 +187,7 @@ export function Vie({ d, sauverSuivi, sauverObjectif }: { d: Donnees; sauverSuiv
       <CarteProjet d={d} p={queteDeSaison(jour)} cle={`saison_${clePeriodeSaison(jour)}`} fin={finSaison(jour)} titre="Quête de la saison"
         xpEtape={XP_VIE.etapeSaison} xpFin={XP_VIE.saison} sauver={sauverSuivi} celebrer={celebrer} actions={actions} />
       <MesObjectifs d={d} type="long" actions={actions} />
-
-      {/* --- Évolution --- */}
-      <div className="section-title">Ton évolution</div>
-      <Calendrier d={d} />
-      <GraphiquesXp d={d} />
-
-      {/* --- Récompenses --- */}
+      </>}
     </div>
   )
 }

@@ -1,31 +1,61 @@
+import { useState } from 'react'
 import { motion } from 'motion/react'
-import type { Donnees, ObjectifVie, Progression, SuiviVie } from '../lib/types'
-import { scoreJour } from '../lib/vie'
+import { Fiche } from '../components/Fiche'
+import type { Donnees, ObjectifVie, SuiviVie } from '../lib/types'
+import { NIVEAUX, scoreJour, XP_VIE, type Niveau } from '../lib/vie'
 import { aujourdhui } from '../lib/dates'
 import { vibrer } from '../lib/vibrer'
-import { Progres } from './Progres'
 import { Vie } from './Vie'
 
-export type VueObjectifs = 'missions' | 'sport'
+export type VueObjectifs = 'jour' | 'semaine' | 'objectifs'
 
-/** Onglet Objectifs : tes missions de vie (imposées) et tes objectifs sportifs, au même endroit */
-export function Objectifs({ d, vue, setVue, sauverSuivi, sauverObjectif, sauverProgression }: {
+/** Onglet Missions : la journée (missions + to-do), la semaine, et tes objectifs à moyen et long terme */
+export function Objectifs({ d, vue, setVue, sauverSuivi, sauverObjectif }: {
   d: Donnees; vue: VueObjectifs; setVue: (v: VueObjectifs) => void
-  sauverSuivi: (s: SuiviVie) => Promise<void>; sauverObjectif: (o: ObjectifVie) => Promise<void>; sauverProgression: (p: Progression) => Promise<void>
+  sauverSuivi: (s: SuiviVie) => Promise<void>; sauverObjectif: (o: ObjectifVie) => Promise<void>
 }) {
   const score = Math.round(scoreJour(d, aujourdhui()) * 100)
+  const [regles, setRegles] = useState(false)
   return (
     <div>
-      <h1 className="page-title">Objectifs</h1>
+      <div className="row">
+        <h1 className="page-title">Missions</h1>
+        <button className="chip" aria-label="Comment ça marche" onClick={() => { vibrer(6); setRegles(true) }} style={{ padding: '6px 12px' }}>ⓘ Règles</button>
+      </div>
       <div className="seg" style={{ display: 'flex', margin: '10px 0 14px' }}>
-        {([['missions', `🎯 Missions · ${score} %`], ['sport', '🏆 Sport']] as const).map(([v, nom]) => (
-          <button key={v} className={vue === v ? 'on' : ''} style={{ flex: 1, padding: '9px 6px', fontSize: 14 }}
+        {([['jour', `Jour · ${score} %`], ['semaine', 'Semaine'], ['objectifs', 'Objectifs']] as const).map(([v, nom]) => (
+          <button key={v} className={vue === v ? 'on' : ''} style={{ flex: 1, padding: '9px 4px', fontSize: 13.5 }}
             onClick={() => { vibrer(6); setVue(v); window.scrollTo({ top: 0 }) }}>{nom}</button>
         ))}
       </div>
-      <motion.div key={vue} initial={{ opacity: 0, x: vue === 'sport' ? 16 : -16 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.2 }}>
-        {vue === 'missions' ? <Vie d={d} sauverSuivi={sauverSuivi} sauverObjectif={sauverObjectif} /> : <Progres d={d} enregistrer={sauverProgression} />}
+      <motion.div key={vue} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
+        <Vie d={d} vue={vue} sauverSuivi={sauverSuivi} sauverObjectif={sauverObjectif} />
       </motion.div>
+      <Fiche ouverte={regles} fermer={() => setRegles(false)} titre="Comment ça marche">
+        <Regles />
+      </Fiche>
+    </div>
+  )
+}
+
+/** Toutes les règles du jeu, au même endroit (plutôt qu'une ligne sous chaque section) */
+function Regles() {
+  const lignes: [string, string, string][] = [
+    ['📅', 'Missions du jour', `+${XP_VIE.mission} XP chacune, +${XP_VIE.journeeParfaite} si tout est fait. Ratée à minuit : ${XP_VIE.rateJour} XP.`],
+    ['🎰', 'Roulette du matin', `Chaque matin, 3 cartes dont la rareté est tirée au sort. Tu en gardes une : ${([1, 2, 3, 4] as Niveau[]).map((n) => `${NIVEAUX[n].nom} +${NIVEAUX[n].xp}`).join(', ')} XP. Ratée à minuit : de ${NIVEAUX[1].rate} à ${NIVEAUX[4].rate} XP selon la rareté.`],
+    ['📋', 'To-do', `+${XP_VIE.tache} XP par tâche cochée. Rien n'est perdu si elle traîne.`],
+    ['🗓️', 'Missions de la semaine', `+${XP_VIE.hebdo} XP chacune, +${XP_VIE.semaineParfaite} si tout est réussi. Ratée dimanche soir : ${XP_VIE.rateHebdo} XP.`],
+    ['🎯', 'Objectifs', `Défi du mois et objectifs à moyen terme : +${XP_VIE.etapeMois} XP par étape, +${XP_VIE.mois} à la fin. Quête de saison et long terme : +${XP_VIE.etapeSaison} par étape, +${XP_VIE.saison} à la fin.`],
+    ['🪙', 'Pièces et Arsenal', '1 pièce pour 10 XP. Dans Profil › Arsenal : tes vraies récompenses, des pouvoirs, des talents et du style. Un coffre à chaque niveau.'],
+  ]
+  return (
+    <div>
+      {lignes.map(([e, t, x], i) => (
+        <div key={t} style={{ display: 'flex', gap: 12, padding: '11px 0', borderTop: i ? '1px solid var(--line)' : 'none' }}>
+          <span style={{ fontSize: 22 }}>{e}</span>
+          <span><span style={{ display: 'block', fontWeight: 600, fontSize: 14.5 }}>{t}</span><span className="small muted">{x}</span></span>
+        </div>
+      ))}
     </div>
   )
 }

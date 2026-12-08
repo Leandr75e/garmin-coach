@@ -5,13 +5,14 @@
  *  - ⚡ Pouvoirs : relance, carte bonus, double XP, bouclier, gel de série.
  *  - 🌳 Talents : 1 point par niveau, à placer dans 3 branches (Destin, Résilience, Fortune).
  *  - 🎨 Style : thèmes, cadres de niveau et titres.
+ *  - 🛍️ Boutique : TES vraies récompenses (un resto, une soirée jeu…), avec le prix que tu choisis.
  * Tout est rangé dans « vie_suivi » (achats, coffres ouverts, pouvoirs utilisés, talents, style porté) :
  * les mêmes données sur tous tes appareils, sans rien créer en base. Ce qui change le calcul des missions
  * (pouvoirs et talents) est appliqué dans lib/vie.ts.
  */
 import { aujourdhui, decaler, lundi } from './dates'
 import { profil, RARETES, type Rarete } from './gamification'
-import type { Donnees, SuiviVie } from './types'
+import type { Donnees, ObjectifVie, SuiviVie } from './types'
 import { idPouvoir, rangTalent, usagesPouvoir } from './vie'
 
 // --- Hasard reproductible (un coffre donne le même contenu sur tous tes appareils)
@@ -45,7 +46,7 @@ export interface Branche { id: string; nom: string; emoji: string; couleur: stri
 /** Dans une branche, chaque talent demande le précédent et un minimum de points déjà placés dans la branche */
 export const BRANCHES: Branche[] = [
   { id: 'destin', nom: 'Destin', emoji: '🎰', couleur: '#9888f0', talents: [
-    { id: 'oeil', emoji: '👁️', nom: 'Œil du joueur', max: 3, requis: 0, effet: (r) => `+${3 * r} % de cartes Épiques et +${r} % de Légendaires à la roulette` },
+    { id: 'oeil', emoji: '👁️', nom: 'Œil du joueur', max: 3, requis: 0, effet: (r) => `+${2 * r} % de cartes Épiques et +${2 * r} % de Légendaires à la roulette` },
     { id: 'seconde', emoji: '🔁', nom: 'Seconde chance', max: 1, requis: 2, effet: () => 'Une relance gratuite chaque semaine' },
     { id: 'main', emoji: '🃏', nom: 'Main pleine', max: 1, requis: 3, effet: () => '4 cartes à la roulette le samedi et le dimanche' },
     { id: 'elu', emoji: '👑', nom: 'L\'élu', max: 1, requis: 5, effet: () => '+25 % d\'XP sur la mission de la roulette' },
@@ -219,6 +220,32 @@ export const verrouille = (a: EtatArsenal, b: Branche, i: number) => {
   const r = raisonTalent(a, b, i)
   return !a.rangs[b.talents[i].id] && !!r && !r.startsWith('Plus de point')
 }
+
+// ---------------------------------------------------------------- 🛍️ Tes vraies récompenses
+// Une récompense = une ligne « vie_objectifs » de type 'recompense' (cible = prix en pièces).
+// L'acheter = une ligne achat_ (objectif_id rc:<id>, note = son nom, pour l'historique même si tu la retires).
+export const recompenses = (d: Donnees) => (d.vie_objectifs ?? []).filter((o) => o.type === 'recompense' && !o.archive)
+  .sort((a, b) => (a.cible ?? 0) - (b.cible ?? 0) || a.cree_le.localeCompare(b.cree_le))
+export const prixRecompense = (d: Donnees, o: ObjectifVie) => arrondir5((o.cible ?? 0) * remise(d))
+export const achatsRecompenses = (d: Donnees) => d.vie_suivi.filter((s) => s.id.startsWith('achat_') && s.objectif_id.startsWith('rc:'))
+  .sort((a, b) => b.jour.localeCompare(a.jour) || b.id.localeCompare(a.id))
+export const IDEES_RECOMPENSES: { emoji: string; titre: string; prix: number }[] = [
+  { emoji: '☕', titre: 'Un café en terrasse', prix: 50 },
+  { emoji: '😴', titre: 'Une grasse matinée sans culpabilité', prix: 80 },
+  { emoji: '🎮', titre: 'Une soirée jeu vidéo', prix: 120 },
+  { emoji: '🍕', titre: 'Un repas plaisir', prix: 150 },
+  { emoji: '🎬', titre: 'Une séance de ciné', prix: 200 },
+  { emoji: '📚', titre: 'Un livre que tu veux', prix: 250 },
+  { emoji: '🍣', titre: 'Un resto', prix: 400 },
+  { emoji: '🧖', titre: 'Un jour off complet', prix: 500 },
+  { emoji: '👟', titre: 'Du nouveau matos', prix: 900 },
+  { emoji: '✈️', titre: 'Un week-end ailleurs', prix: 2000 },
+]
+export const nouvelleRecompense = (emoji: string, titre: string, prix: number): ObjectifVie => ({
+  id: `rc${unique()}`, type: 'recompense', titre: titre.trim(), emoji: emoji.trim() || '🎁', categorie: 'Perso', cible: Math.max(5, Math.round(prix)),
+  auto: null, echeance: null, etapes: null, cree_le: aujourdhui(), archive: 0, ordre: 0,
+})
+export const ligneAchatRecompense = (o: ObjectifVie, prix: number) => ({ ...ligneAchat(`rc:${o.id}`, prix), note: `${o.emoji} ${o.titre}` })
 
 // ---------------------------------------------------------------- Le contenu d'un coffre
 /** Tiré au sort quand tu l'ouvres (reproductible), puis gardé tel quel */

@@ -15,7 +15,7 @@ import { Connexion } from './pages/Connexion'
 import { Objectifs, type VueObjectifs } from './pages/Objectifs'
 import { Profil } from './pages/Profil'
 import { Qcm } from './pages/Qcm'
-import { Seances } from './pages/Seances'
+import { Seances, type VueSport } from './pages/Seances'
 import { Fiche } from './components/Fiche'
 import { Wrapped } from './components/Wrapped'
 import { EVENEMENT_ROULETTE, Roulette } from './components/Roulette'
@@ -43,9 +43,10 @@ export default function App() {
   // Une notification peut ouvrir directement un écran (?onglet=vie, ?onglet=qcm…)
   const lien = new URLSearchParams(location.search).get('onglet')
   const [onglet, setOnglet] = useState<Onglet>(() =>
-    lien === 'vie' || lien === 'progres' || lien === 'objectifs' ? 'objectifs'
+    lien === 'vie' || lien === 'objectifs' ? 'objectifs' : lien === 'progres' ? 'seances'
       : (['seances', 'bilan', 'profil'] as const).find((x) => x === lien) ?? 'jour')
-  const [vueObjectifs, setVueObjectifs] = useState<VueObjectifs>(lien === 'progres' ? 'sport' : 'missions')
+  const [vueObjectifs, setVueObjectifs] = useState<VueObjectifs>('jour')
+  const [vueSport, setVueSport] = useState<VueSport>(lien === 'progres' ? 'progres' : 'entrainement')
   const [vueBilan, setVueBilan] = useState<VueBilan>('semaine')
   const [qcmOuvert, setQcmOuvert] = useState(lien === 'qcm')
   // 🎬 Wrapped : ouvert par la notification du dimanche, ou tout seul le dimanche soir / lundi (une fois par semaine)
@@ -252,13 +253,12 @@ export default function App() {
         <AnimatePresence mode="wait">
           <motion.div key={onglet} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
             {onglet === 'jour' && <Aujourdhui d={d} allerAuQcm={() => { vibrer(); setQcmOuvert(true) }}
-              allerVie={() => { setVueObjectifs('missions'); choisir('objectifs') }}
-              allerBilan={() => { setVueBilan('decouvertes'); choisir('bilan') }}
-              sauverSuivi={sauverSuiviVie} sauverObjectif={sauverObjectifVie} synchroniser={MODE_DEMO ? undefined : synchroniser} synchro={synchro} />}
-            {onglet === 'seances' && <Seances d={d} sauverSeance={sauverSeance} />}
-            {onglet === 'objectifs' && <Objectifs d={d} vue={vueObjectifs} setVue={setVueObjectifs} sauverSuivi={sauverSuiviVie} sauverObjectif={sauverObjectifVie} sauverProgression={sauverProgression} />}
+              allerVie={() => { setVueObjectifs('jour'); choisir('objectifs') }}
+              synchroniser={MODE_DEMO ? undefined : synchroniser} synchro={synchro} />}
+            {onglet === 'seances' && <Seances d={d} vue={vueSport} setVue={setVueSport} sauverSeance={sauverSeance} sauverProgression={sauverProgression} />}
+            {onglet === 'objectifs' && <Objectifs d={d} vue={vueObjectifs} setVue={setVueObjectifs} sauverSuivi={sauverSuiviVie} sauverObjectif={sauverObjectifVie} />}
             {onglet === 'bilan' && <Bilan d={d} vue={vueBilan} setVue={setVueBilan} ouvrirWrapped={setWrapped} />}
-            {onglet === 'profil' && <Profil d={d} voirMonde={() => { setVueBilan('monde'); choisir('bilan') }} testerNotification={MODE_DEMO ? undefined : testerNotification}
+            {onglet === 'profil' && <Profil d={d} testerNotification={MODE_DEMO ? undefined : testerNotification}
               deconnecter={MODE_DEMO ? undefined : () => supabase!.auth.signOut()} />}
           </motion.div>
         </AnimatePresence>
@@ -269,7 +269,7 @@ export default function App() {
       </Fiche>
       <AnimatePresence>{wrapped && !qcmOuvert && <Wrapped d={d} lundi={wrapped} fermer={fermerWrapped} />}</AnimatePresence>
       <AnimatePresence>{roulette && !wrapped && !qcmOuvert && <Roulette d={d} fermer={() => setRoulette(false)} sauverSuivi={sauverSuiviVie} />}</AnimatePresence>
-      <FicheArsenal d={d} onglet={ongletArsenal} setOnglet={setOngletArsenal} fermer={() => setOngletArsenal(null)} sauver={sauverSuiviVie} />
+      <FicheArsenal d={d} onglet={ongletArsenal} setOnglet={setOngletArsenal} fermer={() => setOngletArsenal(null)} sauver={sauverSuiviVie} sauverObjectif={sauverObjectifVie} />
       <AnimatePresence>{coffres && <OuvertureCoffres d={d} fermer={() => setCoffres(false)} sauver={sauverSuiviVie} />}</AnimatePresence>
       <AnimatePresence>
         {toast && <motion.div className="toast" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}>{toast}</motion.div>}

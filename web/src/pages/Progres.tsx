@@ -236,12 +236,11 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
   return (
     <div>
       <AnimatePresence>{fete && <><Confettis /><motion.div className="toast" style={{ zIndex: 71, bottom: 'calc(env(safe-area-inset-bottom) + 146px)' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>🏆 {fete}</motion.div></>}</AnimatePresence>
-      <div className="page-sub">Full planche, candlestick, marathon : où tu en es.</div>
       {sansDepart && <PointDeDepart enregistrer={enregistrerPlusieurs} />}
       {voirRecalage && <Recalage d={d} enregistrer={enregistrerPlusieurs} fermer={() => setRecalage(false)} />}
 
       {/* --- Les objectifs --- */}
-      <div className="section-title">Mes objectifs</div>
+      <div className="section-title" style={{ marginTop: 4 }}>Mes objectifs</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
         {etats.map((x, i) => (
           <motion.button key={x.objectif.id} whileTap={{ scale: 0.95 }} onClick={() => { vibrer(); setChoix(i) }}
