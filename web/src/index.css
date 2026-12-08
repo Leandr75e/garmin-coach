@@ -49,6 +49,12 @@ input, select, textarea { font: inherit; color: inherit; }
 @keyframes tourne { to { transform: rotate(360deg); } }
 @keyframes respire { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
 @keyframes reflet { from { transform: translateX(-120%); } to { transform: translateX(240%); } }
+/* Rareté Mythique : une aura qui pulse et un nom irisé */
+.mythique { animation: aura 2.6s ease-in-out infinite; }
+@keyframes aura { 0%, 100% { box-shadow: 0 0 6px #ff4d6d44; } 50% { box-shadow: 0 0 18px #ff4d6dbb, 0 0 34px #ff7ad944; } }
+.mythique-texte { background: linear-gradient(90deg, #ff4d6d, #ff7ad9, #ffb36b, #ff4d6d); background-size: 200% auto;
+  -webkit-background-clip: text; background-clip: text; color: transparent !important; animation: irise 3s linear infinite; }
+@keyframes irise { to { background-position: 200% center; } }
 
 .app { max-width: 520px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 104px); }
 .page-title { font-size: 30px; font-weight: 200; letter-spacing: -0.02em; margin: 4px 0 2px; }

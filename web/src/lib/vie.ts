@@ -141,7 +141,7 @@ export const HEBDO_PROFIL: MissionHebdo[] = [
   { id: 'h-note-marche', titre: 'Écrire une note d\'analyse marchés (1 page)', emoji: '🗞️', categorie: 'Finances', cible: 1 },
   { id: 'h-anglais', titre: 'Sessions d\'anglais de 20 min', emoji: '🇬🇧', categorie: 'Carrière', cible: 3 },
   { id: 'h-projet-quant', titre: 'Avancer 1 h sur un projet quant / code', emoji: '🧮', categorie: 'Carrière', cible: 1 },
-  { id: 'h-sport-nouveau', titre: 'Un sport hors calisthénie (course, escrime, natation…)', emoji: '🤺', categorie: 'Sport', cible: 1,
+  { id: 'h-sport-nouveau', titre: 'Un sport hors calisthénie (course, natation, vélo…)', emoji: '🏊', categorie: 'Sport', cible: 1,
     montreCompte: (d, l) => joursSemaine(l).filter((j) => (d.activites ?? []).some((a) => a.jour === j && !['strength_training', 'meditation', 'breathwork', 'walking', 'casual_walking'].includes(a.type))).length },
 ]
 

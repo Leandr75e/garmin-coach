@@ -30,6 +30,11 @@ const SOURCES = {
   stanford: { nom: 'Stanford / Nature 2017, podomètres de 717 000 smartphones', url: 'https://med.stanford.edu/news/all-news/2017/07/counting-steps-via-smartphones-leads-to-clues-about-obesity.html' },
   scripps: { nom: 'Scripps, 92 457 adultes avec montre (PLOS ONE 2020)', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7001906' },
   hrv: { nom: 'Ultrahuman, ~510 000 utilisateurs (VFC de nuit)', url: 'https://www.ultrahuman.com/blog/hrv-by-age-and-gender-whats-normal-for-men-vs-women/' },
+  strength: { nom: 'Strength Level, standards des HSPU (hommes)', url: 'https://strengthlevel.com/strength-standards/handstand-push-ups' },
+  spfActivite: { nom: 'Santé publique France, Baromètre 2021 (BEH 2024)', url: 'https://beh.santepubliquefrance.fr/beh/2024/12/2024_12_1.html' },
+  injep: { nom: 'INJEP, Baromètre national des pratiques sportives 2022', url: 'https://www.banquedesterritoires.fr/la-pratique-sportive-se-democratise-en-france' },
+  spfAlcool: { nom: 'Santé publique France, Baromètre 2024 (alcool)', url: 'https://www.santepubliquefrance.fr/determinants-de-sante/alcool/documents/rapport-synthese/consommation-d-alcool-depassement-des-reperes-a-moindre-risque.-barometre-de-sante-publique-france-resultats-de-l-edition-2024' },
+  sleepfoundation: { nom: 'Sleep Foundation, le sommeil profond', url: 'https://www.sleepfoundation.org/stages-of-sleep/deep-sleep' },
 } satisfies Record<string, Source>
 
 // --- VO2max : seuils Cooper par sexe et âge (percentile 40 / 60 / 80 / 95)
@@ -162,6 +167,66 @@ export function comparaisons(d: Donnees): Comparaison[] {
       verdict: p >= 95 ? 'Au-delà du top 5 % des hommes de ton âge : ton système nerveux récupère comme celui d\'un athlète d\'endurance.'
         : p >= 50 ? `Ton système nerveux récupère mieux qu'environ ${Math.round(p)} % des hommes de ton âge.` : 'Sous la médiane de ton âge : le sommeil et la régularité la font monter.',
       source: SOURCES.hrv })
+  }
+  // 🙃 HSPU d'affilée vs pratiquants (Strength Level : débutant 1, novice 2, intermédiaire 10, avancé 21, élite 33 reps)
+  const hspu = Math.max(0, ...d.progression.filter((p) => p.exercice === "HSPU d'affilée").map((p) => p.valeur))
+  if (hspu > 0 && sexe === 'homme') {
+    const p = interpoler([[5, 1], [20, 2], [50, 10], [80, 21], [95, 33]], hspu, true)
+    const niveau = hspu >= 33 ? 'Élite' : hspu >= 21 ? 'Avancé' : hspu >= 10 ? 'Intermédiaire' : hspu >= 2 ? 'Novice' : 'Débutant'
+    res.push({ id: 'hspu', emoji: '🙃', titre: 'HSPU d\'affilée', toi: `${hspu} reps`, percentile: p, rang: rangTexte(p),
+      repere: 'intermédiaire dès 10 reps · avancé 21 · élite 33', groupe: 'Hommes qui enregistrent leurs HSPU sur Strength Level (des pratiquants, pas le grand public)',
+      verdict: `Niveau « ${niveau} » : plus fort qu'environ ${Math.round(p)} % des pratiquants qui s'y mesurent. ${hspu < 21 ? `Plus que ${21 - hspu} reps pour le niveau avancé.` : 'Rare, même chez ceux qui s\'entraînent.'}`,
+      source: SOURCES.strength })
+  }
+
+  // ⚡ Minutes intensives (7 derniers jours ; une minute intense compte double, comme chez Garmin et l'OMS)
+  const semaine = (d.activite_jour ?? []).filter((a) => a.jour > il7 && a.jour < aujourdhui())
+  if (semaine.length >= 4) {
+    const minutes = semaine.reduce((t, a) => t + (a.minutes_moderees ?? 0) + 2 * (a.minutes_intenses ?? 0), 0)
+    const x = minutes / 150
+    res.push({ id: 'intensite', emoji: '⚡', titre: 'Minutes intensives', toi: `${minutes} min`, percentile: null,
+      rang: x >= 2 ? `×${x.toFixed(1).replace('.', ',')} l'objectif OMS` : x >= 1 ? 'Objectif OMS atteint' : 'Sous l\'objectif OMS',
+      repere: `OMS : 150 min par semaine · en France, ${sexe === 'femme' ? '59 % des femmes' : '73 % des hommes'} l'atteignent`,
+      groupe: 'Adultes français de 18 à 79 ans · toi : tes 7 derniers jours',
+      verdict: x >= 1 ? `${Math.round(x * 100)} % de la recommandation de l'OMS : tu es dans la bonne partie du pays.` : `Encore ${150 - minutes} min cette semaine pour rejoindre ceux qui suivent la recommandation.`,
+      source: SOURCES.spfActivite })
+  }
+
+  // 📅 Jours d'entraînement par semaine (4 dernières semaines) vs pratique sportive des Français
+  const il28 = decaler(aujourdhui(), -28)
+  const joursSport = new Set([...d.seances.filter((s) => s.jour > il28).map((s) => s.jour),
+    ...d.activites.filter((a) => a.jour > il28 && !['meditation', 'breathwork', 'walking', 'casual_walking'].includes(a.type)).map((a) => a.jour)])
+  if (joursSport.size) {
+    const parSemaine = joursSport.size / 4
+    res.push({ id: 'regularite', emoji: '📅', titre: 'Régularité', toi: `${parSemaine.toFixed(1).replace('.', ',')} j/sem.`, percentile: null,
+      rang: parSemaine >= 4 ? 'Très au-dessus' : parSemaine >= 1 ? 'Dans les sportifs réguliers' : 'Sous la moyenne',
+      repere: '60 % des Français de 15 ans et plus font du sport au moins 1 fois par semaine', groupe: 'Français de 15 ans et plus · toi : tes 4 dernières semaines',
+      verdict: parSemaine >= 1 ? `Tu t'entraînes ${parSemaine.toFixed(1).replace('.', ',')} jours par semaine : 4 Français sur 10 n'en font même pas un.` : 'Moins d\'une fois par semaine ces 4 dernières semaines : une séance et tu rejoins la majorité.',
+      source: SOURCES.injep })
+  }
+
+  // 🍷 Alcool (7 derniers QCM, chacun parle de la veille) vs repères à moindre risque
+  const qcm = d.journal.filter((q) => q.jour > il7 && q.jour <= aujourdhui())
+  if (qcm.length >= 4) {
+    const verres = qcm.map((q) => q.alcool_verres ?? 0)
+    const total = verres.reduce((a, b) => a + b, 0), max = Math.max(...verres), sansAlcool = verres.filter((v) => !v).length
+    const ok = total <= 10 && max <= 2 && sansAlcool >= 1
+    res.push({ id: 'alcool', emoji: '🍷', titre: 'Alcool', toi: `${total} verre${total > 1 ? 's' : ''}/sem.`, percentile: null,
+      rang: total === 0 ? 'Zéro cette semaine' : ok ? 'Dans les repères' : 'Au-dessus des repères',
+      repere: 'repères : 10 verres/sem. max, 2 par jour max, des jours sans · 30 % des hommes les dépassent', groupe: `Adultes français de 18 à 79 ans · toi : tes ${qcm.length} derniers QCM`,
+      verdict: total === 0 ? 'Aucun verre : ton sommeil et ta VFC en profitent directement.' : ok ? `Dans les repères, avec ${sansAlcool} jour${sansAlcool > 1 ? 's' : ''} sans alcool.` : `Au-dessus des repères (${max > 2 ? `jusqu'à ${max} verres un jour` : `${total} verres`}) : comme 22 % des adultes, mais ta récup le sent.`,
+      source: SOURCES.spfAlcool })
+  }
+
+  // 🌌 Sommeil profond (7 dernières nuits, estimé par ta montre)
+  const nuits = d.sommeil.filter((s) => s.jour > il7 && s.profond_min != null && (s.duree_totale_min ?? 0) > 0)
+  if (nuits.length >= 3) {
+    const part = (nuits.reduce((t, s) => t + s.profond_min!, 0) / nuits.reduce((t, s) => t + s.duree_totale_min!, 0)) * 100
+    res.push({ id: 'profond', emoji: '🌌', titre: 'Sommeil profond', toi: `${Math.round(part)} %`, percentile: null,
+      rang: part > 20 ? 'Au-dessus de la fourchette' : part >= 10 ? 'Dans la norme' : 'Sous la norme',
+      repere: 'un adulte passe en général 10 à 20 % de sa nuit en sommeil profond', groupe: 'Adultes en bonne santé · toi : tes 7 dernières nuits (estimation de la montre)',
+      verdict: part > 20 ? 'Plus de sommeil profond que la plupart des adultes : c\'est là que tes muscles et tes tendons se réparent.' : part >= 10 ? 'Dans la norme : la phase où le corps répare muscles et tendons.' : 'Un peu bas : régularité du coucher, pas d\'alcool ni d\'écran tard aident à le remonter.',
+      source: SOURCES.sleepfoundation })
   }
   return res.sort((a, b) => (b.percentile ?? 0) - (a.percentile ?? 0))
 }

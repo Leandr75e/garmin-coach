@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Fiche } from './Fiche'
-import { collections, COLLECTIONS, NIVEAUX_TROPHEE, niveauTrophee, profil, RARETES, XP_TROPHEE, type Badge, type EtatCollection, type Rarete, type Trophee } from '../lib/gamification'
+import { collections, COLLECTIONS, NIVEAUX_TROPHEE, niveauTrophee, ORDRE_RARETES, profil, RARETES, XP_TROPHEE, type Badge, type EtatCollection, type Rarete, type Trophee } from '../lib/gamification'
 import type { Deblocages, Nouveaute } from '../lib/deblocages'
 import { nb } from '../lib/dates'
 import type { Donnees } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 import { MAX_VITRINE, useVitrine } from '../lib/vitrine'
 
-const ORDRE_RARETE: Rarete[] = ['legendaire', 'epique', 'rare', 'commun']
+// Du plus rare au plus simple
+const ORDRE_RARETE: Rarete[] = [...ORDRE_RARETES].reverse()
 
 export function BarreAnimee({ part, couleur, hauteur = 6, delai = 0 }: { part: number; couleur: string; hauteur?: number; delai?: number }) {
   return (
@@ -74,7 +75,7 @@ export function CarteNiveau({ d, liste = [] }: { d: Donnees; liste?: Badge[] }) 
               return (
                 <motion.div key={b.id} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.3 + i * 0.1, type: 'spring', stiffness: 260, damping: 16 }}
                   style={{ flex: 1, minWidth: 0, textAlign: 'center' }}>
-                  <div style={{ width: 44, height: 44, margin: '0 auto', borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 22,
+                  <div className={b.rarete === 'mythique' ? 'mythique' : undefined} style={{ width: 44, height: 44, margin: '0 auto', borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 22,
                     background: `radial-gradient(circle at 35% 30%, #fff5, ${c})`, boxShadow: `0 0 14px ${c}66` }}>{b.emoji}</div>
                   <div style={{ fontSize: 11, marginTop: 5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.nom}</div>
                 </motion.div>
@@ -195,7 +196,7 @@ export function GrilleBadges({ liste: tousLesBadges, dates, collection = null, e
   const liste = tousLesBadges.filter((b) => !b.limite && (!col || b.collection === col.id))
   const [ouvert, setOuvert] = useState<Badge | null>(null)
   const [filtre, setFiltre] = useState<'tous' | 'obtenus' | 'a-faire'>('tous')
-  const ordre: Rarete[] = ['legendaire', 'epique', 'rare', 'commun']
+  const ordre = ORDRE_RARETE
   const tries = [...liste].filter((b) => filtre === 'tous' || (filtre === 'obtenus' ? b.ok : !b.ok))
     .sort((a, b) => Number(b.ok) - Number(a.ok) || ordre.indexOf(a.rarete) - ordre.indexOf(b.rarete))
   const r = ouvert ? RARETES[ouvert.rarete] : null
@@ -212,14 +213,14 @@ export function GrilleBadges({ liste: tousLesBadges, dates, collection = null, e
         {tries.map((b, i) => {
           const c = RARETES[b.rarete].couleur
           return (
-            <motion.button key={b.id} whileTap={{ scale: 0.94 }} onClick={() => { vibrer(); setOuvert(b) }}
+            <motion.button key={b.id} whileTap={{ scale: 0.94 }} onClick={() => { vibrer(); setOuvert(b) }} className={b.ok && b.rarete === 'mythique' ? 'mythique' : undefined}
               initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: Math.min(i, 15) * 0.03 }}
               style={{ padding: '12px 6px 10px', borderRadius: 16, textAlign: 'center', position: 'relative',
                 background: b.ok ? `linear-gradient(160deg, color-mix(in srgb, ${c} 20%, var(--card)), var(--card))` : 'var(--card)',
                 border: `1px solid ${b.ok ? `color-mix(in srgb, ${c} 55%, transparent)` : 'var(--line)'}` }}>
               <div style={{ fontSize: 28, filter: b.ok ? `drop-shadow(0 0 8px ${c}88)` : 'grayscale(1) opacity(.35)' }}>{cache(b) ? '❔' : b.emoji}</div>
               <div style={{ fontSize: 12, fontWeight: 600, marginTop: 4 }}>{cache(b) ? 'Badge secret' : b.nom}</div>
-              <div style={{ fontSize: 10, color: c, fontWeight: 600, letterSpacing: '.04em', textTransform: 'uppercase', marginTop: 2 }}>{RARETES[b.rarete].nom}</div>
+              <div className={b.rarete === 'mythique' ? 'mythique-texte' : undefined} style={{ fontSize: 10, color: c, fontWeight: 600, letterSpacing: '.04em', textTransform: 'uppercase', marginTop: 2 }}>{RARETES[b.rarete].nom}</div>
               {!b.ok && b.progres != null && b.progres > 0 && <div style={{ marginTop: 6 }}><BarreAnimee part={b.progres} couleur={c} hauteur={3} /></div>}
             </motion.button>
           )
@@ -229,12 +230,14 @@ export function GrilleBadges({ liste: tousLesBadges, dates, collection = null, e
         {ouvert && r && (
           <div style={{ textAlign: 'center' }}>
             <motion.div initial={{ scale: 0.5, rotate: -10 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 14 }}
+              className={ouvert.ok && ouvert.rarete === 'mythique' ? 'mythique' : undefined}
               style={{ width: 96, height: 96, margin: '4px auto 12px', borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 46,
                 background: ouvert.ok ? `radial-gradient(circle at 35% 30%, #fff5, ${r.couleur})` : 'var(--card-2)',
                 boxShadow: ouvert.ok ? `0 0 30px ${r.couleur}77` : 'none', filter: ouvert.ok ? 'none' : 'grayscale(1) opacity(.5)' }}>
               {cache(ouvert) ? '❔' : ouvert.emoji}
             </motion.div>
-            <div style={{ color: r.couleur, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', fontSize: 13 }}>{r.nom} · +{r.xp} XP</div>
+            <div className={ouvert.rarete === 'mythique' ? 'mythique-texte' : undefined} style={{ color: r.couleur, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', fontSize: 13 }}>{r.nom} · +{r.xp} XP</div>
+            <div className="small muted" style={{ marginTop: 2 }}>Rareté {ORDRE_RARETES.indexOf(ouvert.rarete) + 1}/{ORDRE_RARETES.length} · {ORDRE_RARETES.map((x) => RARETES[x].nom).join(' → ')}</div>
             <p style={{ margin: '10px 0' }}>{cache(ouvert) ? <>Indice : <em>« {ouvert.secret} »</em></> : ouvert.desc}</p>
             {ouvert.collection && !cache(ouvert) && (() => {
               const c = COLLECTIONS.find((x) => x.id === ouvert.collection)
@@ -358,7 +361,7 @@ export function SalleTrophees({ liste, dates }: { liste: Trophee[]; dates: Deblo
                   <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                     <span style={{ width: 28, height: 28, borderRadius: 99, display: 'grid', placeItems: 'center', background: ok ? nv.couleur : 'var(--card-2)', color: '#03140d', fontWeight: 600 }}>{ok ? '✓' : ''}</span>
                     <span><strong style={{ color: ok ? nv.couleur : 'var(--muted)', display: 'block' }}>{nv.nom}</strong>
-                      {ok && <span className="small muted" style={{ fontSize: 11 }}>{dateTexte(dates[`t:${ouvert.id}:${k + 1}`])}</span>}</span>
+                      {ok && <span className="small muted" style={{ fontSize: 11 }}>{dateTexte(dates[`t:${ouvert.id}:${nv.cle}`])}</span>}</span>
                   </span>
                   <span className="small">{nb(ouvert.seuils[k], ouvert.seuils[k] % 1 ? 1 : 0)} {ouvert.unite} · +{XP_TROPHEE[k]} XP</span>
                 </div>

@@ -9,6 +9,8 @@ import { BarreAnimee } from '../components/Recompenses'
 import { dansCombien, etatObjectif, moisAnnee, OBJECTIFS, predictionMarathon, type EtatObjectif } from '../lib/objectifs'
 import type { Donnees, Progression } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
+import { NIVEAU_REEL, NOTE_RECALAGE } from '../lib/recalage'
+import { EXERCICES } from '../components/Perfs'
 
 const VUS = 'garmin-coach-paliers-vus'
 const t = (jour: string) => new Date(jour + 'T12:00').getTime()
@@ -149,6 +151,47 @@ function PointDeDepart({ enregistrer }: { enregistrer: (p: Progression[]) => Pro
   )
 }
 
+/* ---------- Recaler mon niveau : repartir de ton vrai niveau, sans rien effacer ---------- */
+function Recalage({ d, enregistrer, fermer }: { d: Donnees; enregistrer: (p: Progression[]) => Promise<void>; fermer: () => void }) {
+  const [v, setV] = useState<Record<string, number>>(NIVEAU_REEL)
+  const [envoi, setEnvoi] = useState(false)
+  const actuel = (ex: string) => Math.max(0, ...d.progression.filter((p) => p.exercice === ex).map((p) => p.valeur))
+  return (
+    <motion.div className="card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} style={{ borderColor: '#5aa9f055', marginTop: 12 }}>
+      <strong>🎯 Recaler mon niveau</strong>
+      <p className="small muted" style={{ margin: '4px 0 12px' }}>
+        Ton carnet repart de ton vrai niveau d'aujourd'hui : chaque progrès comptera comme un record dès qu'il arrive, au lieu de rattraper un départ trop haut.
+        Rien n'est effacé (l'historique reste dans ta base). Pré-rempli avec ce que tu m'as dit.
+      </p>
+      {Object.keys(v).map((k) => {
+        const u = EXERCICES[k] ?? 's', a = actuel(k)
+        return (
+          <div key={k} className="row" style={{ padding: '6px 0' }}>
+            <span className="small">{k}{a > 0 && a !== v[k] && <span className="muted"> · avant {a} {u}</span>}</span>
+            <div className="stepper">
+              <button onClick={() => setV((x) => ({ ...x, [k]: Math.max(0, x[k] - 1) }))}>−</button>
+              <span className="n" style={{ fontSize: 18 }}>{v[k]}<span className="small muted"> {u}</span></span>
+              <button onClick={() => setV((x) => ({ ...x, [k]: x[k] + 1 }))}>+</button>
+            </div>
+          </div>
+        )
+      })}
+      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+        <button className="btn" style={{ flex: 2 }} disabled={envoi} onClick={async () => {
+          setEnvoi(true)
+          try {
+            // Un 0 n'est noté que pour remettre à zéro un exercice déjà dans ton carnet
+            await enregistrer(Object.entries(v).filter(([ex, x]) => x > 0 || actuel(ex) > 0)
+              .map(([exercice, valeur]) => ({ jour: aujourdhui(), exercice, valeur, unite: EXERCICES[exercice] ?? 's', note: NOTE_RECALAGE })))
+            fermer()
+          } finally { setEnvoi(false) }
+        }}>{envoi ? 'Enregistrement…' : 'Repartir de là ✓'}</button>
+        <button className="btn ghost" style={{ flex: 1 }} onClick={fermer}>Plus tard</button>
+      </div>
+    </motion.div>
+  )
+}
+
 /* =========================================================================== */
 export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progression) => Promise<void> }) {
   const etats = useMemo(() => OBJECTIFS.map((o) => etatObjectif(d, o)), [d])
@@ -158,6 +201,9 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
   const o = e.objectif
   const prediction = o.id === 'marathon' ? predictionMarathon(d) : null
   const sansDepart = !d.progression.some((p) => p.exercice.startsWith('Straddle') || p.exercice.startsWith('OAH') || p.exercice.startsWith('Full'))
+  const dejaRecale = d.progression.some((p) => p.note === NOTE_RECALAGE)
+  const [recalage, setRecalage] = useState<boolean | null>(null)   // null : ouverte tant que tu n'as jamais recalé
+  const voirRecalage = !sansDepart && (recalage ?? !dejaRecale)
 
   const celebrer = (texte: string) => { setFete(texte); vibrer([20, 60, 20, 60, 80]); setTimeout(() => setFete(null), 3000) }
 
@@ -192,6 +238,7 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
       <AnimatePresence>{fete && <><Confettis /><motion.div className="toast" style={{ zIndex: 71, bottom: 'calc(env(safe-area-inset-bottom) + 146px)' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>🏆 {fete}</motion.div></>}</AnimatePresence>
       <div className="page-sub">Full planche, candlestick, marathon : où tu en es.</div>
       {sansDepart && <PointDeDepart enregistrer={enregistrerPlusieurs} />}
+      {voirRecalage && <Recalage d={d} enregistrer={enregistrerPlusieurs} fermer={() => setRecalage(false)} />}
 
       {/* --- Les objectifs --- */}
       <div className="section-title">Mes objectifs</div>
@@ -264,6 +311,11 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
 
       {/* --- Mes perfs (calisthénie + course) --- */}
       <Perfs d={d} enregistrer={enregistrerSeanceCarnet} />
+      {!voirRecalage && !sansDepart && (
+        <button className="btn ghost" style={{ marginTop: 16 }} onClick={() => { vibrer(6); setRecalage(true); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
+          🎯 Recaler mon niveau{dejaRecale ? ' (à nouveau)' : ''}
+        </button>
+      )}
     </div>
   )
 }

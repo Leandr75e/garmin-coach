@@ -39,7 +39,7 @@ export function previsionExercice(liste: Progression[], jour = aujourdhui()): Pr
   if (!liste.length) return null
   const unite = liste[0].unite
   const record = Math.max(...liste.map((p) => p.valeur))
-  const recents = liste.filter((p) => p.jour >= decaler(jour, -90) && p.note !== 'point de départ')
+  const recents = liste.filter((p) => p.jour >= decaler(jour, -90) && p.note !== 'point de départ' && p.note !== 'recalage')
   const base = recents.length >= 3 ? recents : liste.filter((p) => p.jour >= decaler(jour, -90))
   const cap = prochainCap(record, unite)
   // Séances depuis le dernier record

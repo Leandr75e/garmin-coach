@@ -26,7 +26,7 @@ export const SEANCES: Record<string, Seance> = {
     exercices: [
       { id: 'toe-taps', nom: 'Full planche toe-taps au mur', series: 4, cible: [2, 3], unite: 'reps', repos: 240, lourd: true,
         consigne: 'Pointes de pieds contre le mur, protraction max, décolle de 2 cm pendant 2-3 s, repose, réajuste la rétroversion.' },
-      { id: 'half-lay', nom: 'Half-lay planche (genoux à 90°)', series: 4, cible: [4, 6], unite: 's', repos: 210, lourd: true, carnet: 'Half-lay planche',
+      { id: 'half-lay', nom: 'Half-lay planche (genoux à 90°)', series: 4, cible: [1, 3], unite: 's', repos: 210, lourd: true, carnet: 'Half-lay planche',
         consigne: 'Cuisses alignées avec le buste, genoux fléchis à 90° vers l\'arrière, pieds joints.' },
       { id: 'negatives', nom: 'Négatives handstand → full planche', series: 3, cible: [2, 2], unite: 'reps', repos: 210, lourd: true,
         consigne: 'Depuis le handstand, avance les épaules et descends corps gainé en 4-5 s, freine fort à l\'horizontale.' },
@@ -40,7 +40,7 @@ export const SEANCES: Record<string, Seance> = {
     exercices: [
       { id: 'transitions', nom: 'Transitions straddle → full', series: 4, cible: [2, 2], unite: 'reps', repos: 240, lourd: true,
         consigne: 'Straddle propre 1-2 s, resserre lentement, bloque la full 1-2 s, réouvre avant de poser.' },
-      { id: 'straddle-max', nom: 'Straddle planche max hold', series: 3, cible: [4, 8], unite: 's', repos: 210, lourd: true, carnet: 'Straddle planche',
+      { id: 'straddle-max', nom: 'Straddle planche max hold', series: 3, cible: [3, 6], unite: 's', repos: 210, lourd: true, carnet: 'Straddle planche',
         consigne: 'Stoppe dès que le bas du dos se creuse ou que la protraction se perd.' },
       { id: 'leans', nom: 'Planche leans isométriques', series: 3, cible: [3, 3], unite: 'reps', repos: 150,
         consigne: 'Mains à 45°, bras verrouillés, dos rond. 5 s à l\'extrême, recule de 10 cm, repars (3 × 5 s).' },
@@ -62,9 +62,9 @@ export const SEANCES: Record<string, Seance> = {
     cle: 'oah2', nom: 'OAH 2 · Consolidation & épaules', emoji: '🧱', duree: 75,
     objectif: 'Renforcer la ceinture scapulaire et la poigne au sol en fin de semaine.',
     exercices: [
-      { id: 'oah-candle-max', nom: 'OAH candlestick max hold', series: 3, cible: [5, 12], unite: 's', repos: 120, parBras: true, carnet: 'OAH candlestick',
+      { id: 'oah-candle-max', nom: 'OAH candlestick max hold', series: 3, cible: [2, 5], unite: 's', repos: 120, parBras: true, carnet: 'OAH candlestick',
         consigne: 'Cherche ton record de temps en candlestick.' },
-      { id: 'oah-straddle-max', nom: 'OAH straddle max hold', series: 2, cible: [8, 15], unite: 's', repos: 120, parBras: true, carnet: 'OAH straddle',
+      { id: 'oah-straddle-max', nom: 'OAH straddle max hold', series: 2, cible: [5, 8], unite: 's', repos: 120, parBras: true, carnet: 'OAH straddle',
         consigne: 'En straddle pour ancrer la confiance.' },
       { id: 'shrugs', nom: 'Scapular shrugs en handstand', series: 3, cible: [10, 10], unite: 'reps', repos: 120,
         consigne: 'Bras verrouillés, épaules vers les oreilles puis repousse le sol au maximum.' },

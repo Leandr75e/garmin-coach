@@ -22,6 +22,7 @@ import { ecranDuRappel, paquetComplet, qcmDepuisMontre, resume, seanceDepuisMont
 import { missionsDuJour } from '../src/lib/vie.js'
 import { decaler, iso } from '../src/lib/dates.js'
 import type { Donnees } from '../src/lib/types.js'
+import { apresRecalage } from '../src/lib/recalage.js'
 
 // Le serveur est à l'heure UTC : tout se calcule à l'heure de Paris (comme sur ton téléphone)
 process.env.TZ = 'Europe/Paris'
@@ -68,7 +69,7 @@ async function charger(sql: Sql): Promise<Donnees> {
     lire('recuperation'), lire('effort'), lire('sommeil'), lire('corps'), lire('journal'), lire('progression', false),
     lire('activites'), lire('seances'), lire('vie_suivi'), lire('energie'), lire('activite_jour'),
   ])
-  return { recup, effort, sommeil, corps, journal, progression, activites, seances, vie_objectifs: [], vie_suivi, energie, activite_jour, deblocages: [], chargeLe: new Date().toISOString() }
+  return { recup, effort, sommeil, corps, journal, progression: apresRecalage(progression), activites, seances, vie_objectifs: [], vie_suivi, energie, activite_jour, deblocages: [], chargeLe: new Date().toISOString() }
 }
 
 /** Le dernier rappel (notification) envoyé il y a moins de 90 min */

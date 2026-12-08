@@ -18,24 +18,30 @@ const course: Metrique = { type: 'course' }
 
 export const OBJECTIFS: Objectif[] = [
   {
-    id: 'planche', nom: 'Full planche', emoji: '🦅', couleur: '#3ddc97', semainesParPalier: 6,
+    id: 'planche', nom: 'Full planche', emoji: '🦅', couleur: '#3ddc97', semainesParPalier: 4,
     conseil: 'Les tendons progressent plus lentement que les muscles : la régularité bat l\'intensité.',
     paliers: [
-      { id: 'tuck', nom: 'Adv. tuck 10 s', metrique: carnet('Tuck / adv. tuck planche'), seuil: 10, unite: 's' },
-      { id: 'straddle5', nom: 'Straddle 5 s', metrique: carnet('Straddle planche'), seuil: 5, unite: 's' },
-      { id: 'straddle10', nom: 'Straddle 10 s', metrique: carnet('Straddle planche'), seuil: 10, unite: 's' },
+      // Recalé en décembre 2026 sur ton vrai niveau (straddle 3 s, half-lay presque là) : un palier toutes les petites marches
+      { id: 'straddle4', nom: 'Straddle 4 s', metrique: carnet('Straddle planche'), seuil: 4, unite: 's' },
+      { id: 'straddle6', nom: 'Straddle 6 s', metrique: carnet('Straddle planche'), seuil: 6, unite: 's' },
+      { id: 'halflay2', nom: 'Half-lay 2 s', metrique: carnet('Half-lay planche'), seuil: 2, unite: 's' },
+      { id: 'straddle8', nom: 'Straddle 8 s', metrique: carnet('Straddle planche'), seuil: 8, unite: 's' },
       { id: 'halflay', nom: 'Half-lay 5 s', metrique: carnet('Half-lay planche'), seuil: 5, unite: 's' },
-      { id: 'full2', nom: 'Full planche 2 s', metrique: carnet('Full planche'), seuil: 2, unite: 's' },
+      { id: 'full1', nom: 'Première full planche', metrique: carnet('Full planche'), seuil: 1, unite: 's' },
+      { id: 'full3', nom: 'Full planche 3 s', metrique: carnet('Full planche'), seuil: 3, unite: 's' },
       { id: 'full5', nom: 'Full planche 5 s', metrique: carnet('Full planche'), seuil: 5, unite: 's' },
     ],
   },
   {
-    id: 'oah', nom: 'Candlestick one arm', emoji: '🕯️', couleur: '#e6c178', semainesParPalier: 5,
+    id: 'oah', nom: 'Candlestick one arm', emoji: '🕯️', couleur: '#e6c178', semainesParPalier: 4,
     conseil: 'L\'équilibre se gagne en volume : beaucoup d\'essais courts et frais valent mieux que peu d\'essais longs.',
     paliers: [
+      // Recalé en décembre 2026 : OAH straddle 5-7 s, candlestick 3 s sur chaque bras
+      { id: 'oah-straddle8', nom: 'OAH straddle 8 s', metrique: deuxBras('OAH straddle'), seuil: 8, unite: 's' },
+      { id: 'candle4', nom: 'Candlestick 4 s', metrique: deuxBras('OAH candlestick'), seuil: 4, unite: 's' },
       { id: 'oah-straddle10', nom: 'OAH straddle 10 s', metrique: deuxBras('OAH straddle'), seuil: 10, unite: 's' },
-      { id: 'candle3', nom: 'Candlestick 3 s', metrique: deuxBras('OAH candlestick'), seuil: 3, unite: 's' },
-      { id: 'candle5', nom: 'Candlestick 5 s', metrique: deuxBras('OAH candlestick'), seuil: 5, unite: 's' },
+      { id: 'candle6', nom: 'Candlestick 6 s', metrique: deuxBras('OAH candlestick'), seuil: 6, unite: 's' },
+      { id: 'candle8', nom: 'Candlestick 8 s', metrique: deuxBras('OAH candlestick'), seuil: 8, unite: 's' },
       { id: 'candle10', nom: 'Candlestick 10 s', metrique: deuxBras('OAH candlestick'), seuil: 10, unite: 's' },
       { id: 'candle15', nom: 'Candlestick 15 s', metrique: deuxBras('OAH candlestick'), seuil: 15, unite: 's' },
     ],

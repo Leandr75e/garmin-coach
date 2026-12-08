@@ -61,27 +61,30 @@ export function profil(d: Donnees) {
     badgesObtenus: listeBadges.filter((b) => b.ok).length, badgesTotal: listeBadges.length }
 }
 
-// --- Rareté des badges : plus c'est dur, plus ça rapporte
-export type Rarete = 'commun' | 'rare' | 'epique' | 'legendaire'
+// --- Rareté des badges, du plus simple au plus fou : Fer, Commun, Rare, Épique, Légendaire, Mythique
+export type Rarete = 'fer' | 'commun' | 'rare' | 'epique' | 'legendaire' | 'mythique'
+export const ORDRE_RARETES: Rarete[] = ['fer', 'commun', 'rare', 'epique', 'legendaire', 'mythique']
 export const RARETES: Record<Rarete, { nom: string; couleur: string; xp: number }> = {
-  commun: { nom: 'Commun', couleur: '#7c828d', xp: 20 },
-  rare: { nom: 'Rare', couleur: '#5aa9f0', xp: 50 },
-  epique: { nom: 'Épique', couleur: '#9888f0', xp: 120 },
-  legendaire: { nom: 'Légendaire', couleur: '#e6c178', xp: 300 },
+  fer: { nom: 'Fer', couleur: '#9c8578', xp: 10 },
+  commun: { nom: 'Commun', couleur: '#aeb4bd', xp: 25 },
+  rare: { nom: 'Rare', couleur: '#5aa9f0', xp: 60 },
+  epique: { nom: 'Épique', couleur: '#9888f0', xp: 150 },
+  legendaire: { nom: 'Légendaire', couleur: '#e6c178', xp: 350 },
+  mythique: { nom: 'Mythique', couleur: '#ff4d6d', xp: 800 },
 }
-const RARETE: Record<string, Rarete> = {
-  parfaite: 'rare', series100: 'rare', straddle10: 'epique', full: 'legendaire', candle5: 'epique', semi: 'rare', km30: 'epique',
-  marathon: 'legendaire', dormeur: 'rare', recup90: 'rare', records10: 'rare', minuit: 'rare', tension: 'rare',
-  notes5: 'rare', progres20: 'rare', allure5: 'epique', records3: 'epique', 'journee6': 'epique',
-  'monde-top10': 'rare', 'monde-vo2': 'epique', 'monde-semi': 'epique', 'monde-triple': 'legendaire', 'coeur-athlete': 'rare',
-  serie3: 'rare', serie7: 'epique', serie30: 'legendaire', semaine: 'rare', mois: 'rare', equilibre: 'epique', 'zero-rate': 'epique', centurion: 'rare',
-  // Nouveaux (décembre 2026)
-  symetrie: 'epique', km100: 'epique', 'vo2-60': 'legendaire', pas20k: 'rare', escrime: 'rare', escrime10: 'epique', multisport: 'rare',
-  montre10: 'rare', 'rpe-juste': 'rare', 'repos-rouge': 'rare', horloge: 'epique', abysses: 'rare', phenix: 'epique',
-  lecteur: 'rare', apprenant: 'rare', ie: 'rare', froid: 'rare', inconfort: 'rare', detox: 'rare', carburant: 'rare', sobre30: 'legendaire',
-  'arc-en-ciel': 'epique', veille: 'epique', anglais: 'rare', emotion: 'rare', frugal: 'rare', gestion: 'epique', couverture: 'legendaire',
-  orateur: 'legendaire', polyglotte: 'legendaire', entrepreneur: 'legendaire',
+const PAR_RARETE: Record<Exclude<Rarete, 'commun'>, string[]> = {
+  fer: ['premiere', 'qcm1', 'record1', 'k5', 'nuit1', 'vert1', 'seance-montre', 'zen', 'premiere-mission', 'hebdo', 'etape', 'leve-tot',
+    'planb', 'double', 'straddle4', 'candle4', 'hspu14'],
+  rare: ['parfaite', 'series100', 'candle5', 'semi', 'dormeur', 'recup90', 'records10', 'minuit', 'coeur-athlete',
+    'monde-top10', 'mois', 'centurion', 'pas20k', 'abysses', 'lecteur', 'apprenant', 'ie', 'froid',
+    'detox', 'carburant', 'anglais', 'symetrie', 'halflay1', 'notes5'],
+  epique: ['straddle10', 'km30', 'allure5', 'records3', 'journee6', 'serie7', 'equilibre', 'zero-rate', 'monde-vo2', 'monde-semi', 'km100',
+    'horloge', 'phenix', 'arc-en-ciel', 'veille', 'gestion'],
+  legendaire: ['sobre30', 'couverture', 'orateur', 'polyglotte', 'entrepreneur'],
+  mythique: ['full', 'marathon', 'serie30', 'vo2-60', 'monde-triple'],
 }
+// Tout ce qui n'est pas listé au-dessus est « Commun »
+const RARETE: Record<string, Rarete> = Object.fromEntries(Object.entries(PAR_RARETE).flatMap(([r, ids]) => ids.map((id) => [id, r as Rarete])))
 // Badges secrets : on ne sait pas comment les obtenir avant de tomber dessus
 const SECRETS: Record<string, string> = {
   'leve-tot': 'Le monde appartient à ceux qui…', minuit: 'Quand tout le monde dort', retour: 'Après une longue absence',
@@ -134,7 +137,7 @@ export function badges(d: Donnees): Badge[] {
   const vie = statsVie(d)
   // Carnet : 5 exercices notés le même jour
   const parJourCarnet: Record<string, number> = {}
-  d.progression.filter((p) => p.note !== 'point de départ').forEach((p) => (parJourCarnet[p.jour] = (parJourCarnet[p.jour] ?? 0) + 1))
+  d.progression.filter((p) => p.note !== 'point de départ' && p.note !== 'recalage').forEach((p) => (parJourCarnet[p.jour] = (parJourCarnet[p.jour] ?? 0) + 1))
   const notesMax = Math.max(0, ...Object.values(parJourCarnet))
   // +20 % sur un exercice en 30 jours (meilleur des 30 derniers jours vs meilleur d'avant)
   const il30 = decaler(aujourdhui(), -30)
@@ -168,7 +171,6 @@ export function badges(d: Donnees): Badge[] {
   const kmMoisMax = Math.max(0, ...Object.values(kmParMois))
   const vo2 = Math.max(0, ...(d.forme ?? []).map((f) => f.vo2max ?? 0))
   const pasMax = Math.max(0, ...(d.activite_jour ?? []).map((x) => x.pas ?? 0))
-  const escrime = d.activites.filter((a) => a.type.includes('fenc') || /escrime|fencing/i.test(a.nom ?? '')).length
   const multisport = Object.values(sportsParSemaine(d)).some((s) => s.size >= 3)
   const seancesMontre = d.seances.filter((s) => s.id.startsWith('montre-')).length
   const rpeJuste = d.seances.filter((s) => s.rpe != null && s.rpe >= 6 && s.rpe <= 8).length
@@ -237,13 +239,21 @@ export function badges(d: Donnees): Badge[] {
     { id: 'monde-vo2', emoji: '🫁', nom: 'Moteur d\'élite', desc: 'VO2max dans le top 5 % de ta tranche d\'âge', ok: (pc('vo2max')?.percentile ?? 0) >= 95 },
     { id: 'monde-semi', emoji: '🏅', nom: 'Semi d\'élite amateur', desc: 'Un vrai semi (21,1 km) dans le top 10 % des finishers', ok: !!semiReel && !semiReel.estime && (semiReel.percentile ?? 0) >= 90 },
     { id: 'coeur-athlete', emoji: '❤️', nom: 'Cœur d\'athlète', desc: 'FC au repos sous 50 bpm (moyenne sur 7 jours)', ok: (fcMonde?.rang ?? '').startsWith('Cœur') },
+    // --- Premiers pas (Fer) : faciles, pour marquer chaque progrès dès qu'il arrive
+    { id: 'qcm1', emoji: '📝', nom: 'Premier check-up', desc: 'Remplir ton premier QCM du matin', ok: d.journal.length >= 1 },
+    { id: 'record1', emoji: '📈', nom: 'Premier record', desc: 'Battre ton premier record personnel', ok: records(d) >= 1 },
+    { id: 'k5', emoji: '👟', nom: '5 bornes', desc: 'Courir 5 km d\'une traite', ok: runMax >= 5, avance: `${runMax.toFixed(1).replace('.', ',')}/5 km` },
+    { id: 'nuit1', emoji: '🛏️', nom: 'Bonne nuit', desc: 'Une nuit de 7h30 ou plus', ok: d.sommeil.some((s) => (s.duree_totale_min ?? 0) >= 450) },
+    { id: 'vert1', emoji: '🟢', nom: 'Feu vert', desc: 'Une récupération dans le vert', ok: d.recup.some((r) => r.score >= 67) },
+    { id: 'straddle4', emoji: '🤸', nom: 'Straddle 4 s', desc: '4 secondes de straddle planche', ok: best('Straddle planche') >= 4, avance: `${best('Straddle planche')}/4 s` },
+    { id: 'candle4', emoji: '🕯️', nom: 'Première flamme', desc: 'Candlestick 4 s sur chaque bras', ok: candle >= 4, avance: `${candle}/4 s` },
+    { id: 'hspu14', emoji: '🙃', nom: '14 HSPU', desc: '14 HSPU d\'affilée (un de plus que ton record de départ)', ok: best("HSPU d'affilée") >= 14, avance: `${best("HSPU d'affilée")}/14` },
+    { id: 'halflay1', emoji: '🦵', nom: 'Half-lay', desc: 'Ton premier half-lay tenu (1 s propre)', ok: best('Half-lay planche') >= 1 },
     // --- Sport : nouveaux
     { id: 'symetrie', emoji: '⚖️', nom: 'Ambidextre', desc: 'Candlestick 5 s ou plus sur chaque bras, avec 1 s d\'écart maximum entre les deux', ok: symetrie },
     { id: 'km100', emoji: '💯', nom: 'Centurion du bitume', desc: '100 km courus dans le même mois', ok: kmMoisMax >= 100, avance: av(Math.round(kmMoisMax), 100, ' km') },
     { id: 'vo2-60', emoji: '🫀', nom: 'Moteur V8', desc: 'VO2max de 60 ou plus', ok: vo2 >= 60, avance: vo2 ? av(vo2, 60) : undefined },
     { id: 'pas20k', emoji: '👣', nom: 'Arpenteur', desc: '20 000 pas en une journée', ok: pasMax >= 20000, avance: av(Math.round(pasMax / 1000), 20, 'k pas') },
-    { id: 'escrime', emoji: '⚔️', nom: 'En garde !', desc: 'Une séance d\'escrime enregistrée sur ta montre (nomme l\'activité « Escrime » dans Garmin Connect)', ok: escrime >= 1 },
-    { id: 'escrime10', emoji: '🤺', nom: 'Touché !', desc: '10 séances d\'escrime enregistrées', ok: escrime >= 10, avance: av(escrime, 10) },
     { id: 'multisport', emoji: '🎽', nom: 'Couteau suisse', desc: '3 sports différents dans la même semaine (calisthénie, course, autre…)', ok: multisport },
     { id: 'seance-montre', emoji: '⌚', nom: 'Au poignet', desc: 'Faire une séance guidée par ta montre', ok: seancesMontre >= 1 },
     { id: 'montre10', emoji: '🛰️', nom: 'Pilote automatique', desc: '10 séances guidées par ta montre', ok: seancesMontre >= 10, avance: av(seancesMontre, 10) },
@@ -288,17 +298,19 @@ export interface Collection {
   id: string; emoji: string; nom: string; titre: string; couleur: string; domaine: 'sport' | 'vie'; ids: string[]; xp: number
 }
 export const COLLECTIONS: Collection[] = [
-  { id: 'gravite', emoji: '🦅', nom: 'Défi à la gravité', titre: 'Défieur de gravité', couleur: '#3ddc97', domaine: 'sport', xp: 400,
-    ids: ['full', 'straddle10', 'candle5', 'symetrie', 'tension', 'records10', 'progres20', 'records3'] },
-  { id: 'fond', emoji: '🏃', nom: 'Le fond', titre: 'Marathonien', couleur: '#5aa9f0', domaine: 'sport', xp: 400,
-    ids: ['k10', 'semi', 'km30', 'marathon', 'allure5', 'km100', 'vo2-60', 'minuit', 'pas20k'] },
-  { id: 'armes', emoji: '⚔️', nom: 'Salle d\'armes', titre: 'Maître d\'armes', couleur: '#f0697a', domaine: 'sport', xp: 300,
-    ids: ['escrime', 'escrime10', 'multisport', 'double', 'retour', 'leve-tot'] },
-  { id: 'recup', emoji: '🌙', nom: 'Science de la récup', titre: 'Maître de la récup', couleur: '#9888f0', domaine: 'sport', xp: 400,
-    ids: ['dormeur', 'recup90', 'coeur-athlete', 'repos-rouge', 'horloge', 'abysses', 'phenix', 'zen'] },
-  { id: 'machine', emoji: '⚙️', nom: 'La machine', titre: 'Machine de guerre', couleur: '#e6c178', domaine: 'sport', xp: 400,
-    ids: ['premiere', 'seance-montre', 'montre10', 'series100', 'notes5', 'parfaite', 'planb', 'rpe-juste', 'qcm7'] },
-  { id: 'monde', emoji: '🌍', nom: 'Toi vs le monde', titre: 'Top mondial', couleur: '#3fc9bb', domaine: 'sport', xp: 300,
+  { id: 'gravite', emoji: '🦅', nom: 'Défi à la gravité', titre: 'Défieur de gravité', couleur: '#3ddc97', domaine: 'sport', xp: 500,
+    ids: ['straddle4', 'candle4', 'hspu14', 'halflay1', 'candle5', 'symetrie', 'straddle10', 'full'] },
+  { id: 'records', emoji: '🏆', nom: 'Chasseur de records', titre: 'Chasseur', couleur: '#e6c178', domaine: 'sport', xp: 300,
+    ids: ['record1', 'records10', 'records3', 'progres20', 'tension'] },
+  { id: 'fond', emoji: '🏃', nom: 'Le fond', titre: 'Marathonien', couleur: '#5aa9f0', domaine: 'sport', xp: 500,
+    ids: ['k5', 'k10', 'semi', 'km30', 'marathon', 'allure5', 'km100', 'vo2-60'] },
+  { id: 'aventure', emoji: '🧭', nom: 'Esprit d\'aventure', titre: 'Aventurier', couleur: '#f0a35e', domaine: 'sport', xp: 300,
+    ids: ['multisport', 'double', 'retour', 'leve-tot', 'minuit', 'pas20k', 'planb'] },
+  { id: 'recup', emoji: '🌙', nom: 'Science de la récup', titre: 'Maître de la récup', couleur: '#9888f0', domaine: 'sport', xp: 500,
+    ids: ['nuit1', 'vert1', 'dormeur', 'recup90', 'coeur-athlete', 'repos-rouge', 'horloge', 'abysses', 'phenix', 'zen'] },
+  { id: 'machine', emoji: '⚙️', nom: 'La machine', titre: 'Machine de guerre', couleur: '#aeb4bd', domaine: 'sport', xp: 400,
+    ids: ['premiere', 'qcm1', 'qcm7', 'seance-montre', 'montre10', 'series100', 'notes5', 'parfaite', 'rpe-juste'] },
+  { id: 'monde', emoji: '🌍', nom: 'Toi vs le monde', titre: 'Top mondial', couleur: '#3fc9bb', domaine: 'sport', xp: 400,
     ids: ['monde-top10', 'monde-triple', 'monde-vo2', 'monde-semi'] },
   { id: 'discipline', emoji: '🔥', nom: 'Discipline', titre: 'Inébranlable', couleur: '#f0a35e', domaine: 'vie', xp: 500,
     ids: ['premiere-mission', 'journee-parfaite', 'serie3', 'serie7', 'serie30', 'centurion', 'zero-rate', 'journee6', 'equilibre', 'carburant'] },
@@ -471,13 +483,15 @@ export function quetes(d: Donnees): Quete[] {
   ]
 }
 
-// --- Trophées à paliers : bronze, argent, or, platine
+// --- Trophées à paliers : Fer (facile, juste au-dessus de ton niveau), Bronze, Argent, Or, Platine, Diamant, Mythique
 export const NIVEAUX_TROPHEE = [
-  { nom: 'Bronze', couleur: '#cd7f32' }, { nom: 'Argent', couleur: '#c0c7d1' },
-  { nom: 'Or', couleur: '#e6c178' }, { nom: 'Platine', couleur: '#7fe7ff' }, { nom: 'Diamant', couleur: '#ff7ad9' },
+  { cle: 'fer', nom: 'Fer', couleur: '#9c8578' }, { cle: 'bronze', nom: 'Bronze', couleur: '#cd7f32' }, { cle: 'argent', nom: 'Argent', couleur: '#c0c7d1' },
+  { cle: 'or', nom: 'Or', couleur: '#e6c178' }, { cle: 'platine', nom: 'Platine', couleur: '#7fe7ff' }, { cle: 'diamant', nom: 'Diamant', couleur: '#ff7ad9' },
+  { cle: 'mythique', nom: 'Mythique', couleur: '#ff4d6d' },
 ]
-export const XP_TROPHEE = [50, 100, 200, 400, 800]
-export interface Trophee { id: string; emoji: string; nom: string; desc: string; unite: string; valeur: number; seuils: [number, number, number, number, number]; domaine: 'sport' | 'vie' }
+export const XP_TROPHEE = [25, 50, 100, 200, 400, 800, 1600]
+export type Seuils = [number, number, number, number, number, number, number]
+export interface Trophee { id: string; emoji: string; nom: string; desc: string; unite: string; valeur: number; seuils: Seuils; domaine: 'sport' | 'vie' }
 export const niveauTrophee = (tr: Trophee) => tr.seuils.filter((s) => tr.valeur >= s).length
 
 function tempsSousTension(d: Donnees) {
@@ -498,28 +512,30 @@ export function trophees(d: Donnees): Trophee[] {
     return !PLANNING.A[new Date(j + 'T12:00').getDay()] || seanceFaiteLe(d, j)
   })).length
   const vie = statsVie(d)
-  const T = (id: string, emoji: string, nom: string, desc: string, unite: string, valeur: number, seuils: [number, number, number, number, number], domaine: 'sport' | 'vie' = 'sport'): Trophee =>
+  const T = (id: string, emoji: string, nom: string, desc: string, unite: string, valeur: number, seuils: Seuils, domaine: 'sport' | 'vie' = 'sport'): Trophee =>
     ({ id, emoji, nom, desc, unite, valeur, seuils, domaine })
   return [
-    T('assidu', '💪', 'Assidu', 'Séances de calisthénie', 'séances', nbSeances, [10, 50, 150, 300, 500]),
-    T('bitume', '🏃', 'Bitume', 'Kilomètres courus au total', 'km', Math.round(runs.reduce((t, a) => t + (a.distance_km ?? 0), 0)), [50, 200, 500, 1000, 2000]),
-    T('longue', '🛣️', 'Sortie longue', 'Ta plus longue course', 'km', Math.round(Math.max(0, ...runs.map((a) => a.distance_km ?? 0)) * 10) / 10, [10, 21.1, 30, 42.2, 50]),
-    T('straddle', '🤸', 'Straddle', 'Straddle planche tenue', 's', best('Straddle planche'), [5, 10, 15, 20, 30]),
-    T('full', '🦅', 'Full planche', 'Full planche tenue', 's', best('Full planche'), [1, 3, 5, 10, 15]),
-    T('candle', '🕯️', 'Candlestick', 'OAH candlestick (bras le plus faible)', 's', candle, [3, 5, 10, 15, 20]),
-    T('hspu', '🙃', 'HSPU', 'HSPU d\'affilée', 'reps', best("HSPU d'affilée"), [10, 13, 16, 20, 25]),
-    T('tension', '⏱️', 'Sous tension', 'Temps cumulé en maintien (mode séance)', 'min', Math.round(tempsSousTension(d) / 60), [5, 30, 90, 250, 500]),
-    T('records', '🏆', 'Chasseur', 'Records battus', 'records', records(d), [5, 15, 40, 100, 200]),
-    T('qcm', '🔥', 'Régulier', 'Plus longue série de QCM', 'jours', plusLongueSerieQcm(d), [7, 30, 90, 365, 730]),
-    T('semaines', '📅', 'Plan suivi', 'Semaines parfaites', 'semaines', parfaites, [1, 4, 12, 26, 52]),
-    T('nuits', '🌙', 'Dormeur', 'Nuits de 7h30 ou plus', 'nuits', d.sommeil.filter((s) => (s.duree_totale_min ?? 0) >= 450).length, [10, 50, 150, 300, 500]),
-    T('vert', '💚', 'Jours verts', 'Récupérations dans le vert', 'jours', d.recup.filter((r) => r.score >= 67).length, [5, 25, 75, 200, 365]),
-    T('coches', '✅', 'Discipline', 'Missions du jour accomplies', 'missions', vie.faites, [25, 150, 600, 1500, 3000], 'vie'),
-    T('chaine', '🔗', 'Chaîne', 'Plus longue série de journées parfaites', 'jours', vie.meilleure, [3, 14, 45, 120, 365], 'vie'),
-    T('parfaites', '✨', 'Journées parfaites', 'Journées avec toutes les missions faites', 'jours', vie.parfaites, [1, 10, 50, 150, 365], 'vie'),
-    T('hebdos', '📆', 'Missions', 'Missions de la semaine réussies', 'missions', vie.hebdos, [3, 20, 60, 150, 300], 'vie'),
-    T('etapes', '🪜', 'Grimpeur', 'Étapes de défis et quêtes validées', 'étapes', vie.etapes, [4, 15, 40, 100, 200], 'vie'),
-    T('projets', '🚀', 'Visionnaire', 'Défis du mois et quêtes terminés', 'défis', vie.projets, [1, 4, 10, 20, 40], 'vie'),
+    T('assidu', '💪', 'Assidu', 'Séances de calisthénie', 'séances', nbSeances, [5, 10, 50, 150, 300, 500, 1000]),
+    T('bitume', '🏃', 'Bitume', 'Kilomètres courus au total', 'km', Math.round(runs.reduce((t, a) => t + (a.distance_km ?? 0), 0)), [20, 50, 200, 500, 1000, 2000, 4000]),
+    T('longue', '🛣️', 'Sortie longue', 'Ta plus longue course', 'km', Math.round(Math.max(0, ...runs.map((a) => a.distance_km ?? 0)) * 10) / 10, [5, 10, 21.1, 30, 42.2, 50, 80]),
+    T('straddle', '🤸', 'Straddle', 'Straddle planche tenue', 's', best('Straddle planche'), [4, 5, 7, 10, 15, 20, 30]),
+    T('full', '🦅', 'Full planche', 'Full planche tenue', 's', best('Full planche'), [1, 2, 3, 5, 8, 12, 20]),
+    T('candle', '🕯️', 'Candlestick', 'OAH candlestick (bras le plus faible)', 's', candle, [4, 5, 7, 10, 15, 20, 30]),
+    T('halflay', '🦵', 'Half-lay', 'Half-lay planche tenue', 's', best('Half-lay planche'), [1, 2, 4, 6, 10, 15, 20]),
+    T('oah-straddle', '🎯', 'OAH straddle', 'OAH straddle (bras le plus faible)', 's', Math.min(best('OAH straddle bras gauche'), best('OAH straddle bras droit')), [6, 8, 10, 15, 20, 30, 45]),
+    T('hspu', '🙃', 'HSPU', 'HSPU d\'affilée', 'reps', best("HSPU d'affilée"), [14, 15, 17, 20, 23, 26, 30]),
+    T('tension', '⏱️', 'Sous tension', 'Temps cumulé en maintien (mode séance)', 'min', Math.round(tempsSousTension(d) / 60), [2, 5, 30, 90, 250, 500, 1000]),
+    T('records', '🏆', 'Chasseur', 'Records battus', 'records', records(d), [2, 5, 15, 40, 100, 200, 400]),
+    T('qcm', '🔥', 'Régulier', 'Plus longue série de QCM', 'jours', plusLongueSerieQcm(d), [3, 7, 30, 90, 180, 365, 730]),
+    T('semaines', '📅', 'Plan suivi', 'Semaines parfaites', 'semaines', parfaites, [1, 2, 4, 12, 26, 52, 104]),
+    T('nuits', '🌙', 'Dormeur', 'Nuits de 7h30 ou plus', 'nuits', d.sommeil.filter((s) => (s.duree_totale_min ?? 0) >= 450).length, [5, 10, 50, 150, 300, 500, 1000]),
+    T('vert', '💚', 'Jours verts', 'Récupérations dans le vert', 'jours', d.recup.filter((r) => r.score >= 67).length, [2, 5, 25, 75, 200, 365, 730]),
+    T('coches', '✅', 'Discipline', 'Missions du jour accomplies', 'missions', vie.faites, [10, 25, 150, 600, 1500, 3000, 6000], 'vie'),
+    T('chaine', '🔗', 'Chaîne', 'Plus longue série de journées parfaites', 'jours', vie.meilleure, [2, 3, 14, 45, 120, 365, 730], 'vie'),
+    T('parfaites', '✨', 'Journées parfaites', 'Journées avec toutes les missions faites', 'jours', vie.parfaites, [1, 3, 10, 50, 150, 365, 730], 'vie'),
+    T('hebdos', '📆', 'Missions', 'Missions de la semaine réussies', 'missions', vie.hebdos, [1, 3, 20, 60, 150, 300, 600], 'vie'),
+    T('etapes', '🪜', 'Grimpeur', 'Étapes de défis et quêtes validées', 'étapes', vie.etapes, [2, 4, 15, 40, 100, 200, 400], 'vie'),
+    T('projets', '🚀', 'Visionnaire', 'Défis du mois et quêtes terminés', 'défis', vie.projets, [1, 2, 4, 10, 20, 40, 80], 'vie'),
   ]
 }
 

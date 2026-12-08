@@ -8,6 +8,7 @@ import { aujourdhui } from './lib/dates'
 import { MODE_DEMO, supabase } from './lib/supabase'
 import { vibrer } from './lib/vibrer'
 import type { Donnees, Journal, Progression, SeanceFaite, SuiviVie } from './lib/types'
+import { apresRecalage, garderRecalage } from './lib/recalage'
 import { Aujourdhui } from './pages/Aujourdhui'
 import { Bilan } from './pages/Bilan'
 import { Connexion } from './pages/Connexion'
@@ -129,10 +130,11 @@ export default function App() {
       afficher(`✗ ${(e as Error).message}`)
     }
   }
-  const sauverProgression = async (p: Progression) => {
+  const sauverProgression = async (brut: Progression) => {
+    const p = garderRecalage(brut, d?.progression ?? [])
     // Jamais perdu : sans réseau, le résultat attend sur le téléphone et part tout seul plus tard
     const enLigne = await enregistrerProgression(p)
-    setD((x) => x && { ...x, progression: [...x.progression.filter((y) => !(y.jour === p.jour && y.exercice === p.exercice)), p] })
+    setD((x) => x && { ...x, progression: apresRecalage([...x.progression.filter((y) => !(y.jour === p.jour && y.exercice === p.exercice)), p]) })
     vibrer(12)
     afficher(enLigne ? '✓ Enregistré' : '📴 Gardé sur le téléphone, envoi au retour du réseau')
   }
@@ -143,7 +145,7 @@ export default function App() {
     const ajouts: Progression[] = []
     for (const p of carnet) {
       const deja = d?.progression.find((x) => x.jour === p.jour && x.exercice === p.exercice)
-      const ligne = { ...p, valeur: Math.max(p.valeur, deja?.valeur ?? 0) }
+      const ligne = garderRecalage({ ...p, valeur: Math.max(p.valeur, deja?.valeur ?? 0) }, d?.progression ?? [])
       ajouts.push(ligne)
       await enregistrerProgression(ligne)   // sans réseau : attend sur le téléphone, part tout seul plus tard
     }

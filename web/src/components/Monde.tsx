@@ -10,7 +10,7 @@ const elite = (c: Comparaison) => (c.percentile != null && c.percentile >= 90) |
 /** Une comparaison : ta valeur, ton rang, ta position sur la barre, et à qui tu es comparé */
 function Carte({ c, i, compact }: { c: Comparaison; i: number; compact?: boolean }) {
   const [ouvert, setOuvert] = useState(false)
-  const couleur = elite(c) ? OR : c.percentile != null && c.percentile < 35 ? 'var(--muted)' : MENTHE
+  const couleur = elite(c) ? OR : (c.percentile != null && c.percentile < 35) || /^Sous|Au-dessus des repères/.test(c.rang) ? 'var(--muted)' : MENTHE
   return (
     <motion.div className="card" role="button" tabIndex={0} onClick={() => { vibrer(6); setOuvert((x) => !x) }}
       initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * i }}

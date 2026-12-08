@@ -1,6 +1,7 @@
 import { supabase, MODE_DEMO } from './supabase'
 import { aujourdhui, decaler } from './dates'
 import type { Donnees, Journal, ObjectifVie, Progression, SeanceFaite, SuiviVie } from './types'
+import { apresRecalage } from './recalage'
 
 const CACHE = 'garmin-coach-donnees'
 
@@ -19,6 +20,7 @@ const LISTES = ['recup', 'effort', 'sommeil', 'corps', 'journal', 'progression',
 export function completer(d: Partial<Donnees>): Donnees {
   const x = { ...d } as Donnees
   for (const cle of LISTES) if (!Array.isArray(x[cle])) (x as any)[cle] = []
+  x.progression = apresRecalage(x.progression)   // le carnet repart de ton dernier recalage
   return x
 }
 
@@ -64,7 +66,7 @@ export async function chargerDonnees(): Promise<Donnees> {
     const attente = seancesEnAttente()
     const carnet = carnetEnAttente()
     const progressionAvecAttente = [...progression.filter((p: Progression) => !carnet.some((c) => cleCarnet(c) === cleCarnet(p))), ...carnet]
-    d = { recup, effort, sommeil, corps, journal, progression: progressionAvecAttente, activites, vie_objectifs: vie_objectifs as ObjectifVie[], vie_suivi, energie, activite_jour, deblocages, forme, profil,
+    d = { recup, effort, sommeil, corps, journal, progression: apresRecalage(progressionAvecAttente), activites, vie_objectifs: vie_objectifs as ObjectifVie[], vie_suivi, energie, activite_jour, deblocages, forme, profil,
       seances: [...seances.filter((s) => !attente.some((a) => a.id === s.id)), ...attente], chargeLe: new Date().toISOString() }
   }
   try {

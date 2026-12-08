@@ -6,7 +6,7 @@
  * tout ce qui est déjà acquis est noté sans fête.
  */
 import { aujourdhui } from './dates'
-import { NIVEAUX_TROPHEE, niveauTrophee, type Badge, type EtatCollection, type Trophee } from './gamification'
+import { NIVEAUX_TROPHEE, niveauTrophee, ORDRE_RARETES, type Badge, type EtatCollection, type Trophee } from './gamification'
 
 const CLE = 'garmin-coach-deblocages'
 export type Deblocages = Record<string, string>   // id -> date (AAAA-MM-JJ), ou '' si acquis avant le suivi
@@ -14,12 +14,16 @@ export type Deblocages = Record<string, string>   // id -> date (AAAA-MM-JJ), ou
 const lireLocal = (): Deblocages | null => {
   try { return JSON.parse(localStorage.getItem(CLE) || 'null') } catch { return null }
 }
+/** Avant le palier Fer, les paliers de trophées étaient numérotés : 1 = bronze … 5 = diamant */
+const ANCIENS_PALIERS = ['bronze', 'argent', 'or', 'platine', 'diamant']
+const migrer = (id: string) => id.replace(/^(t:.+):([1-5])$/, (_, t: string, k: string) => `${t}:${ANCIENS_PALIERS[+k - 1]}`)
 /** Dates connues : celles du téléphone + celles en ligne (une vraie date l'emporte sur « avant le suivi ») */
 export function lireDeblocages(enLigne: { id: string; jour: string }[] = []): Deblocages | null {
   const local = lireLocal()
   if (!local && !enLigne.length) return null
-  const tout: Deblocages = { ...(local ?? {}) }
-  for (const { id, jour } of enLigne) if (!(id in tout) || (!tout[id] && jour)) tout[id] = jour ?? ''
+  const tout: Deblocages = {}
+  for (const [id, jour] of Object.entries(local ?? {})) { const m = migrer(id); if (!(m in tout) || (!tout[m] && jour)) tout[m] = jour }
+  for (const { id: brut, jour } of enLigne) { const id = migrer(brut); if (!(id in tout) || (!tout[id] && jour)) tout[id] = jour ?? '' }
   return tout
 }
 
@@ -37,19 +41,19 @@ export function noterDeblocages(badges: Badge[], trophees: Trophee[], couleurBad
     if (avant) nouveautes.push(n)
   }
   for (const b of badges.filter((x) => x.ok))
-    ajouter(`b:${b.id}`, { id: b.id, emoji: b.emoji, titre: b.nom, sous: `Badge ${b.secret ? 'secret ' : ''}débloqué`, couleur: couleurBadge(b), rang: ['commun', 'rare', 'epique', 'legendaire'].indexOf(b.rarete) + 1 })
+    ajouter(`b:${b.id}`, { id: b.id, emoji: b.emoji, titre: b.nom, sous: `Badge ${b.secret ? 'secret ' : ''}débloqué`, couleur: couleurBadge(b), rang: ORDRE_RARETES.indexOf(b.rarete) + 1 })
   for (const tr of trophees) {
     for (let k = 1; k <= niveauTrophee(tr); k++) {
       const nv = NIVEAUX_TROPHEE[k - 1]
-      ajouter(`t:${tr.id}:${k}`, { id: `${tr.id}${k}`, emoji: tr.emoji, titre: `${tr.nom} ${nv.nom}`, sous: 'Trophée amélioré', couleur: nv.couleur, rang: k + 0.5 })
+      ajouter(`t:${tr.id}:${nv.cle}`, { id: `${tr.id}:${nv.cle}`, emoji: tr.emoji, titre: `${tr.nom} ${nv.nom}`, sous: 'Trophée amélioré', couleur: nv.couleur, rang: k + 0.5 })
     }
   }
   for (const c of cols.filter((x) => x.complete))
-    ajouter(`c:${c.id}`, { id: `col-${c.id}`, emoji: c.emoji, titre: `Collection ${c.nom}`, sous: `Complète · titre « ${c.titre} » débloqué · +${c.xp} XP`, couleur: c.couleur, rang: 6 })
+    ajouter(`c:${c.id}`, { id: `col-${c.id}`, emoji: c.emoji, titre: `Collection ${c.nom}`, sous: `Complète · titre « ${c.titre} » débloqué · +${c.xp} XP`, couleur: c.couleur, rang: 8 })
   try { localStorage.setItem(CLE, JSON.stringify(dates)) } catch { /* plein */ }
   // Si un trophée a pris plusieurs paliers d'un coup, on ne fête que le plus haut
   const parTrophee = new Map<string, Nouveaute>()
-  for (const n of nouveautes) parTrophee.set(n.sous === 'Trophée amélioré' ? n.id.replace(/\d$/, '') : n.id, n)
+  for (const n of nouveautes) parTrophee.set(n.sous === 'Trophée amélioré' ? n.id.replace(/:[a-z]+$/, '') : n.id, n)
   // Ce qui n'est pas encore en ligne (nouveautés, ou dates d'avant la sauvegarde en ligne)
   const deja = new Map(enLigne.map((x) => [x.id, x.jour]))
   const aEnvoyer = Object.entries(dates).filter(([id, jour]) => !deja.has(id) || (!deja.get(id) && jour)).map(([id, jour]) => ({ id, jour }))
