@@ -9,7 +9,8 @@ export type Metrique =
   | { type: 'carnet'; noms: string[]; combiner?: 'min' }   // 'min' = ton bras le plus faible
   | { type: 'course' }                                     // ta plus longue sortie (km)
 
-export interface Palier { id: string; nom: string; metrique: Metrique; seuil: number; unite: string }
+export interface Palier { id: string; nom: string; metrique: Metrique; seuil: number; unite: string; acquis?: boolean }   // acquis : déjà maîtrisé avant le suivi
+const ACQUIS: Metrique = { type: 'carnet', noms: [] }
 export interface Objectif { id: string; nom: string; emoji: string; couleur: string; semainesParPalier: number; paliers: Palier[]; conseil: string }
 
 const carnet = (...noms: string[]): Metrique => ({ type: 'carnet', noms })
@@ -21,6 +22,10 @@ export const OBJECTIFS: Objectif[] = [
     id: 'planche', nom: 'Full planche', emoji: '🦅', couleur: '#3ddc97', semainesParPalier: 4,
     conseil: 'Les tendons progressent plus lentement que les muscles : la régularité bat l\'intensité.',
     paliers: [
+      // Ce que tu maîtrises déjà : le chemin ne part pas de zéro
+      { id: 'tuck', nom: 'Tuck planche', metrique: ACQUIS, seuil: 1, unite: 's', acquis: true },
+      { id: 'advtuck', nom: 'Adv. tuck planche', metrique: ACQUIS, seuil: 1, unite: 's', acquis: true },
+      { id: 'straddle3', nom: 'Straddle 3 s', metrique: carnet('Straddle planche'), seuil: 3, unite: 's' },
       // Recalé en décembre 2026 sur ton vrai niveau (straddle 3 s, half-lay presque là) : un palier toutes les petites marches
       { id: 'straddle4', nom: 'Straddle 4 s', metrique: carnet('Straddle planche'), seuil: 4, unite: 's' },
       { id: 'straddle6', nom: 'Straddle 6 s', metrique: carnet('Straddle planche'), seuil: 6, unite: 's' },
@@ -36,6 +41,11 @@ export const OBJECTIFS: Objectif[] = [
     id: 'oah', nom: 'Candlestick one arm', emoji: '🕯️', couleur: '#e6c178', semainesParPalier: 4,
     conseil: 'L\'équilibre se gagne en volume : beaucoup d\'essais courts et frais valent mieux que peu d\'essais longs.',
     paliers: [
+      // Ce que tu maîtrises déjà
+      { id: 'handstand', nom: 'Équilibre libre sur les mains', metrique: ACQUIS, seuil: 1, unite: 's', acquis: true },
+      { id: 'oah-mur', nom: 'OAH contre le mur', metrique: ACQUIS, seuil: 1, unite: 's', acquis: true },
+      { id: 'oah-straddle5', nom: 'OAH straddle 5 s', metrique: deuxBras('OAH straddle'), seuil: 5, unite: 's' },
+      { id: 'candle3', nom: 'Candlestick 3 s', metrique: deuxBras('OAH candlestick'), seuil: 3, unite: 's' },
       // Recalé en décembre 2026 : OAH straddle 5-7 s, candlestick 3 s sur chaque bras
       { id: 'oah-straddle8', nom: 'OAH straddle 8 s', metrique: deuxBras('OAH straddle'), seuil: 8, unite: 's' },
       { id: 'candle4', nom: 'Candlestick 4 s', metrique: deuxBras('OAH candlestick'), seuil: 4, unite: 's' },
@@ -108,12 +118,14 @@ function pente(pts: Point[]): number | null {
 export interface EtatPalier { palier: Palier; actuel: number; atteint: boolean; le: string | null; part: number }
 export interface EtatObjectif {
   objectif: Objectif; paliers: EtatPalier[]; atteints: number; progression: number
+  gagnes: number   // paliers franchis pendant le suivi (sans ceux déjà acquis avant) : ce sont eux qui rapportent de l'XP
   courant: EtatPalier | null; eta: string | null; etaCourant: string | null; fiable: boolean
   serie: Point[]   // historique de la métrique du palier en cours (record cumulé)
 }
 
 export function etatObjectif(d: Donnees, o: Objectif): EtatObjectif {
   const etats: EtatPalier[] = o.paliers.map((p) => {
+    if (p.acquis) return { palier: p, actuel: p.seuil, atteint: true, le: null, part: 1 }
     const pts = record(mesures(d, p.metrique))
     const actuel = pts.at(-1)?.valeur ?? 0
     return { palier: p, actuel, atteint: actuel >= p.seuil, le: pts.find((x) => x.valeur >= p.seuil)?.jour ?? null, part: Math.min(1, actuel / p.seuil) }
@@ -121,6 +133,7 @@ export function etatObjectif(d: Donnees, o: Objectif): EtatObjectif {
   // Un palier plus difficile atteint = les précédents aussi
   for (let i = etats.length - 2; i >= 0; i--) if (etats[i + 1].atteint) { etats[i].atteint = true; etats[i].part = 1 }
   const atteints = etats.filter((e) => e.atteint).length
+  const gagnes = etats.filter((e) => e.atteint && !e.palier.acquis).length
   const courant = etats.find((e) => !e.atteint) ?? null
   const progression = (atteints + (courant?.part ?? 0) * 0.9) / etats.length
 
@@ -140,7 +153,7 @@ export function etatObjectif(d: Donnees, o: Objectif): EtatObjectif {
       fiable = courant.actuel > 0
       etaCourant = decaler(aujourdhui(), Math.round(joursCourant))
       eta = decaler(aujourdhui(), Math.round(joursTotal))
-      return { objectif: o, paliers: etats, atteints, progression, courant, eta, etaCourant, fiable, serie }
+      return { objectif: o, paliers: etats, atteints, gagnes, progression, courant, eta, etaCourant, fiable, serie }
     }
     const p = pente(pts)
     if (p) { joursCourant = (courant.palier.seuil - courant.actuel) / p; fiable = true }
@@ -152,7 +165,7 @@ export function etatObjectif(d: Donnees, o: Objectif): EtatObjectif {
     etaCourant = decaler(aujourdhui(), Math.round(joursCourant))
     eta = decaler(aujourdhui(), Math.round(joursCourant + restants * Math.max(14, parPalier)))
   }
-  return { objectif: o, paliers: etats, atteints, progression, courant, eta, etaCourant, fiable, serie }
+  return { objectif: o, paliers: etats, atteints, gagnes, progression, courant, eta, etaCourant, fiable, serie }
 }
 
 /** Temps marathon estimé (formule de Riegel) à partir de ta meilleure sortie de 10 km ou plus */

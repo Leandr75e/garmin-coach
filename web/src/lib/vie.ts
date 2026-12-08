@@ -4,13 +4,17 @@
  *  - 4 missions par semaine (lundi → dimanche)
  *  - 1 défi du mois (4 étapes)
  *  - 1 quête de la saison (3 mois, 6 étapes)
+ * Depuis le 9 décembre 2026, tout est relié à TA to-do et à TES objectifs (voir lib/todo.ts) :
+ *  - une mission du jour fixe « cocher une tâche de ta to-do »
+ *  - une mission de la semaine fixe « avancer sur tes objectifs » (tâches liées + étapes)
+ *  - moyen et long terme = le défi/la quête générés + tes propres objectifs (ou des idées adoptées)
  * Les tirages sont fixes pour une date donnée (même résultat sur tous tes appareils)
  * et font le tour de toute la liste avant de répéter une mission.
  * Une mission ratée fait perdre des points : c'est voulu.
  */
 import { aujourdhui, decaler, lundi } from './dates.js'
 import { PLANNING } from './programme.js'
-import type { Donnees, SuiviVie } from './types.js'
+import type { Donnees, ObjectifVie, SuiviVie } from './types.js'
 
 export const DEBUT = '2026-11-30'   // jour de lancement des missions (rien n'est compté avant)
 
@@ -38,6 +42,7 @@ const AUTO: Record<string, Test> = {
   sobreSoir: (d, j) => { const q = qcmLendemain(d, j); return q ? !(q.alcool_verres ?? 0) : null },
   ecranSoir: (d, j) => { const q = qcmLendemain(d, j); return q ? !q.ecran_tard : null },
   cafeSoir: (d, j) => { const q = qcmLendemain(d, j); return q ? !q.cafeine_tard : null },
+  todo: (d, j) => d.vie_suivi.some((s) => s.id.startsWith('t_') && s.jour === j && s.valeur > 0) || (j === aujourdhui() ? null : false),
 }
 
 export interface Mission { id: string; titre: string; emoji: string; categorie: string; auto?: string; detail?: string; montre?: string }
@@ -64,6 +69,14 @@ export const QUOTIDIEN_FIXE: Mission[] = [
   { id: 'qcm', titre: 'Remplir le QCM du matin', emoji: '📝', categorie: 'Santé', auto: 'qcm' },
   { id: 'plan', titre: 'Suivre le plan d\'entraînement', emoji: '🏋️', categorie: 'Sport', auto: 'plan', detail: 'jour de repos = validé' },
 ]
+// --- Reliées à ta to-do et à tes objectifs (à partir du 9 décembre 2026)
+export const DEBUT_TODO = '2026-12-09'
+export const MISSION_TODO: Mission = { id: 'todo', titre: 'Cocher une tâche de ta to-do', emoji: '📋', categorie: 'Perso', auto: 'todo', detail: 'validée dès que tu coches une tâche' }
+/** Une étape validée, ou une tâche reliée à un objectif, cochée dans la semaine */
+const avanceesObjectifs = (d: Donnees, l: string) => d.vie_suivi.filter((s) => s.valeur > 0 && s.jour >= l && s.jour < decaler(l, 7)
+  && (s.id.startsWith('e_') || (s.id.startsWith('t_') && s.note === 'objectif'))).length
+export const MISSION_OBJECTIFS: MissionHebdo = { id: 'h-objectifs', titre: 'Avancer sur tes objectifs : tâches ou étapes', emoji: '🎯', categorie: 'Perso', cible: 3, autoCompte: avanceesObjectifs }
+
 // --- Missions quotidiennes qui tournent (3 par jour)
 export const QUOTIDIEN: Mission[] = [
   { id: 'eau', titre: 'Boire 2 L d\'eau', emoji: '💧', categorie: 'Santé' },
@@ -196,13 +209,14 @@ export const finSaison = (j: string) => { const m = Math.floor((+j.slice(5, 7) -
 // d'origine (sinon tes missions cochées dans le passé changeraient, et tes XP avec).
 export const DEBUT_4_MISSIONS = '2026-12-03'
 export const missionsDuJour = (j: string): Mission[] =>
-  [...QUOTIDIEN_FIXE, ...(j >= DEBUT_PROFIL ? tirage([...QUOTIDIEN, ...QUOTIDIEN_PROFIL], indexJour(j), 4, 17)
+  j >= DEBUT_TODO ? [...QUOTIDIEN_FIXE, MISSION_TODO, ...tirage([...QUOTIDIEN, ...QUOTIDIEN_PROFIL], indexJour(j), 3, 41)]
+  : [...QUOTIDIEN_FIXE, ...(j >= DEBUT_PROFIL ? tirage([...QUOTIDIEN, ...QUOTIDIEN_PROFIL], indexJour(j), 4, 17)
     : j >= DEBUT_4_MISSIONS ? tirage(QUOTIDIEN, indexJour(j), 4, 13) : tirage(QUOTIDIEN, indexJour(j), 3, 11))]
 export const missionsDeLaSemaine = (l: string): MissionHebdo[] =>
   [HEBDO_FIXE[Math.floor(indexJour(l) / 7) % 2], ...(l >= DEBUT_HEBDO_PROFIL
-    ? tirage([...HEBDO, ...HEBDO_PROFIL], Math.floor(indexJour(l) / 7), 3, 29) : tirage(HEBDO, Math.floor(indexJour(l) / 7), 3, 23))]
+    ? [MISSION_OBJECTIFS, ...tirage([...HEBDO, ...HEBDO_PROFIL], Math.floor(indexJour(l) / 7), 2, 31)] : tirage(HEBDO, Math.floor(indexJour(l) / 7), 3, 23))]
 /** Toutes les missions qui peuvent tomber (pour retrouver une mission par son id) */
-export const TOUTES_MISSIONS: Mission[] = [...QUOTIDIEN_FIXE, ...QUOTIDIEN, ...QUOTIDIEN_PROFIL]
+export const TOUTES_MISSIONS: Mission[] = [...QUOTIDIEN_FIXE, MISSION_TODO, ...QUOTIDIEN, ...QUOTIDIEN_PROFIL]
 export const defiDuMois = (j: string): Projet => tirage(MOIS_PROJETS, +j.slice(0, 4) * 12 + +j.slice(5, 7), 1, 37)[0]
 export const queteDeSaison = (j: string): Projet => tirage(SAISON_PROJETS, +j.slice(0, 4) * 4 + Math.floor((+j.slice(5, 7) - 1) / 3), 1, 53)[0]
 
@@ -228,13 +242,30 @@ export function etapesFaites(d: Donnees, cle: string, n: number): (string | null
 }
 export const suivi = (id: string, objectif_id: string, jour: string, valeur: number): SuiviVie => ({ id, objectif_id, jour, valeur, note: null })
 
+// --- Tes propres objectifs (moyen / long terme), rangés dans « vie_objectifs »
+export const cleObjectif = (o: ObjectifVie) => `obj_${o.id}`
+/** Les étapes d'un objectif perso (JSON : liste de textes, ou ancien format { titre, fait, le }) */
+export function etapesDe(o: ObjectifVie): { titre: string; ancienne: string | null }[] {
+  try {
+    const l = JSON.parse(o.etapes || '[]') as (string | { titre: string; fait?: boolean; le?: string | null })[]
+    return l.map((e) => (typeof e === 'string' ? { titre: e, ancienne: null } : { titre: e.titre, ancienne: e.fait ? e.le ?? o.cree_le : null }))
+  } catch { return [] }
+}
+export const objectifsPerso = (d: Donnees) =>
+  (d.vie_objectifs ?? []).filter((o) => (o.type === 'moyen' || o.type === 'long') && !o.archive).sort((a, b) => a.ordre - b.ordre || a.cree_le.localeCompare(b.cree_le))
+/** Étapes faites d'un objectif perso (date, ou null) */
+export function etapesFaitesPerso(d: Donnees, o: ObjectifVie) {
+  const e = etapesDe(o)
+  return etapesFaites(d, cleObjectif(o), e.length).map((x, i) => x ?? e[i].ancienne)
+}
+
 /** Part des missions du jour faites */
 export function scoreJour(d: Donnees, j: string): number {
   const ms = missionsDuJour(j)
   return ms.filter((m) => faite(d, m, j)).length / ms.length
 }
 
-export const XP_VIE = { mission: 10, journeeParfaite: 25, rateJour: -5, hebdo: 40, semaineParfaite: 100, rateHebdo: -20, etapeMois: 30, mois: 200, etapeSaison: 40, saison: 500 }
+export const XP_VIE = { tache: 15, mission: 10, journeeParfaite: 25, rateJour: -5, hebdo: 40, semaineParfaite: 100, rateHebdo: -20, etapeMois: 30, mois: 200, etapeSaison: 40, saison: 500 }
 
 /** Tout le bilan "vie" depuis le lancement : points gagnés, perdus, séries… */
 export function statsVie(d: Donnees) {
@@ -272,8 +303,18 @@ export function statsVie(d: Donnees) {
       if (f === p.etapes.length) { projets++; gagne += xpF }
     }
   }
+  // Tes propres objectifs : mêmes gains que le défi du mois (moyen terme) et la quête (long terme)
+  for (const o of objectifsPerso(d)) {
+    const f = etapesFaitesPerso(d, o).filter(Boolean).length, n = etapesDe(o).length
+    const [xpE, xpF] = o.type === 'long' ? [XP_VIE.etapeSaison, XP_VIE.saison] : [XP_VIE.etapeMois, XP_VIE.mois]
+    etapes += f; gagne += f * xpE
+    if (n && f === n) { projets++; gagne += xpF }
+  }
+  // To-do : chaque tâche cochée rapporte (rien n'est perdu si elle traîne)
+  const taches = d.vie_suivi.filter((s) => s.id.startsWith('t_') && s.valeur > 0 && s.jour >= DEBUT).length
+  gagne += taches * XP_VIE.tache
   // Série en cours : on ne la casse pas pour aujourd'hui (la journée n'est pas finie)
-  return { gagne, perdu, xp: gagne - perdu, faites, ratees, parfaites, serie, meilleure, hebdos, semainesParfaites, etapes, projets }
+  return { gagne, perdu, xp: gagne - perdu, faites, ratees, parfaites, serie, meilleure, hebdos, semainesParfaites, etapes, projets, taches }
 }
 
 /** Historique jour par jour depuis le lancement (pour les graphiques) */
@@ -299,7 +340,8 @@ export function historiqueSemaines(d: Donnees) {
     gain += ok * XP_VIE.hebdo + (ok === ms.length ? XP_VIE.semaineParfaite : 0)
     if (l < lundi(auj)) perte += (ms.length - ok) * -XP_VIE.rateHebdo
     gain += d.vie_suivi.filter((s) => s.id.startsWith('e_') && s.valeur > 0 && s.jour >= l && s.jour < fin)
-      .reduce((t, s) => t + (s.objectif_id.startsWith('mois_') ? XP_VIE.etapeMois : XP_VIE.etapeSaison), 0)
+      .reduce((t, s) => t + (s.objectif_id.startsWith('saison_') ? XP_VIE.etapeSaison : XP_VIE.etapeMois), 0)
+    gain += d.vie_suivi.filter((s) => s.id.startsWith('t_') && s.valeur > 0 && s.jour >= l && s.jour < fin).length * XP_VIE.tache
     res.push({ jour: l, gain, perte: -perte })
   }
   return res

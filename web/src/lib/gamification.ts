@@ -43,7 +43,7 @@ export function profil(d: Donnees) {
   const seancesMontre = d.activites.filter((a) => a.type === 'strength_training' && !joursSeances.has(a.jour)).length
   const km = d.activites.filter((a) => a.type === 'running').reduce((t, a) => t + (a.distance_km ?? 0), 0)
   const nbRecords = records(d)
-  const paliers = OBJECTIFS.reduce((t, o) => t + etatObjectif(d, o).atteints, 0)
+  const paliers = OBJECTIFS.reduce((t, o) => t + etatObjectif(d, o).gagnes, 0)
   const vie = statsVie(d)
   const xpTrophees = trophees(d).reduce((s, tr) => s + XP_TROPHEE.slice(0, niveauTrophee(tr)).reduce((a, b) => a + b, 0), 0)
   const listeBadges = badges(d)

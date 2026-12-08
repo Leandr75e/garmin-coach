@@ -3,11 +3,11 @@ import { AnimatePresence, motion } from 'motion/react'
 import type React from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Navigation, type Onglet } from './components/Navigation'
-import { chargerDonnees, donneesEnCache, enregistrerJournal, enregistrerProgression, enregistrerSeance, enregistrerSuiviVie, envoyerToutEnAttente } from './lib/data'
+import { chargerDonnees, donneesEnCache, enregistrerJournal, enregistrerObjectifVie, enregistrerProgression, enregistrerSeance, enregistrerSuiviVie, envoyerToutEnAttente } from './lib/data'
 import { aujourdhui } from './lib/dates'
 import { MODE_DEMO, supabase } from './lib/supabase'
 import { vibrer } from './lib/vibrer'
-import type { Donnees, Journal, Progression, SeanceFaite, SuiviVie } from './lib/types'
+import type { Donnees, Journal, ObjectifVie, Progression, SeanceFaite, SuiviVie } from './lib/types'
 import { apresRecalage, garderRecalage } from './lib/recalage'
 import { Aujourdhui } from './pages/Aujourdhui'
 import { Bilan } from './pages/Bilan'
@@ -164,6 +164,12 @@ export default function App() {
     setD((x) => x && { ...x, vie_suivi: [...x.vie_suivi.filter((y) => y.id !== s.id), s] })
     try { await enregistrerSuiviVie(s) } catch (e) { setD(avant); afficher(`✗ ${(e as Error).message}`) }
   }
+  // To-do et objectifs perso : pareil, affichage immédiat puis envoi
+  const sauverObjectifVie = async (o: ObjectifVie) => {
+    const avant = d
+    setD((x) => x && { ...x, vie_objectifs: [...x.vie_objectifs.filter((y) => y.id !== o.id), o] })
+    try { await enregistrerObjectifVie(o) } catch (e) { setD(avant); afficher(`✗ ${(e as Error).message}`) }
+  }
 
   // Envoie une vraie notification de test (via le robot GitHub)
   const testerNotification = async () => {
@@ -197,9 +203,9 @@ export default function App() {
             {onglet === 'jour' && <Aujourdhui d={d} allerAuQcm={() => { vibrer(); setQcmOuvert(true) }}
               allerVie={() => { setVueObjectifs('missions'); choisir('objectifs') }}
               allerBilan={() => { setVueBilan('decouvertes'); choisir('bilan') }}
-              sauverSuivi={sauverSuiviVie} synchroniser={MODE_DEMO ? undefined : synchroniser} synchro={synchro} />}
+              sauverSuivi={sauverSuiviVie} sauverObjectif={sauverObjectifVie} synchroniser={MODE_DEMO ? undefined : synchroniser} synchro={synchro} />}
             {onglet === 'seances' && <Seances d={d} sauverSeance={sauverSeance} />}
-            {onglet === 'objectifs' && <Objectifs d={d} vue={vueObjectifs} setVue={setVueObjectifs} sauverSuivi={sauverSuiviVie} sauverProgression={sauverProgression} />}
+            {onglet === 'objectifs' && <Objectifs d={d} vue={vueObjectifs} setVue={setVueObjectifs} sauverSuivi={sauverSuiviVie} sauverObjectif={sauverObjectifVie} sauverProgression={sauverProgression} />}
             {onglet === 'bilan' && <Bilan d={d} vue={vueBilan} setVue={setVueBilan} ouvrirWrapped={setWrapped} />}
             {onglet === 'profil' && <Profil d={d} voirMonde={() => { setVueBilan('monde'); choisir('bilan') }} testerNotification={MODE_DEMO ? undefined : testerNotification}
               deconnecter={MODE_DEMO ? undefined : () => supabase!.auth.signOut()} />}

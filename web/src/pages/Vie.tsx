@@ -4,8 +4,9 @@ import { Anneau } from '../components/Anneau'
 import { MissionsDuJour } from '../components/Habitudes'
 import { AnneauxMissions, Calendrier, GraphiquesXp } from '../components/GraphiquesVie'
 import { BarreAnimee } from '../components/Recompenses'
+import { EpinglerEtape, MaTodo, MesObjectifs, type ActionsVie } from '../components/Todo'
 import { aujourdhui, dateCourte, decaler, lundi } from '../lib/dates'
-import type { Donnees, SuiviVie } from '../lib/types'
+import type { Donnees, ObjectifVie, SuiviVie } from '../lib/types'
 import {
   CATEGORIES, clePeriodeMois, clePeriodeSaison, compteHebdo, defiDuMois, etapesFaites, finMois, finSaison, idEtape, idHebdo,
   missionsDeLaSemaine, missionsDuJour, queteDeSaison, scoreJour, statsVie, suivi, XP_VIE, type Projet,
@@ -38,9 +39,9 @@ function Minuit() {
 }
 
 /* ---------- Défi du mois / quête de la saison ---------- */
-function CarteProjet({ d, p, cle, fin, titre, xpEtape, xpFin, sauver, celebrer }: {
+function CarteProjet({ d, p, cle, fin, titre, xpEtape, xpFin, sauver, celebrer, actions }: {
   d: Donnees; p: Projet; cle: string; fin: string; titre: string; xpEtape: number; xpFin: number
-  sauver: (s: SuiviVie) => Promise<void>; celebrer: (t: string) => void
+  sauver: (s: SuiviVie) => Promise<void>; celebrer: (t: string) => void; actions: ActionsVie
 }) {
   const faites = etapesFaites(d, cle, p.etapes.length)
   const n = faites.filter(Boolean).length
@@ -56,29 +57,32 @@ function CarteProjet({ d, p, cle, fin, titre, xpEtape, xpFin, sauver, celebrer }
       <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginBottom: 10 }}>
         <Anneau valeur={Math.round((n / p.etapes.length) * 100)} couleur={coul} taille={70} titre="" />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="small muted" style={{ letterSpacing: '.06em' }}>{titre.toUpperCase()}</div>
+          <div className="small muted" style={{ letterSpacing: '.06em' }}>{titre.toUpperCase()} · GÉNÉRÉ</div>
           <div style={{ fontWeight: 600, fontSize: 17 }}>{p.emoji} {p.titre}</div>
           <div className="small muted">{n}/{p.etapes.length} étapes · ⏳ {jusqua(fin) === 0 ? 'dernier jour' : `${jusqua(fin)} jours restants`} · +{xpEtape} XP / étape</div>
         </div>
       </div>
       {p.etapes.map((e, i) => (
-        <button key={i} onClick={() => basculer(i)} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', padding: '9px 0', textAlign: 'left', borderTop: '1px solid var(--line)' }}>
-          <span style={{ width: 22, height: 22, flex: 'none', borderRadius: 7, display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 600,
-            border: `2px solid ${faites[i] ? coul : 'var(--line)'}`, background: faites[i] ? coul : 'transparent', color: '#03140d' }}>{faites[i] ? '✓' : ''}</span>
-          <span style={{ flex: 1, textDecoration: faites[i] ? 'line-through' : 'none', opacity: faites[i] ? 0.6 : 1, fontSize: 14.5 }}>{e}</span>
-          {faites[i] && <span className="small muted">{dateCourte(faites[i]!)}</span>}
-        </button>
+        <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '9px 0', borderTop: '1px solid var(--line)' }}>
+          <button onClick={() => basculer(i)} style={{ display: 'flex', gap: 10, alignItems: 'center', flex: 1, minWidth: 0, textAlign: 'left' }}>
+            <span style={{ width: 22, height: 22, flex: 'none', borderRadius: 7, display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 600,
+              border: `2px solid ${faites[i] ? coul : 'var(--line)'}`, background: faites[i] ? coul : 'transparent', color: '#03140d' }}>{faites[i] ? '✓' : ''}</span>
+            <span style={{ flex: 1, textDecoration: faites[i] ? 'line-through' : 'none', opacity: faites[i] ? 0.6 : 1, fontSize: 14.5 }}>{e}</span>
+          </button>
+          {faites[i] ? <span className="small muted">{dateCourte(faites[i]!)}</span> : <EpinglerEtape d={d} cle={cle} i={i} titre={e} categorie={p.categorie} actions={actions} />}
+        </div>
       ))}
     </div>
   )
 }
 
 /* =========================================================================== */
-export function Vie({ d, sauverSuivi }: { d: Donnees; sauverSuivi: (s: SuiviVie) => Promise<void> }) {
+export function Vie({ d, sauverSuivi, sauverObjectif }: { d: Donnees; sauverSuivi: (s: SuiviVie) => Promise<void>; sauverObjectif: (o: ObjectifVie) => Promise<void> }) {
   const jour = aujourdhui()
   const l = lundi(jour)
   const [fete, setFete] = useState<string | null>(null)
   const celebrer = (t: string) => { setFete(t); vibrer([20, 60, 20, 60, 80]); setTimeout(() => setFete(null), 3200) }
+  const actions: ActionsVie = { sauverSuivi, sauverObjectif, celebrer }
 
   const stats = useMemo(() => statsVie(d), [d])
   const score = scoreJour(d, jour)
@@ -103,7 +107,7 @@ export function Vie({ d, sauverSuivi }: { d: Donnees; sauverSuivi: (s: SuiviVie)
   return (
     <div>
       <AnimatePresence>{fete && <><Confettis /><motion.div className="toast" style={{ zIndex: 71, whiteSpace: 'normal', textAlign: 'center', maxWidth: '90vw' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>🎉 {fete}</motion.div></>}</AnimatePresence>
-      <div className="page-sub">L'app choisit tes missions. Toi, tu les accomplis.</div>
+      <div className="page-sub">Tes missions, ta to-do et tes objectifs : tout est relié.</div>
 
       {/* --- Bilan des points --- */}
       <motion.div className="card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
@@ -139,6 +143,13 @@ export function Vie({ d, sauverSuivi }: { d: Donnees; sauverSuivi: (s: SuiviVie)
       <MissionsDuJour d={d} sauver={sauverJour} />
       <p className="small muted" style={{ margin: '8px 4px 0' }}>+{XP_VIE.mission} XP par mission, +{XP_VIE.journeeParfaite} si tout est fait · {XP_VIE.rateJour} XP par mission ratée à minuit.</p>
 
+      {/* --- Ma to-do --- */}
+      <div className="row" style={{ marginTop: 26, marginBottom: 10 }}>
+        <span className="section-title" style={{ margin: '0 4px' }}>Ma to-do</span>
+        <span className="small muted">+{XP_VIE.tache} XP par tâche</span>
+      </div>
+      <MaTodo d={d} actions={actions} />
+
       {/* --- Missions de la semaine --- */}
       <div className="row" style={{ marginTop: 26, marginBottom: 10 }}>
         <span className="section-title" style={{ margin: '0 4px' }}>Missions de la semaine</span>
@@ -170,10 +181,12 @@ export function Vie({ d, sauverSuivi }: { d: Donnees; sauverSuivi: (s: SuiviVie)
       {/* --- Moyen et long terme --- */}
       <div className="section-title">Moyen terme</div>
       <CarteProjet d={d} p={defiDuMois(jour)} cle={`mois_${clePeriodeMois(jour)}`} fin={finMois(jour)} titre="Défi du mois"
-        xpEtape={XP_VIE.etapeMois} xpFin={XP_VIE.mois} sauver={sauverSuivi} celebrer={celebrer} />
+        xpEtape={XP_VIE.etapeMois} xpFin={XP_VIE.mois} sauver={sauverSuivi} celebrer={celebrer} actions={actions} />
+      <MesObjectifs d={d} type="moyen" actions={actions} />
       <div className="section-title">Long terme</div>
       <CarteProjet d={d} p={queteDeSaison(jour)} cle={`saison_${clePeriodeSaison(jour)}`} fin={finSaison(jour)} titre="Quête de la saison"
-        xpEtape={XP_VIE.etapeSaison} xpFin={XP_VIE.saison} sauver={sauverSuivi} celebrer={celebrer} />
+        xpEtape={XP_VIE.etapeSaison} xpFin={XP_VIE.saison} sauver={sauverSuivi} celebrer={celebrer} actions={actions} />
+      <MesObjectifs d={d} type="long" actions={actions} />
 
       {/* --- Évolution --- */}
       <div className="section-title">Ton évolution</div>

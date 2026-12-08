@@ -6,6 +6,7 @@ import { Fiche } from '../components/Fiche'
 import { FicheJour } from '../components/FicheJour'
 import { DecouverteDuJour } from '../components/Decouvertes'
 import { MissionsDuJour } from '../components/Habitudes'
+import { MaTodo } from '../components/Todo'
 import { scoreJour } from '../lib/vie'
 import { JaugeEffort } from '../components/JaugeEffort'
 import { Metrique } from '../components/Metrique'
@@ -15,7 +16,7 @@ import { analyseDuJour } from '../lib/jour'
 import { ENDORMISSEMENT_MIN } from '../lib/reglages'
 import { besoinSommeil, origineBesoin } from '../lib/sommeil'
 import { detteSommeil } from '../lib/direct'
-import type { Donnees, SuiviVie } from '../lib/types'
+import type { Donnees, ObjectifVie, SuiviVie } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 
 const CLASSE = { '🛑': 'stop', '⚠️': 'warn', '💡': '', '✅': '' } as const
@@ -45,8 +46,9 @@ function Barre({ nom, valeur, max = 100, couleur, detail, i = 0 }: { nom: string
   )
 }
 
-export function Aujourdhui({ d, allerAuQcm, allerVie, allerBilan, sauverSuivi, synchroniser, synchro }: {
+export function Aujourdhui({ d, allerAuQcm, allerVie, allerBilan, sauverSuivi, sauverObjectif, synchroniser, synchro }: {
   d: Donnees; allerAuQcm: () => void; allerVie: () => void; allerBilan?: () => void; sauverSuivi: (s: SuiviVie) => Promise<void>
+  sauverObjectif: (o: ObjectifVie) => Promise<void>
   synchroniser?: () => void; synchro?: boolean
 }) {
   const [fiche, setFiche] = useState<'sommeil' | 'recup' | 'effort' | null>(null)
@@ -176,6 +178,7 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, allerBilan, sauverSuivi, s
               <button className="chip" onClick={() => { vibrer(); allerVie() }}>Tout voir ›</button>
             </div>
             <MissionsDuJour d={d} sauver={sauverSuivi} compact />
+            <div style={{ marginTop: 8 }}><MaTodo d={d} compact actions={{ sauverSuivi, sauverObjectif, celebrer: () => vibrer([20, 60, 20, 60, 80]) }} /></div>
           </>
         )
       })()}

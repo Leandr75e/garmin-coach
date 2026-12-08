@@ -63,7 +63,7 @@ export interface SeanceFaite {
 export interface SerieFaite { exo: string; nom: string; serie: number; bras: 'gauche' | 'droit' | null; valeur: number; unite: string }
 
 /** Objectifs de vie : habitude quotidienne, objectif de la semaine, projet moyen ou long terme */
-export type TypeVie = 'habitude' | 'hebdo' | 'moyen' | 'long'
+export type TypeVie = 'habitude' | 'hebdo' | 'moyen' | 'long' | 'tache'   // tache : une ligne de ta to-do (voir lib/todo.ts)
 export interface ObjectifVie {
   id: string; type: TypeVie; titre: string; emoji: string; categorie: string
   cible: number | null        // hebdo : nombre de fois par semaine

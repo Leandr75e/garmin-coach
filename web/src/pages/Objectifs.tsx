@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import type { Donnees, Progression, SuiviVie } from '../lib/types'
+import type { Donnees, ObjectifVie, Progression, SuiviVie } from '../lib/types'
 import { scoreJour } from '../lib/vie'
 import { aujourdhui } from '../lib/dates'
 import { vibrer } from '../lib/vibrer'
@@ -9,9 +9,9 @@ import { Vie } from './Vie'
 export type VueObjectifs = 'missions' | 'sport'
 
 /** Onglet Objectifs : tes missions de vie (imposées) et tes objectifs sportifs, au même endroit */
-export function Objectifs({ d, vue, setVue, sauverSuivi, sauverProgression }: {
+export function Objectifs({ d, vue, setVue, sauverSuivi, sauverObjectif, sauverProgression }: {
   d: Donnees; vue: VueObjectifs; setVue: (v: VueObjectifs) => void
-  sauverSuivi: (s: SuiviVie) => Promise<void>; sauverProgression: (p: Progression) => Promise<void>
+  sauverSuivi: (s: SuiviVie) => Promise<void>; sauverObjectif: (o: ObjectifVie) => Promise<void>; sauverProgression: (p: Progression) => Promise<void>
 }) {
   const score = Math.round(scoreJour(d, aujourdhui()) * 100)
   return (
@@ -24,7 +24,7 @@ export function Objectifs({ d, vue, setVue, sauverSuivi, sauverProgression }: {
         ))}
       </div>
       <motion.div key={vue} initial={{ opacity: 0, x: vue === 'sport' ? 16 : -16 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.2 }}>
-        {vue === 'missions' ? <Vie d={d} sauverSuivi={sauverSuivi} /> : <Progres d={d} enregistrer={sauverProgression} />}
+        {vue === 'missions' ? <Vie d={d} sauverSuivi={sauverSuivi} sauverObjectif={sauverObjectif} /> : <Progres d={d} enregistrer={sauverProgression} />}
       </motion.div>
     </div>
   )
