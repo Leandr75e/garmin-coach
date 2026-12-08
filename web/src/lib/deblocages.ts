@@ -6,7 +6,7 @@
  * tout ce qui est déjà acquis est noté sans fête.
  */
 import { aujourdhui } from './dates'
-import { NIVEAUX_TROPHEE, niveauTrophee, type Badge, type Trophee } from './gamification'
+import { NIVEAUX_TROPHEE, niveauTrophee, type Badge, type EtatCollection, type Trophee } from './gamification'
 
 const CLE = 'garmin-coach-deblocages'
 export type Deblocages = Record<string, string>   // id -> date (AAAA-MM-JJ), ou '' si acquis avant le suivi
@@ -26,7 +26,7 @@ export function lireDeblocages(enLigne: { id: string; jour: string }[] = []): De
 export interface Nouveaute { id: string; emoji: string; titre: string; sous: string; couleur: string; rang: number }   // rang : plus haut = plus prestigieux
 
 /** Enregistre les nouveaux déblocages et renvoie ce qui est nouveau (vide la toute première fois) */
-export function noterDeblocages(badges: Badge[], trophees: Trophee[], couleurBadge: (b: Badge) => string, enLigne: { id: string; jour: string }[] = []):
+export function noterDeblocages(badges: Badge[], trophees: Trophee[], couleurBadge: (b: Badge) => string, enLigne: { id: string; jour: string }[] = [], cols: EtatCollection[] = []):
   { dates: Deblocages; nouveautes: Nouveaute[]; aEnvoyer: { id: string; jour: string }[] } {
   const avant = lireDeblocages(enLigne)
   const dates: Deblocages = { ...(avant ?? {}) }
@@ -44,6 +44,8 @@ export function noterDeblocages(badges: Badge[], trophees: Trophee[], couleurBad
       ajouter(`t:${tr.id}:${k}`, { id: `${tr.id}${k}`, emoji: tr.emoji, titre: `${tr.nom} ${nv.nom}`, sous: 'Trophée amélioré', couleur: nv.couleur, rang: k + 0.5 })
     }
   }
+  for (const c of cols.filter((x) => x.complete))
+    ajouter(`c:${c.id}`, { id: `col-${c.id}`, emoji: c.emoji, titre: `Collection ${c.nom}`, sous: `Complète · titre « ${c.titre} » débloqué · +${c.xp} XP`, couleur: c.couleur, rang: 6 })
   try { localStorage.setItem(CLE, JSON.stringify(dates)) } catch { /* plein */ }
   // Si un trophée a pris plusieurs paliers d'un coup, on ne fête que le plus haut
   const parTrophee = new Map<string, Nouveaute>()

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { dateCourte, duree, nb } from '../lib/dates'
 import { lireDeblocages } from '../lib/deblocages'
-import { badges, trophees, NIVEAUX_TROPHEE } from '../lib/gamification'
+import { badges, COLLECTIONS, trophees, NIVEAUX_TROPHEE } from '../lib/gamification'
 import { moisAnnee } from '../lib/objectifs'
 import type { Donnees } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
@@ -42,6 +42,7 @@ export function Wrapped({ d, lundi, fermer }: { d: Donnees; lundi: string; ferme
     const noms = new Map<string, string>()
     badges(d).forEach((b) => noms.set(`b:${b.id}`, `${b.emoji} ${b.nom}`))
     trophees(d).forEach((tr) => NIVEAUX_TROPHEE.forEach((nv, k) => noms.set(`t:${tr.id}:${k + 1}`, `${tr.emoji} ${tr.nom} ${nv.nom}`)))
+    COLLECTIONS.forEach((c) => noms.set(`c:${c.id}`, `${c.emoji} Collection ${c.nom} (titre « ${c.titre} »)`))
     return Object.entries(dates).filter(([, j]) => j && j >= w.lundi && j <= fin).map(([id]) => noms.get(id)).filter((x): x is string => !!x)
   }, [d, w])
 

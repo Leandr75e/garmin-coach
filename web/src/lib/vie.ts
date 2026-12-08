@@ -95,6 +95,17 @@ export const QUOTIDIEN: Mission[] = [
   { id: 'cafe-soir', titre: 'Pas de café après 16h', emoji: '☕', categorie: 'Sommeil', auto: 'cafeSoir', detail: 'vérifié par le QCM de demain' },
 ]
 
+// --- Missions taillées pour ton profil (finance de marché, IA, anglais, intelligence émotionnelle),
+// ajoutées au tirage à partir du 9 décembre 2026 (les jours d'avant gardent leur tirage)
+export const DEBUT_PROFIL = '2026-12-09'
+export const QUOTIDIEN_PROFIL: Mission[] = [
+  { id: 'presse', titre: 'Lire la presse éco 15 min', emoji: '📰', categorie: 'Carrière', detail: 'Les Échos, FT, Bloomberg, The Economist…' },
+  { id: 'marches', titre: 'Veille marchés : taux, spreads, volatilité', emoji: '📊', categorie: 'Finances', detail: 'qu\'est-ce qui a bougé, et pourquoi ?' },
+  { id: 'anglais', titre: '15 min d\'anglais (podcast, article, à voix haute)', emoji: '🇬🇧', categorie: 'Carrière' },
+  { id: 'ia', titre: 'Apprendre ou tester un outil d\'IA 15 min', emoji: '🤖', categorie: 'Carrière' },
+  { id: 'emotion', titre: 'Noter une émotion forte du jour et son déclencheur', emoji: '🧭', categorie: 'Esprit', detail: 'l\'intelligence émotionnelle se muscle aussi' },
+]
+
 // --- Missions de la semaine
 const nuits = (d: Donnees, l: string) => d.sommeil.filter((s) => s.jour >= l && s.jour < decaler(l, 7) && (s.duree_totale_min ?? 0) >= 450).length
 const seancesPlan = (d: Donnees, l: string) => Array.from({ length: 7 }, (_, i) => decaler(l, i))
@@ -122,6 +133,16 @@ export const HEBDO: MissionHebdo[] = [
   { id: 'h-sobre', titre: 'Soirées sans alcool', emoji: '🚱', categorie: 'Santé', cible: 5 },
   { id: 'h-recettes', titre: 'Tester une nouvelle recette', emoji: '🥘', categorie: 'Nutrition', cible: 1 },
   { id: 'h-reseau', titre: 'Recontacter quelqu\'un de perdu de vue', emoji: '📇', categorie: 'Carrière', cible: 1 },
+]
+
+// Missions de la semaine ajoutées pour ton profil, à partir de la semaine du 14 décembre 2026
+export const DEBUT_HEBDO_PROFIL = '2026-12-14'
+export const HEBDO_PROFIL: MissionHebdo[] = [
+  { id: 'h-note-marche', titre: 'Écrire une note d\'analyse marchés (1 page)', emoji: '🗞️', categorie: 'Finances', cible: 1 },
+  { id: 'h-anglais', titre: 'Sessions d\'anglais de 20 min', emoji: '🇬🇧', categorie: 'Carrière', cible: 3 },
+  { id: 'h-projet-quant', titre: 'Avancer 1 h sur un projet quant / code', emoji: '🧮', categorie: 'Carrière', cible: 1 },
+  { id: 'h-sport-nouveau', titre: 'Un sport hors calisthénie (course, escrime, natation…)', emoji: '🤺', categorie: 'Sport', cible: 1,
+    montreCompte: (d, l) => joursSemaine(l).filter((j) => (d.activites ?? []).some((a) => a.jour === j && !['strength_training', 'meditation', 'breathwork', 'walking', 'casual_walking'].includes(a.type))).length },
 ]
 
 // --- Défis du mois (moyen terme) : une étape par semaine
@@ -175,9 +196,13 @@ export const finSaison = (j: string) => { const m = Math.floor((+j.slice(5, 7) -
 // d'origine (sinon tes missions cochées dans le passé changeraient, et tes XP avec).
 export const DEBUT_4_MISSIONS = '2026-12-03'
 export const missionsDuJour = (j: string): Mission[] =>
-  [...QUOTIDIEN_FIXE, ...(j >= DEBUT_4_MISSIONS ? tirage(QUOTIDIEN, indexJour(j), 4, 13) : tirage(QUOTIDIEN, indexJour(j), 3, 11))]
+  [...QUOTIDIEN_FIXE, ...(j >= DEBUT_PROFIL ? tirage([...QUOTIDIEN, ...QUOTIDIEN_PROFIL], indexJour(j), 4, 17)
+    : j >= DEBUT_4_MISSIONS ? tirage(QUOTIDIEN, indexJour(j), 4, 13) : tirage(QUOTIDIEN, indexJour(j), 3, 11))]
 export const missionsDeLaSemaine = (l: string): MissionHebdo[] =>
-  [HEBDO_FIXE[Math.floor(indexJour(l) / 7) % 2], ...tirage(HEBDO, Math.floor(indexJour(l) / 7), 3, 23)]
+  [HEBDO_FIXE[Math.floor(indexJour(l) / 7) % 2], ...(l >= DEBUT_HEBDO_PROFIL
+    ? tirage([...HEBDO, ...HEBDO_PROFIL], Math.floor(indexJour(l) / 7), 3, 29) : tirage(HEBDO, Math.floor(indexJour(l) / 7), 3, 23))]
+/** Toutes les missions qui peuvent tomber (pour retrouver une mission par son id) */
+export const TOUTES_MISSIONS: Mission[] = [...QUOTIDIEN_FIXE, ...QUOTIDIEN, ...QUOTIDIEN_PROFIL]
 export const defiDuMois = (j: string): Projet => tirage(MOIS_PROJETS, +j.slice(0, 4) * 12 + +j.slice(5, 7), 1, 37)[0]
 export const queteDeSaison = (j: string): Projet => tirage(SAISON_PROJETS, +j.slice(0, 4) * 4 + Math.floor((+j.slice(5, 7) - 1) / 3), 1, 53)[0]
 
