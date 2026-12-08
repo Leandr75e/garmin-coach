@@ -2,7 +2,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { aujourdhui } from '../lib/dates'
 import type { Donnees, SuiviVie } from '../lib/types'
-import { CATEGORIES, faite, idJour, missionsDuJour, MONTRE, NIVEAUX, niveauDe, parMontre, suivi, xpMission } from '../lib/vie'
+import { CATEGORIES, faite, geleLe, idJour, missionsDuJour, MONTRE, NIVEAUX, niveauDe, parMontre, pouvoirActif, protegeLe, suivi, xpMission } from '../lib/vie'
+import { ouvrirArsenal } from './Arsenal'
 import { ouvrirRoulette } from './Roulette'
 import { vibrer } from '../lib/vibrer'
 
@@ -11,8 +12,19 @@ export function MissionsDuJour({ d, sauver, compact }: { d: Donnees; sauver: (s:
   const jour = aujourdhui()
   const [bonus, setBonus] = useState<string | null>(null)
   const missions = missionsDuJour(jour, d)
+  // Pouvoirs actifs aujourd'hui (une ligne discrète, seulement s'il y en a)
+  const actifs = [
+    pouvoirActif(d, jour, 'double') && { e: '⚡', t: 'Double XP', c: '#e6c178' },
+    protegeLe(d, jour) && { e: '🛡️', t: 'Protégé', c: '#9888f0' },
+    geleLe(d, jour) && { e: '🧊', t: 'Série gelée', c: '#7cc4f2' },
+  ].filter((x): x is { e: string; t: string; c: string } => !!x)
   return (
     <div className="card" style={{ padding: compact ? '6px 14px' : '6px 16px' }}>
+      {actifs.length > 0 && (
+        <button onClick={() => ouvrirArsenal('pouvoirs')} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', padding: '8px 0 6px', fontSize: 12, fontWeight: 600 }}>
+          {actifs.map((x) => <span key={x.t} style={{ color: x.c }}>{x.e} {x.t}</span>)}
+        </button>
+      )}
       {missions.map((m, i) => {
         const etat = faite(d, m, jour)
         const montre = parMontre(d, m, jour)
@@ -23,13 +35,13 @@ export function MissionsDuJour({ d, sauver, compact }: { d: Donnees; sauver: (s:
           await sauver(suivi(idJour(m.id, jour), m.id, jour, etat ? 0 : 1))
         }
         return (
-          <div key={m.id} className="row" style={{ padding: compact ? '9px 0' : '12px 0', borderTop: i ? '1px solid var(--line)' : 'none', position: 'relative' }}>
+          <div key={m.id} className="row" style={{ padding: compact ? '9px 0' : '12px 0', borderTop: i || actifs.length ? '1px solid var(--line)' : 'none', position: 'relative' }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: 1, minWidth: 0 }}>
               <span style={{ fontSize: compact ? 18 : 22 }}>{m.emoji}</span>
               <span style={{ minWidth: 0 }}>
                 <span style={{ display: 'block', fontWeight: 600, fontSize: compact ? 14 : 15, textDecoration: etat ? 'line-through' : 'none', opacity: etat ? 0.6 : 1 }}>{m.titre}</span>
                 <span className="small muted" style={{ fontSize: 11.5 }}>
-                  {n && <span style={{ color: n.couleur, fontWeight: 600 }}>🎰 {n.nom} {n.etoiles} · +{n.xp} XP · </span>}
+                  {n && <span style={{ color: n.couleur, fontWeight: 600 }}>🎰 {n.nom} {n.etoiles} · +{xpMission(m, d, jour)} XP · </span>}
                   <span style={{ color: CATEGORIES[m.categorie] ?? 'var(--muted)' }}>●</span> {m.categorie}{montre ? ' · ⌚ validée par ta montre' : m.auto ? ` · ⚡ ${m.detail ?? 'automatique'}` : m.montre ? ` · ⌚ auto si ${MONTRE[m.montre].texte}` : ''}
                 </span>
               </span>
@@ -37,7 +49,7 @@ export function MissionsDuJour({ d, sauver, compact }: { d: Donnees; sauver: (s:
             <AnimatePresence>
               {bonus === m.id && (
                 <motion.span initial={{ opacity: 1, y: 0 }} animate={{ opacity: 0, y: -26 }} exit={{ opacity: 0 }} transition={{ duration: 0.9 }}
-                  style={{ position: 'absolute', right: 6, top: 0, fontSize: 12, fontWeight: 600, color: n?.couleur ?? '#9888f0' }}>+{xpMission(m)} XP</motion.span>
+                  style={{ position: 'absolute', right: 6, top: 0, fontSize: 12, fontWeight: 600, color: n?.couleur ?? '#9888f0' }}>+{xpMission(m, d, jour)} XP</motion.span>
               )}
             </AnimatePresence>
             {m.id === 'roulette' && etat == null ? (

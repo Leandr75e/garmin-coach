@@ -5,6 +5,7 @@ import { MissionsDuJour } from '../components/Habitudes'
 import { AnneauxMissions, Calendrier, GraphiquesXp } from '../components/GraphiquesVie'
 import { BarreAnimee } from '../components/Recompenses'
 import { EpinglerEtape, MaTodo, MesObjectifs, type ActionsVie } from '../components/Todo'
+import { ouvrirArsenal } from '../components/Arsenal'
 import { aujourdhui, dateCourte, decaler, lundi } from '../lib/dates'
 import type { Donnees, ObjectifVie, SuiviVie } from '../lib/types'
 import {
@@ -138,7 +139,7 @@ export function Vie({ d, sauverSuivi, sauverObjectif }: { d: Donnees; sauverSuiv
       {/* --- Missions du jour --- */}
       <div className="row" style={{ marginTop: 26, marginBottom: 10 }}>
         <span className="section-title" style={{ margin: '0 4px' }}>Missions du jour</span>
-        <span className="small muted">🔄 nouvelles dans <Minuit /></span>
+        <span className="small muted"><button className="small" style={{ color: '#e6c178', fontWeight: 600, marginRight: 10 }} onClick={() => { vibrer(6); ouvrirArsenal('pouvoirs') }}>⚡ Pouvoirs</button>🔄 <Minuit /></span>
       </div>
       <MissionsDuJour d={d} sauver={sauverJour} />
       <p className="small muted" style={{ margin: '8px 4px 0' }}>+{XP_VIE.mission} XP par mission, +{XP_VIE.journeeParfaite} si tout est fait · {XP_VIE.rateJour} XP par mission ratée à minuit.</p>

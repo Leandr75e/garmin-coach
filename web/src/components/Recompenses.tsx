@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Fiche } from './Fiche'
 import { collections, COLLECTIONS, NIVEAUX_TROPHEE, niveauTrophee, ORDRE_RARETES, profil, RARETES, XP_TROPHEE, type Badge, type EtatCollection, type Rarete, type Trophee } from '../lib/gamification'
@@ -7,6 +7,7 @@ import { nb } from '../lib/dates'
 import type { Donnees } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 import { MAX_VITRINE, useVitrine } from '../lib/vitrine'
+import { style } from '../lib/arsenal'
 
 // Du plus rare au plus simple
 const ORDRE_RARETE: Rarete[] = [...ORDRE_RARETES].reverse()
@@ -23,6 +24,8 @@ export function BarreAnimee({ part, couleur, hauteur = 6, delai = 0 }: { part: n
 /** Niveau global (sport + vie + trophées) */
 export function CarteNiveau({ d, liste = [] }: { d: Donnees; liste?: Badge[] }) {
   const p = profil(d)
+  const { cadre, titre: titrePorte } = style(d)
+  const anneau = cadre.couleur ?? '#e6c178', [c1, c2, c3] = cadre.couronne ?? []
   const { epingles, titre } = useVitrine()
   const obtenus = liste.filter((b) => b.ok)
   // Ta vitrine : tes badges épinglés, sinon tes 3 plus rares
@@ -36,11 +39,11 @@ export function CarteNiveau({ d, liste = [] }: { d: Donnees; liste?: Badge[] }) 
       style={{ background: 'linear-gradient(150deg, #e6c17810, transparent 60%), var(--card)', borderColor: '#e6c17826', position: 'relative', overflow: 'hidden' }}>
       <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
         <div style={{ position: 'relative', width: 80, height: 80, flex: 'none' }}>
-          <div className="couronne" style={{ inset: -10 }} />
+          <div className={`couronne${cadre.anime ? ' prisme' : ''}`} style={{ inset: -10, ...(c1 ? { '--c1': c1, '--c2': c2, '--c3': c3 } : {}) } as CSSProperties} />
           <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'var(--bg)' }} />
           <svg width={80} height={80} style={{ transform: 'rotate(-90deg)', position: 'relative' }}>
             <circle cx={40} cy={40} r={r} fill="none" stroke="rgba(255,255,255,.06)" strokeWidth={4} />
-            <motion.circle cx={40} cy={40} r={r} fill="none" stroke="#e6c178" strokeWidth={4} strokeLinecap="round" strokeDasharray={c}
+            <motion.circle className={cadre.anime ? 'prisme' : undefined} cx={40} cy={40} r={r} fill="none" stroke={anneau} strokeWidth={4} strokeLinecap="round" strokeDasharray={c}
               initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - p.part) }} transition={{ duration: 1.2, delay: 0.2 }} />
           </svg>
           <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center' }}>
@@ -48,7 +51,10 @@ export function CarteNiveau({ d, liste = [] }: { d: Donnees; liste?: Badge[] }) 
           </div>
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 300, fontSize: 19 }}>{p.titre}</div>
+          {titrePorte.id === 'titre-niveau'
+            ? <div style={{ fontWeight: 300, fontSize: 19 }}>{p.titre}</div>
+            : <div className={titrePorte.rarete === 'mythique' ? 'mythique-texte' : titrePorte.rarete === 'legendaire' ? 'or-texte' : undefined}
+                style={{ fontWeight: 400, fontSize: 19, color: RARETES[titrePorte.rarete].couleur }}>{titrePorte.nom}</div>}
           {porte && (
             <motion.div initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }}
               style={{ display: 'inline-block', marginTop: 4, padding: '2px 10px', borderRadius: 99, fontSize: 11.5, fontWeight: 600, letterSpacing: '.03em',

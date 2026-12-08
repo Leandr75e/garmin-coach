@@ -5,6 +5,7 @@ import { ReglagesNotifications } from '../components/ReglagesNotifications'
 import { ReglagesMontre } from '../components/ReglagesMontre'
 import { badges, collections, RARETES, trophees } from '../lib/gamification'
 import { MondeApercu } from '../components/Monde'
+import { ArsenalApercu } from '../components/Arsenal'
 import { enregistrerDeblocages } from '../lib/data'
 import type { Donnees } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
@@ -40,6 +41,7 @@ export function Profil({ d, testerNotification, deconnecter, voirMonde }: { d: D
       <h1 className="page-title">Profil</h1>
       <div className="page-sub">{obtenus} badge{obtenus > 1 ? 's' : ''} sur {listeBadges.length} · {listeTrophees.filter((x) => x.valeur >= x.seuils[0]).length} trophées · {listeCollections.filter((c) => c.complete).length}/{listeCollections.length} collections</div>
       <CarteNiveau d={d} liste={listeBadges} />
+      <ArsenalApercu d={d} />
       <MondeApercu d={d} voir={voirMonde} />
 
       <div className="section-title">Édition limitée</div>

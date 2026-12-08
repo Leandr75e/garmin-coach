@@ -49,9 +49,26 @@ input, select, textarea { font: inherit; color: inherit; }
 @keyframes tourne { to { transform: rotate(360deg); } }
 @keyframes respire { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
 @keyframes reflet { from { transform: translateX(-120%); } to { transform: translateX(240%); } }
-/* Roulette : la carte héroïque brille */
-.heroique { animation: aura-or 1.8s ease-in-out infinite; }
-@keyframes aura-or { 0%, 100% { box-shadow: 0 0 8px #e6c17844, 0 10px 30px #0008; } 50% { box-shadow: 0 0 24px #e6c178aa, 0 10px 30px #0008; } }
+/* Roulette : les cartes Épiques et Légendaires brillent */
+.carte-epique { animation: aura-violet 1.8s ease-in-out infinite; }
+@keyframes aura-violet { 0%, 100% { box-shadow: 0 0 8px #9888f044, 0 10px 30px #0008; } 50% { box-shadow: 0 0 26px #9888f0bb, 0 10px 30px #0008; } }
+.carte-legendaire { animation: aura-or 1.4s ease-in-out infinite; overflow: hidden; }
+.carte-legendaire::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, #fff3 50%, transparent 65%); animation: reflet 2.4s ease-in-out infinite; }
+@keyframes aura-or { 0%, 100% { box-shadow: 0 0 10px #e6c17855, 0 10px 30px #0008; } 50% { box-shadow: 0 0 32px #e6c178cc, 0 10px 30px #0008; } }
+.or-texte { background: linear-gradient(90deg, #e6c178, #fff3c4, #ffb36b, #e6c178); background-size: 200% auto;
+  -webkit-background-clip: text; background-clip: text; color: transparent !important; animation: irise 2.6s linear infinite; }
+/* Arsenal : thèmes et cadres « Prisme » (les couleurs tournent), rayons des coffres */
+.prisme { animation: prisme 10s linear infinite; }
+.aurore.prisme { animation-duration: 24s; }
+@keyframes prisme { to { filter: hue-rotate(360deg); } }
+.couronne.prisme { animation: tourne 18s linear infinite, prisme-flou 10s linear infinite; }
+@keyframes prisme-flou { from { filter: blur(12px) hue-rotate(0deg); } to { filter: blur(12px) hue-rotate(360deg); } }
+.rayons { position: absolute; border-radius: 50%; pointer-events: none;
+  background: repeating-conic-gradient(var(--c, #fff) 0deg 7deg, transparent 7deg 22deg);
+  -webkit-mask: radial-gradient(circle, #000 12%, transparent 66%); mask: radial-gradient(circle, #000 12%, transparent 66%);
+  animation: tourne 14s linear infinite; }
+.pulse { animation: respire 1.4s ease-in-out infinite; }
 /* Rareté Mythique : une aura qui pulse et un nom irisé */
 .mythique { animation: aura 2.6s ease-in-out infinite; }
 @keyframes aura { 0%, 100% { box-shadow: 0 0 6px #ff4d6d44; } 50% { box-shadow: 0 0 18px #ff4d6dbb, 0 0 34px #ff7ad944; } }

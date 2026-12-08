@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type React from 'react'
 import type { Session } from '@supabase/supabase-js'
@@ -19,6 +19,9 @@ import { Seances } from './pages/Seances'
 import { Fiche } from './components/Fiche'
 import { Wrapped } from './components/Wrapped'
 import { EVENEMENT_ROULETTE, Roulette } from './components/Roulette'
+import { EVENEMENT_ARSENAL, EVENEMENT_COFFRES, FicheArsenal, type OngletArsenal } from './components/Arsenal'
+import { OuvertureCoffres } from './components/Coffre'
+import { arsenal, ID_DEPART, ligneDepart, style, type Cosmetique } from './lib/arsenal'
 import { choixRoulette, DEBUT_ROULETTE } from './lib/vie'
 import { semaineDuWrapped, wrappedDisponible } from './lib/wrapped'
 import type { VueBilan } from './pages/Bilan'
@@ -28,8 +31,11 @@ const AURORES: Record<Onglet, [string, string]> = {
   jour: ['#2c2775', '#0c5545'], seances: ['#0c5545', '#123d66'], objectifs: ['#5e4516', '#2c2775'],
   bilan: ['#123d66', '#2c2775'], profil: ['#5e4516', '#35266b'],
 }
-const Aurore = ({ onglet }: { onglet: Onglet }) =>
-  <div className="aurore" aria-hidden style={{ '--halo-1': AURORES[onglet][0], '--halo-2': AURORES[onglet][1] } as React.CSSProperties} />
+// Un thème de l'Arsenal remplace ces teintes par les siennes
+const Aurore = ({ onglet, theme }: { onglet: Onglet; theme?: Cosmetique }) => {
+  const [h1, h2] = theme?.halos ?? AURORES[onglet]
+  return <div className={`aurore${theme?.anime ? ' prisme' : ''}`} aria-hidden style={{ '--halo-1': h1, '--halo-2': h2 } as React.CSSProperties} />
+}
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(MODE_DEMO ? null : undefined)
@@ -81,6 +87,24 @@ export default function App() {
     } catch { /* rien */ }
     setRoulette(true)
   }, [d, frais])
+
+  // 🎒 Arsenal (pouvoirs, talents, style) et coffres : ouverts depuis le Profil, la roulette ou les missions
+  const [ongletArsenal, setOngletArsenal] = useState<OngletArsenal | null>(null)
+  const [coffres, setCoffres] = useState(false)
+  useEffect(() => {
+    const ouvrirA = (e: Event) => setOngletArsenal((e as CustomEvent<OngletArsenal>).detail ?? 'pouvoirs')
+    const ouvrirC = () => setCoffres(true)
+    window.addEventListener(EVENEMENT_ARSENAL, ouvrirA)
+    window.addEventListener(EVENEMENT_COFFRES, ouvrirC)
+    return () => { window.removeEventListener(EVENEMENT_ARSENAL, ouvrirA); window.removeEventListener(EVENEMENT_COFFRES, ouvrirC) }
+  }, [])
+  const etatArsenal = useMemo(() => (d ? arsenal(d) : null), [d])
+  const theme = useMemo(() => (d ? style(d).theme : undefined), [d])
+  // Les couronnes lumineuses prennent les couleurs du thème
+  useEffect(() => {
+    const r = document.documentElement.style
+    ;(['--c1', '--c2', '--c3'] as const).forEach((v, i) => (theme?.couronne ? r.setProperty(v, theme.couronne[i]) : r.removeProperty(v)))
+  }, [theme])
 
   const recharger = useCallback(async () => {
     try {
@@ -192,6 +216,12 @@ export default function App() {
     try { await enregistrerObjectifVie(o) } catch (e) { setD(avant); afficher(`✗ ${(e as Error).message}`) }
   }
 
+  // Le niveau du jour où l'Arsenal arrive : les coffres de niveau comptent à partir de là (noté une seule fois)
+  useEffect(() => {
+    if (!d || !frais || !etatArsenal || d.vie_suivi.some((s) => s.id === ID_DEPART)) return
+    sauverSuiviVie(ligneDepart(etatArsenal.niveau))
+  }, [d, frais, etatArsenal])   // eslint-disable-line react-hooks/exhaustive-deps
+
   // Envoie une vraie notification de test (via le robot GitHub)
   const testerNotification = async () => {
     if (!session) throw new Error('Non connecté')
@@ -215,7 +245,7 @@ export default function App() {
 
   return (
     <>
-      <Aurore onglet={onglet} />
+      <Aurore onglet={onglet} theme={theme} />
       <div className="app">
         {erreur && <div className="badge" style={{ display: 'block', textAlign: 'center', marginBottom: 10 }}>{erreur}</div>}
         {MODE_DEMO && <div className="badge" style={{ display: 'block', textAlign: 'center', marginBottom: 10 }}>Mode démo (données locales)</div>}
@@ -233,12 +263,14 @@ export default function App() {
           </motion.div>
         </AnimatePresence>
       </div>
-      <Navigation actif={onglet} choisir={choisir} pastille={qcmFait ? [] : ['jour']} />
+      <Navigation actif={onglet} choisir={choisir} pastille={[...(qcmFait ? [] : ['jour' as const]), ...(etatArsenal?.aOuvrir.length ? ['profil' as const] : [])]} />
       <Fiche ouverte={qcmOuvert} fermer={() => setQcmOuvert(false)} titre="📝 Comment tu te sens ?" glisser={false}>
         <Qcm d={d} enregistrer={sauverJournal} />
       </Fiche>
       <AnimatePresence>{wrapped && !qcmOuvert && <Wrapped d={d} lundi={wrapped} fermer={fermerWrapped} />}</AnimatePresence>
-      <AnimatePresence>{roulette && !wrapped && !qcmOuvert && <Roulette fermer={() => setRoulette(false)} sauverSuivi={sauverSuiviVie} />}</AnimatePresence>
+      <AnimatePresence>{roulette && !wrapped && !qcmOuvert && <Roulette d={d} fermer={() => setRoulette(false)} sauverSuivi={sauverSuiviVie} />}</AnimatePresence>
+      <FicheArsenal d={d} onglet={ongletArsenal} setOnglet={setOngletArsenal} fermer={() => setOngletArsenal(null)} sauver={sauverSuiviVie} />
+      <AnimatePresence>{coffres && <OuvertureCoffres d={d} fermer={() => setCoffres(false)} sauver={sauverSuiviVie} />}</AnimatePresence>
       <AnimatePresence>
         {toast && <motion.div className="toast" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}>{toast}</motion.div>}
       </AnimatePresence>

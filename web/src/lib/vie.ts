@@ -48,15 +48,17 @@ const AUTO: Record<string, Test> = {
 
 export interface Mission {
   id: string; titre: string; emoji: string; categorie: string; auto?: string; detail?: string; montre?: string
-  niveau?: Niveau        // difficulté (missions de la roulette)
+  niveau?: Niveau        // rareté (missions de la roulette)
   roulette?: boolean     // la mission que tu as choisie à la roulette du matin
 }
-// --- Roulette du matin : 3 missions (facile, costaud, héroïque), tu en choisis une. Plus c'est dur, plus ça rapporte… et plus ça coûte si tu la rates.
-export type Niveau = 1 | 2 | 3
+// --- Roulette du matin : 3 cartes dont la rareté est tirée au sort chaque jour (souvent Normale, parfois Épique,
+// rarement Légendaire). Tu en gardes une : plus elle est rare, plus elle rapporte… et plus elle coûte si tu la rates.
+export type Niveau = 1 | 2 | 3 | 4
 export const NIVEAUX: Record<Niveau, { nom: string; etoiles: string; xp: number; rate: number; couleur: string }> = {
-  1: { nom: 'Facile', etoiles: '★', xp: 15, rate: -5, couleur: '#3ddc97' },
-  2: { nom: 'Costaud', etoiles: '★★', xp: 30, rate: -10, couleur: '#5aa9f0' },
-  3: { nom: 'Héroïque', etoiles: '★★★', xp: 60, rate: -20, couleur: '#e6c178' },
+  1: { nom: 'Normale', etoiles: '★', xp: 15, rate: -5, couleur: '#aeb4bd' },
+  2: { nom: 'Rare', etoiles: '★★', xp: 30, rate: -10, couleur: '#5aa9f0' },
+  3: { nom: 'Épique', etoiles: '★★★', xp: 60, rate: -20, couleur: '#9888f0' },
+  4: { nom: 'Légendaire', etoiles: '★★★★', xp: 100, rate: -30, couleur: '#e6c178' },
 }
 export interface MissionHebdo extends Mission { cible: number; autoCompte?: (d: Donnees, l: string) => number; montreCompte?: (d: Donnees, l: string) => number }
 
@@ -150,8 +152,16 @@ export const QUOTIDIEN_ROULETTE: Mission[] = [
   { id: 'anglais-oral', titre: '5 min en anglais à voix haute sur l\'actu des marchés (enregistré)', emoji: '🎙️', categorie: 'Carrière', niveau: 3 },
   { id: 'inconnu', titre: 'Engager la conversation avec un inconnu', emoji: '🤝', categorie: 'Social', niveau: 3 },
   { id: 'echecs3', titre: '3 parties d\'échecs classées, chacune analysée', emoji: '🏆', categorie: 'Esprit', niveau: 3 },
+  // Légendaires : rares, longues, et elles comptent
+  { id: 'l-matin', titre: 'Matin de légende : debout avant 7 h, sport et douche froide avant 9 h', emoji: '🌄', categorie: 'Sport', niveau: 4 },
+  { id: 'l-deepwork', titre: '3 h de deep work sur un projet, téléphone éteint', emoji: '🧠', categorie: 'Carrière', niveau: 4 },
+  { id: 'l-ascete', titre: 'Zéro écran loisir, zéro sucre, au lit avant minuit', emoji: '🗿', categorie: 'Mental', niveau: 4 },
+  { id: 'l-skill', titre: '45 min de skill work en plus du plan (OAH, planche, équilibres)', emoji: '🤸', categorie: 'Sport', niveau: 4 },
+  { id: 'l-echecs', titre: '5 parties d\'échecs classées analysées et 20 puzzles', emoji: '👑', categorie: 'Esprit', niveau: 4 },
+  { id: 'l-pitch', titre: 'Présenter ton projet quant en anglais (5 min, enregistré), puis te réécouter', emoji: '🎤', categorie: 'Carrière', niveau: 4 },
+  { id: 'l-sortie', titre: 'Organiser une sortie avec des amis aujourd\'hui', emoji: '🥂', categorie: 'Social', niveau: 4 },
 ]
-// Difficulté des missions qui existaient déjà (2 = costaud par défaut)
+// Rareté des missions qui existaient déjà (2 = rare par défaut)
 const NIVEAU_DE: Record<string, Niveau> = {
   eau: 1, poignets: 1, gratitude: 1, ranger: 1, proche: 1, lumiere: 1, compliment: 1, legumes: 1, proteines: 1, demain: 1, emotion: 1, podcast: 1,
   froid: 3, inconfort: 3, sucre: 3,
@@ -280,23 +290,48 @@ export const DEBUT_ROULETTE = '2026-12-09'
 export const MISSION_ROULETTE: Mission = { id: 'roulette', titre: 'Tourner la roulette et choisir ta mission', emoji: '🎰', categorie: 'Perso', auto: 'roulette', detail: 'ouvre l\'app pour la lancer' }
 const tiresDuJour = (j: string) => tirage([...QUOTIDIEN, ...QUOTIDIEN_PROFIL], indexJour(j), 2, 43)
 const POOL_ROULETTE = [...QUOTIDIEN, ...QUOTIDIEN_PROFIL, ...QUOTIDIEN_ROULETTE].filter((m) => !m.auto)
-/** Les 3 missions proposées à la roulette ce jour-là (une par difficulté), les mêmes sur tous tes appareils */
-export function optionsRoulette(j: string): Mission[] {
+// --- Pouvoirs et talents (achetés ou gagnés dans l'Arsenal, voir lib/arsenal.ts) : ce qu'ils changent aux missions.
+// Un pouvoir utilisé = une ligne pv_<jour>_<pouvoir>_<n> ; un talent = une ligne talent_<id> (valeur = rang).
+export const idPouvoir = (j: string, p: string, k: number) => `pv_${j}_${p}_${k}`
+export const usagesPouvoir = (d: Donnees, j: string, p: string) => d.vie_suivi.filter((s) => s.id.startsWith(`pv_${j}_${p}_`)).length
+export const pouvoirActif = (d: Donnees, j: string, p: string) => usagesPouvoir(d, j, p) > 0
+export const rangTalent = (d: Donnees, t: string) => d.vie_suivi.find((s) => s.id === `talent_${t}`)?.valeur ?? 0
+const jourSemaine = (j: string) => new Date(j + 'T12:00').getDay()
+/** Pas de perte d'XP ce jour-là (🛡️ bouclier, ou talent Inébranlable le dimanche) */
+export const protegeLe = (d: Donnees, j: string) => pouvoirActif(d, j, 'bouclier') || (rangTalent(d, 'roc') > 0 && jourSemaine(j) === 0)
+/** 3 cartes, ou 4 (🃏 carte bonus, ou talent Main pleine le week-end) */
+export const nbCartes = (d: Donnees, j: string) => 3 + (pouvoirActif(d, j, 'carte') || (rangTalent(d, 'main') > 0 && [0, 6].includes(jourSemaine(j))) ? 1 : 0)
+/** Chances (en %) de chaque rareté : Normale, Rare, Épique, Légendaire (le talent Œil du joueur les améliore) */
+export function chancesRoulette(d?: Donnees) {
+  const r = d ? rangTalent(d, 'oeil') : 0
+  return [55 - 4 * r, 30, 12 + 3 * r, 3 + r]
+}
+
+/** Les cartes de la roulette ce jour-là : la rareté de chaque carte est tirée au sort (mêmes cartes sur tous tes appareils).
+ *  Chaque 🔄 relance tire une nouvelle main. Sans tes données (d) : la main de base, à 3 cartes. */
+export function optionsRoulette(j: string, d?: Donnees): Mission[] {
   const pris = new Set(tiresDuJour(j).map((m) => m.id))
-  // Chaque difficulté fait le tour de sa liste avant de répéter une mission
-  return ([1, 2, 3] as Niveau[]).map((n) => {
-    const pool = POOL_ROULETTE.filter((m) => niveauDe(m) === n), idx = indexJour(j)
+  const idx = indexJour(j), relances = d ? usagesPouvoir(d, j, 'relance') : 0
+  const hasard = aleatoire(idx * 7919 + relances * 104729 + 61)
+  const chances = chancesRoulette(d), total = chances.reduce((a, b) => a + b, 0)
+  return Array.from({ length: d ? nbCartes(d, j) : 3 }, (_, c) => {
+    let x = hasard() * total, n = 1
+    while (n < 4 && x >= chances[n - 1]) { x -= chances[n - 1]; n++ }
+    // Dans sa rareté, chaque carte fait le tour de la liste avant de répéter une mission
+    const pool = POOL_ROULETTE.filter((m) => niveauDe(m) === n)
     const l = melanger(pool, Math.floor(idx / pool.length) * 7919 + 61 + n)
-    const m = Array.from({ length: l.length }, (_, k) => l[(idx % l.length + k) % l.length]).find((x) => !pris.has(x.id)) ?? l[idx % l.length]
-    return { ...m, niveau: n }
+    const depart = idx + c * 5 + relances * 3
+    const m = Array.from({ length: l.length }, (_, k) => l[(depart + k) % l.length]).find((y) => !pris.has(y.id)) ?? l[depart % l.length]
+    pris.add(m.id)
+    return { ...m, niveau: n as Niveau }
   })
 }
 export const idRoulette = (j: string) => `roulette_${j}`
-/** La mission choisie à la roulette ce jour-là (null si pas encore tournée) */
+/** La mission choisie à la roulette ce jour-là (null si pas encore tournée). Sa rareté est gardée avec le choix (valeur). */
 export function choixRoulette(d: Donnees, j: string): Mission | null {
   const s = d.vie_suivi.find((x) => x.id === idRoulette(j))
-  const m = s ? optionsRoulette(j).find((x) => x.id === s.objectif_id) : undefined
-  return m ? { ...m, roulette: true } : null
+  const m = s ? TOUTES_MISSIONS.find((x) => x.id === s.objectif_id) : undefined
+  return m ? { ...m, niveau: (s!.valeur >= 1 && s!.valeur <= 4 ? s!.valeur : niveauDe(m)) as Niveau, roulette: true } : null
 }
 /** Les missions du jour. Sans tes données (d), la mission de la roulette reste « à tourner » */
 export const missionsDuJour = (j: string, d?: Donnees): Mission[] =>
@@ -309,8 +344,8 @@ export const missionsDeLaSemaine = (l: string): MissionHebdo[] =>
     : tirage(HEBDO, Math.floor(indexJour(l) / 7), 3, 23))]
 /** Toutes les missions qui peuvent tomber (pour retrouver une mission par son id) */
 export const TOUTES_MISSIONS: Mission[] = [...QUOTIDIEN_FIXE, MISSION_TODO, MISSION_ROULETTE, ...QUOTIDIEN, ...QUOTIDIEN_PROFIL, ...QUOTIDIEN_ROULETTE]
-/** Une mission qu'on peut cocher ce jour-là (y compris les 3 de la roulette) */
-export const missionCochable = (j: string, id: string) => [...missionsDuJour(j), ...(j >= DEBUT_ROULETTE ? optionsRoulette(j) : [])].find((m) => m.id === id && !m.auto)
+/** Une mission qu'on peut cocher ce jour-là (y compris toutes celles que la roulette peut donner, relances comprises) */
+export const missionCochable = (j: string, id: string) => [...missionsDuJour(j), ...(j >= DEBUT_ROULETTE ? POOL_ROULETTE : [])].find((m) => m.id === id && !m.auto)
 export const defiDuMois = (j: string): Projet => tirage(MOIS_PROJETS, +j.slice(0, 4) * 12 + +j.slice(5, 7), 1, 37)[0]
 export const queteDeSaison = (j: string): Projet => clePeriodeSaison(j) >= DEBUT_SAISON_V2
   ? tirage(SAISON_PROJETS_V2, +j.slice(0, 4) * 4 + Math.floor((+j.slice(5, 7) - 1) / 3), 1, 59)[0]
@@ -355,10 +390,25 @@ export function etapesFaitesPerso(d: Donnees, o: ObjectifVie) {
   return etapesFaites(d, cleObjectif(o), e.length).map((x, i) => x ?? e[i].ancienne)
 }
 
+/** XP d'une mission réussie (la mission de la roulette vaut selon sa rareté, ⚡ double XP et talent L'élu compris) */
+export function xpMission(m: Mission, d?: Donnees, j?: string) {
+  if (!m.roulette) return XP_VIE.mission
+  let xp = NIVEAUX[niveauDe(m)].xp
+  if (d && j) { if (rangTalent(d, 'elu')) xp = Math.round(xp * 1.25); if (pouvoirActif(d, j, 'double')) xp *= 2 }
+  return xp
+}
+/** XP perdus si la mission est ratée (🛡️ bouclier et talent Peau dure compris) */
+export function rateMission(m: Mission, d?: Donnees, j?: string) {
+  const base = m.roulette ? -NIVEAUX[niveauDe(m)].rate : -XP_VIE.rateJour
+  if (!d || !j) return base
+  return protegeLe(d, j) ? 0 : Math.round(base * (1 - 0.15 * rangTalent(d, 'peau')))
+}
+/** XP perdus par mission de la semaine ratée (talent Second souffle compris) */
+const rateHebdo = (d: Donnees) => Math.round(-XP_VIE.rateHebdo * (1 - 0.25 * rangTalent(d, 'souffle')))
+/** 🧊 La série tient ce jour-là malgré une journée ratée (pouvoir Gel) */
+export const geleLe = (d: Donnees, j: string) => pouvoirActif(d, j, 'gel')
+
 /** Part des missions du jour faites */
-/** XP d'une mission réussie / perdus si ratée (la mission de la roulette vaut selon sa difficulté) */
-export const xpMission = (m: Mission) => (m.roulette ? NIVEAUX[niveauDe(m)].xp : XP_VIE.mission)
-export const rateMission = (m: Mission) => (m.roulette ? -NIVEAUX[niveauDe(m)].rate : -XP_VIE.rateJour)
 
 export function scoreJour(d: Donnees, j: string): number {
   const ms = missionsDuJour(j, d)
@@ -371,15 +421,21 @@ export const XP_VIE = { tache: 15, mission: 10, journeeParfaite: 25, rateJour: -
 export function statsVie(d: Donnees) {
   const auj = aujourdhui()
   let gagne = 0, perdu = 0, faites = 0, ratees = 0, parfaites = 0, serie = 0, meilleure = 0, hebdos = 0, semainesParfaites = 0
+  const sangFroid = rangTalent(d, 'gelnat') > 0, moisSauves = new Set<string>()
   for (let j = DEBUT; j <= auj; j = decaler(j, 1)) {
     const ms = missionsDuJour(j, d)
     const etats = ms.map((m) => faite(d, m, j))
     const n = etats.filter(Boolean).length
-    faites += n; gagne += ms.reduce((t, m, i) => t + (etats[i] ? xpMission(m) : 0), 0)
+    faites += n; gagne += ms.reduce((t, m, i) => t + (etats[i] ? xpMission(m, d, j) : 0), 0)
     const passe = j < auj
     const manquees = passe ? etats.filter((e) => e === false).length : 0
-    ratees += manquees; perdu += passe ? ms.reduce((t, m, i) => t + (etats[i] === false ? rateMission(m) : 0), 0) : 0
-    if (n === ms.length) { parfaites++; gagne += XP_VIE.journeeParfaite; serie++ } else if (passe) serie = 0
+    ratees += manquees; perdu += passe ? ms.reduce((t, m, i) => t + (etats[i] === false ? rateMission(m, d, j) : 0), 0) : 0
+    if (n === ms.length) { parfaites++; gagne += XP_VIE.journeeParfaite; serie++ }
+    else if (passe) {
+      // 🧊 Gel, ou talent Sang-froid (une journée ratée par mois) : la série tient
+      if (geleLe(d, j)) { /* gelée */ } else if (sangFroid && serie > 0 && !moisSauves.has(j.slice(0, 7))) moisSauves.add(j.slice(0, 7))
+      else serie = 0
+    }
     meilleure = Math.max(meilleure, serie)
   }
   for (let l = lundi(DEBUT); l <= lundi(auj); l = decaler(l, 7)) {
@@ -387,7 +443,7 @@ export function statsVie(d: Donnees) {
     const ok = ms.filter((m) => compteHebdo(d, m, l) >= m.cible).length
     hebdos += ok; gagne += ok * XP_VIE.hebdo
     if (ok === ms.length) { semainesParfaites++; gagne += XP_VIE.semaineParfaite }
-    if (l < lundi(auj)) perdu += (ms.length - ok) * -XP_VIE.rateHebdo
+    if (l < lundi(auj)) perdu += (ms.length - ok) * rateHebdo(d)
   }
   let etapes = 0, projets = 0
   const vus = new Set<string>()
@@ -423,8 +479,8 @@ export function historiqueJours(d: Donnees) {
   for (let j = DEBUT; j <= auj; j = decaler(j, 1)) {
     const ms = missionsDuJour(j, d), etats = ms.map((m) => faite(d, m, j))
     const n = etats.filter(Boolean).length
-    const perte = j < auj ? ms.reduce((t, m, i) => t + (etats[i] === false ? rateMission(m) : 0), 0) : 0
-    res.push({ jour: j, score: n / ms.length, gain: ms.reduce((t, m, i) => t + (etats[i] ? xpMission(m) : 0), 0) + (n === ms.length ? XP_VIE.journeeParfaite : 0), perte })
+    const perte = j < auj ? ms.reduce((t, m, i) => t + (etats[i] === false ? rateMission(m, d, j) : 0), 0) : 0
+    res.push({ jour: j, score: n / ms.length, gain: ms.reduce((t, m, i) => t + (etats[i] ? xpMission(m, d, j) : 0), 0) + (n === ms.length ? XP_VIE.journeeParfaite : 0), perte })
   }
   return res
 }
@@ -438,7 +494,7 @@ export function historiqueSemaines(d: Donnees) {
     let gain = sem.reduce((t, x) => t + x.gain, 0), perte = sem.reduce((t, x) => t + x.perte, 0)
     const ms = missionsDeLaSemaine(l), ok = ms.filter((m) => compteHebdo(d, m, l) >= m.cible).length
     gain += ok * XP_VIE.hebdo + (ok === ms.length ? XP_VIE.semaineParfaite : 0)
-    if (l < lundi(auj)) perte += (ms.length - ok) * -XP_VIE.rateHebdo
+    if (l < lundi(auj)) perte += (ms.length - ok) * rateHebdo(d)
     gain += d.vie_suivi.filter((s) => s.id.startsWith('e_') && s.valeur > 0 && s.jour >= l && s.jour < fin)
       .reduce((t, s) => t + (s.objectif_id.startsWith('saison_') ? XP_VIE.etapeSaison : XP_VIE.etapeMois), 0)
     gain += d.vie_suivi.filter((s) => s.id.startsWith('t_') && s.valeur > 0 && s.jour >= l && s.jour < fin).length * XP_VIE.tache
