@@ -115,3 +115,69 @@ export function rangGlobal(l: Carac[]) {
   const prochain = seuils[i + 1] ?? null
   return { indice, rang: NIVEAUX_TROPHEE[i], prochain, suivant: NIVEAUX_TROPHEE[i + 1] ?? null }
 }
+
+/* =========================================================================== */
+/**
+ * 🎯 Objectifs proposés d'après ton radar : pour tes caractéristiques les plus faibles, un objectif
+ * d'un mois taillé sur tes chiffres actuels (assez dur pour faire monter la note, pas impossible).
+ * « cle » : un bout du titre qui ne change pas, pour savoir si tu l'as déjà adopté.
+ */
+export interface ObjectifRadar { carac: Carac; cle: string; titre: string; emoji: string; categorie: string; etapes: string[]; pourquoi: string }
+type Modele = Omit<ObjectifRadar, 'carac' | 'pourquoi'>
+
+const arrondir5 = (x: number) => Math.max(5, Math.round(x / 5) * 5)
+const paliers = (cible: number, n: number, unite: string) =>
+  Array.from({ length: n }, (_, i) => `${Math.round((cible * (i + 1)) / n)} ${unite}${i === n - 1 ? ' : objectif atteint' : ''}`)
+
+function modeles(c: Carac, d: Donnees, fin: string): Modele[] {
+  const debut = decaler(fin, -FENETRE)
+  const dans = (j: string) => j > debut && j <= fin
+  switch (c.id) {
+    case 'force': {
+      const seances = new Set(d.seances.filter((s) => dans(s.jour)).map((s) => s.jour)).size
+      const cible = Math.min(16, Math.max(8, seances + 4))
+      return [
+        { cle: 'séances en 4 semaines', emoji: '💪', titre: `${cible} séances en 4 semaines`, categorie: 'Sport', etapes: paliers(cible, 4, 'séances') },
+        { cle: 'Battre 3 records', emoji: '🏆', titre: 'Battre 3 records ce mois-ci', categorie: 'Sport',
+          etapes: ['Choisir les 3 exercices à attaquer', 'Premier record battu', 'Deuxième record battu', 'Troisième record battu'] },
+      ]
+    }
+    case 'endurance': {
+      const km = d.activites.filter((a) => a.type.includes('running') && dans(a.jour)).reduce((t, a) => t + (a.distance_km ?? 0), 0)
+      const cible = Math.min(120, Math.max(20, arrondir5(km * 1.3)))
+      return [
+        { cle: 'km en 4 semaines', emoji: '🏃', titre: `Courir ${cible} km en 4 semaines`, categorie: 'Sport', etapes: paliers(cible, 4, 'km') },
+        { cle: 'séances de fractionné', emoji: '🫁', titre: 'Booster ta VO2max : 8 séances de fractionné', categorie: 'Sport', etapes: paliers(8, 4, 'fractionnés') },
+      ]
+    }
+    case 'recup': return [
+      { cle: 'nuits de 7 h 30', emoji: '🌙', titre: '20 nuits de 7 h 30 ou plus ce mois-ci', categorie: 'Sommeil', etapes: paliers(20, 4, 'nuits') },
+      { cle: 'Coucher à heure fixe', emoji: '🛏️', titre: 'Coucher à heure fixe pendant 3 semaines', categorie: 'Sommeil',
+        etapes: ['Choisir ton heure de coucher (et une alarme « au lit »)', '1re semaine tenue', '2e semaine tenue', '3e semaine tenue'] },
+    ]
+    case 'discipline': return [
+      { cle: 'matins de QCM', emoji: '📝', titre: '21 matins de QCM d\'affilée', categorie: 'Mental', etapes: ['7 jours d\'affilée', '14 jours d\'affilée', '21 jours d\'affilée : objectif atteint'] },
+      { cle: 'journées parfaites ce mois', emoji: '✅', titre: '10 journées parfaites ce mois-ci', categorie: 'Mental', etapes: paliers(10, 4, 'journées parfaites') },
+    ]
+    case 'ambition': return [
+      { cle: 'Boucler un vrai projet', emoji: '🚀', titre: 'Boucler un vrai projet en 4 semaines', categorie: 'Perso',
+        etapes: ['Choisir le projet et l\'écrire en une phrase', 'Le découper en étapes dans ta to-do', 'En faire la moitié', 'Le terminer'] },
+      { cle: 'tâches de ta to-do en 4 semaines', emoji: '📋', titre: '20 tâches de ta to-do en 4 semaines', categorie: 'Perso', etapes: paliers(20, 4, 'tâches') },
+    ]
+    case 'vitalite': return [
+      { cle: '10 000 pas par jour', emoji: '👣', titre: '10 000 pas par jour pendant 3 semaines', categorie: 'Santé', etapes: ['1re semaine à 10 000 pas/jour', '2e semaine', '3e semaine : objectif atteint'] },
+      { cle: 'min d\'activité par semaine', emoji: '⚡', titre: '150 min d\'activité par semaine, 4 semaines de suite', categorie: 'Santé', etapes: paliers(4, 4, 'semaines à 150 min') },
+    ]
+  }
+}
+
+/** Jusqu'à 3 objectifs pour tes caractéristiques les plus faibles (pas celles déjà à 85 ou plus, ni celles sans données de la montre) */
+export function objectifsRadar(d: Donnees, actuel = caracteristiques(d), fin = aujourdhui()): ObjectifRadar[] {
+  const pris = (d.vie_objectifs ?? []).filter((o) => (o.type === 'moyen' || o.type === 'long') && !o.archive).map((o) => o.titre)
+  return [...actuel].filter((c) => c.valeur < 85 && c.detail !== SANS_MONTRE).sort((a, b) => a.valeur - b.valeur).slice(0, 3).flatMap((c) => {
+    const m = modeles(c, d, fin).find((x) => !pris.some((t) => t.includes(x.cle)))
+    if (!m) return []
+    const vise = Math.min(100, c.valeur + (c.valeur < 40 ? 25 : 15))
+    return [{ ...m, carac: c, pourquoi: `${c.emoji} ${c.nom} à ${c.valeur}/100 : de quoi viser ${vise}` }]
+  })
+}

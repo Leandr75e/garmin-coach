@@ -30,7 +30,8 @@ export function lireDeblocages(enLigne: { id: string; jour: string }[] = []): De
 export interface Nouveaute { id: string; emoji: string; titre: string; sous: string; couleur: string; rang: number }   // rang : plus haut = plus prestigieux
 
 /** Enregistre les nouveaux déblocages et renvoie ce qui est nouveau (vide la toute première fois) */
-export function noterDeblocages(badges: Badge[], trophees: Trophee[], couleurBadge: (b: Badge) => string, enLigne: { id: string; jour: string }[] = [], cols: EtatCollection[] = []):
+export function noterDeblocages(badges: Badge[], trophees: Trophee[], couleurBadge: (b: Badge) => string, enLigne: { id: string; jour: string }[] = [], cols: EtatCollection[] = [],
+  autres: { cle: string; n: Nouveaute }[] = []):
   { dates: Deblocages; nouveautes: Nouveaute[]; aEnvoyer: { id: string; jour: string }[] } {
   const avant = lireDeblocages(enLigne)
   const dates: Deblocages = { ...(avant ?? {}) }
@@ -50,6 +51,8 @@ export function noterDeblocages(badges: Badge[], trophees: Trophee[], couleurBad
   }
   for (const c of cols.filter((x) => x.complete))
     ajouter(`c:${c.id}`, { id: `col-${c.id}`, emoji: c.emoji, titre: `Collection ${c.nom}`, sous: `Complète · titre « ${c.titre} » débloqué · +${c.xp} XP`, couleur: c.couleur, rang: 8 })
+  // Le reste : succès cachés (s:…), styles débloqués (u:…)
+  for (const x of autres) ajouter(x.cle, x.n)
   try { localStorage.setItem(CLE, JSON.stringify(dates)) } catch { /* plein */ }
   // Si un trophée a pris plusieurs paliers d'un coup, on ne fête que le plus haut
   const parTrophee = new Map<string, Nouveaute>()

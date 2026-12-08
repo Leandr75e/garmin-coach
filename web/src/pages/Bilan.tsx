@@ -11,6 +11,7 @@ import type { Donnees } from '../lib/types'
 
 import { besoinSommeil } from '../lib/sommeil'
 import { detteSommeil } from '../lib/direct'
+import { moisDuRecap, nomMois } from '../lib/recap'
 
 const moyenne = (l: (number | null | undefined)[]) => {
   const v = l.filter((x): x is number => x != null && !Number.isNaN(x))
@@ -24,11 +25,13 @@ const ecart = (a: number | null, b: number | null, suffixe = '') => {
 
 export type VueBilan = 'semaine' | 'decouvertes' | 'tendances' | 'monde'
 
-export function Bilan({ d, vue, setVue, ouvrirWrapped }: { d: Donnees; vue: VueBilan; setVue: (v: VueBilan) => void; ouvrirWrapped?: (lundi: string) => void }) {
+export function Bilan({ d, vue, setVue, ouvrirWrapped, ouvrirRecap }: { d: Donnees; vue: VueBilan; setVue: (v: VueBilan) => void; ouvrirWrapped?: (lundi: string) => void; ouvrirRecap?: (mois: string) => void }) {
   const lundiActuel = lundi(aujourdhui())
   const [decalage, setDecalage] = useState(0)        // 0 = cette semaine, 1 = la précédente...
   const [periode, setPeriode] = useState(30)
   const d1 = decaler(lundiActuel, -7 * decalage), d2 = decaler(d1, 7), p1 = decaler(d1, -7)
+  // Le récap du mois de la semaine affichée (le mois précédent si on regarde la semaine en cours)
+  const moisRecap = decalage === 0 ? moisDuRecap() : d1.slice(0, 7)
   const dans = <T extends { jour: string }>(l: T[], a: string, b: string) => l.filter((x) => x.jour >= a && x.jour < b)
 
   const rec = dans(d.recup, d1, d2), recP = dans(d.recup, p1, d1)
@@ -92,6 +95,13 @@ export function Bilan({ d, vue, setVue, ouvrirWrapped }: { d: Donnees; vue: VueB
             style={{ width: '100%', marginTop: 10, padding: '14px 16px', borderRadius: 18, color: '#fff', fontWeight: 600, fontSize: 15, textAlign: 'left',
               background: 'linear-gradient(120deg, #e6c17818, #9888f014 60%, transparent), var(--card)', border: '1px solid #e6c17833', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span>🎬 Voir cette semaine en Wrapped</span><span>›</span>
+          </motion.button>
+        )}
+        {ouvrirRecap && (
+          <motion.button whileTap={{ scale: 0.97 }} onClick={() => { vibrer(); ouvrirRecap(moisRecap) }}
+            style={{ width: '100%', marginTop: 8, padding: '14px 16px', borderRadius: 18, color: '#fff', fontWeight: 600, fontSize: 15, textAlign: 'left',
+              background: 'linear-gradient(120deg, #ff7ad914, #f0a35e14 60%, transparent), var(--card)', border: '1px solid #f0a35e33', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span>📆 Le récap de {nomMois(moisRecap)}</span><span>›</span>
           </motion.button>
         )}
         <div className="section-title">Récupération</div>

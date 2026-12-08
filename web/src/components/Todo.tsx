@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Anneau } from './Anneau'
 import { Fiche } from './Fiche'
@@ -9,6 +9,8 @@ import {
   analyserListe, cibles, cocherTache, creerDepuis, echeancePour, echeanceType, type Proposition, HORIZONS, idees, lienTexte, nouvelleTache, nouvelObjectif, taches, type Cible, type Horizon, type Lien, type Tache,
 } from '../lib/todo'
 import { vibrer } from '../lib/vibrer'
+import { objectifsRadar } from '../lib/caracteristiques'
+import { ObjectifsRadar } from './ObjectifsRadar'
 
 export interface ActionsVie {
   sauverSuivi: (s: SuiviVie) => Promise<void>
@@ -301,6 +303,7 @@ function FicheNouvelObjectif({ d, type, ouverte, fermer, actions }: { d: Donnees
   const [categorie, setCategorie] = useState('Perso')
   const [etapes, setEtapes] = useState('')
   const creer = async (o: ObjectifVie) => { vibrer([10, 30, 10]); await actions.sauverObjectif(o); setTitre(''); setEtapes(''); fermer() }
+  const radar = useMemo(() => (ouverte && type === 'moyen' ? objectifsRadar(d) : []), [ouverte, type, d])
   return (
     <Fiche ouverte={ouverte} fermer={fermer} titre={type === 'moyen' ? 'Objectif à moyen terme' : 'Objectif à long terme'}>
       <div className="seg" style={{ display: 'flex', marginBottom: 14 }}>
@@ -311,6 +314,11 @@ function FicheNouvelObjectif({ d, type, ouverte, fermer, actions }: { d: Donnees
       {onglet === 'idees' ? (
         <div>
           <p className="small muted" style={{ marginTop: 0 }}>Des objectifs proposés par l'app (dont certains taillés pour ton profil). Adopte-en un : ses étapes arrivent prêtes, et tu peux les envoyer dans ta to-do.</p>
+          {radar.length > 0 && <>
+            <div className="small" style={{ fontWeight: 600, margin: '4px 0 2px', color: 'var(--accent)' }}>🕸️ Pour tes points faibles (ta fiche de personnage)</div>
+            <div style={{ marginBottom: 10 }}><ObjectifsRadar liste={radar} adopter={creer} /></div>
+            <div className="small" style={{ fontWeight: 600, margin: '4px 0 2px' }}>💡 Autres idées</div>
+          </>}
           {idees(d, jour, type).map((p) => (
             <div key={p.id} className="row" style={{ padding: '10px 0', borderTop: '1px solid var(--line)', gap: 10 }}>
               <div style={{ minWidth: 0 }}>

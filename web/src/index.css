@@ -83,7 +83,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .app { max-width: 520px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 104px); }
 .page-title { font-size: 30px; font-weight: var(--titre-poids, 200); letter-spacing: var(--titre-espace, -0.02em); margin: 4px 0 2px;
   font-family: var(--police-titre); font-style: var(--titre-style, normal); text-transform: var(--titre-casse, none); width: fit-content; max-width: 100%; padding-right: .08em;
-  background: var(--titre-fond, none) 0 0 / var(--titre-fond-taille, 100% 100%); -webkit-background-clip: text; background-clip: text; color: var(--titre-couleur); animation: var(--titre-anim, none); }
+  background: var(--titre-fond, none) 0 0 / var(--titre-fond-taille, 100% 100%); -webkit-background-clip: text; background-clip: text; color: var(--titre-couleur); animation: var(--titre-anim, none); text-shadow: var(--titre-ombre, none); }
 .page-sub { color: var(--muted); font-size: 14px; margin-bottom: 18px; }
 .page-sub::first-letter, .cap::first-letter { text-transform: uppercase; }
 .section-title { font-size: 11px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--section-couleur, var(--muted)); margin: 28px 4px 10px; }
@@ -173,7 +173,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
    ========================================================================== */
 [data-theme] { --card-fond: initial; --card-bord: initial; --card-ombre: initial; --btn-fond: initial; --btn-texte: initial; --btn-reflet: initial;
   --police-titre: initial; --police-chiffres: initial; --titre-poids: initial; --titre-casse: initial; --titre-espace: initial; --titre-style: initial;
-  --titre-fond: initial; --titre-fond-taille: initial; --titre-couleur: initial; --titre-anim: initial;
+  --titre-fond: initial; --titre-fond-taille: initial; --titre-couleur: initial; --titre-anim: initial; --titre-ombre: initial;
   --section-couleur: initial; --section-glyphe: initial; --nav-fond: initial; --feuille: initial; --dim: initial; }
 [data-theme="aurore"] { --bg: #030405; --card: rgba(255, 255, 255, .028); --card-2: rgba(255, 255, 255, .05); --line: rgba(255, 255, 255, .07);
   --line-2: rgba(255, 255, 255, .12); --text: #e9ebef; --muted: #7c828d; --accent: #3ddc97; --accent-2: #4fc7c0; --radius: 20px; }
@@ -326,6 +326,117 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
   -webkit-mask: radial-gradient(ellipse 90% 70% at 50% 30%, #000, transparent 80%); mask: radial-gradient(ellipse 90% 70% at 50% 30%, #000, transparent 80%); }
 .decor[data-theme="prisme"]::before { inset: -40%; filter: blur(50px); opacity: .55; animation: tourne 28s linear infinite;
   background: conic-gradient(from 0deg, #ff7ad955, transparent 20%, #5aa9f055 35%, transparent 50%, #8fdc6a44 65%, transparent 78%, #ffd86b44 90%, #ff7ad955); }
+
+/* ---- Thèmes à débloquer (succès cachés, niveau, collections) ---- */
+
+/* 🌄 Aube (succès caché) : pastel pêche et lavande, un soleil qui se lève à l'horizon */
+[data-theme="aube"] { --bg: #0c0710; --card: rgba(255, 179, 138, .04); --card-2: rgba(255, 179, 138, .07); --line: rgba(255, 200, 170, .1);
+  --line-2: rgba(255, 200, 170, .17); --text: #fbeef0; --muted: #a8909c; --dim: #76626e; --accent: #ffb38a; --accent-2: #c9a0ff; --radius: 22px;
+  --btn-texte: #2a0e12; --nav-fond: rgba(20, 11, 20, .78); --feuille: rgba(20, 12, 22, .95);
+  --card-fond: linear-gradient(170deg, rgba(255, 179, 138, .06), rgba(201, 160, 255, .03) 70%);
+  --police-titre: "Avenir Next", Avenir, "Segoe UI", Inter, sans-serif; --titre-poids: 300; --titre-espace: .02em;
+  --titre-fond: linear-gradient(90deg, #ffe2cf, #ffb38a 45%, #c9a0ff); --titre-couleur: transparent;
+  --section-couleur: #d49a8c; --section-glyphe: "◐  "; }
+
+/* ❄️ Givre (niveau 10) : cristallin, angles fins, titres en capitales espacées, neige qui tombe */
+[data-theme="givre"] { --bg: #03070b; --card: rgba(191, 233, 255, .035); --card-2: rgba(191, 233, 255, .06); --line: rgba(200, 235, 255, .11);
+  --line-2: rgba(200, 235, 255, .2); --text: #eef8ff; --muted: #8299aa; --dim: #56697a; --accent: #bfe9ff; --accent-2: #7cc4f2; --radius: 8px;
+  --btn-texte: #04131f; --nav-fond: rgba(6, 13, 20, .78); --feuille: rgba(7, 14, 21, .95);
+  --card-ombre: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 0 18px -10px rgba(191, 233, 255, .5);
+  --police-titre: "Avenir Next", Avenir, "Segoe UI", Inter, sans-serif; --titre-poids: 200; --titre-casse: uppercase; --titre-espace: .16em;
+  --titre-fond: linear-gradient(90deg, #ffffff, #bfe9ff 50%, #7cc4f2); --titre-couleur: transparent;
+  --section-couleur: #8fc0dc; --section-glyphe: "❄\FE0E  "; }
+
+/* 🌊 Abysse (une collection complète) : grand fond, lueurs bioluminescentes qui montent */
+[data-theme="abysse"] { --bg: #010409; --card: rgba(47, 245, 208, .03); --card-2: rgba(47, 245, 208, .055); --line: rgba(80, 240, 220, .09);
+  --line-2: rgba(80, 240, 220, .16); --text: #e4fbf7; --muted: #6f9490; --dim: #48635f; --accent: #2ff5d0; --accent-2: #3f8cff; --radius: 24px;
+  --btn-texte: #021512; --nav-fond: rgba(2, 10, 14, .8); --feuille: rgba(3, 11, 15, .95);
+  --card-ombre: 0 0 24px -16px #2ff5d088;
+  --police-titre: "Avenir Next", Avenir, "Segoe UI", Inter, sans-serif; --titre-poids: 300; --titre-espace: .03em;
+  --titre-fond: linear-gradient(90deg, #d8fff7, #2ff5d0 50%, #3f8cff); --titre-couleur: transparent;
+  --section-couleur: #4fbfae; --section-glyphe: "◉  "; }
+
+/* 🌆 Néon (succès caché) : rétro-futur, bordures néon, titres qui grésillent, sol quadrillé qui défile */
+[data-theme="neon"] { --bg: #06020a; --card: rgba(255, 61, 242, .03); --card-2: rgba(255, 61, 242, .06); --line: rgba(255, 61, 242, .14);
+  --line-2: rgba(51, 225, 255, .25); --text: #fbeaff; --muted: #9a85a8; --dim: #6a5878; --accent: #ff3df2; --accent-2: #33e1ff; --radius: 4px;
+  --btn-texte: #1a0418; --nav-fond: rgba(12, 4, 16, .82); --feuille: rgba(12, 5, 18, .96);
+  --card-bord: rgba(255, 61, 242, .3); --card-ombre: 0 0 14px -4px rgba(255, 61, 242, .35), inset 0 0 14px -8px rgba(51, 225, 255, .45);
+  --police-titre: "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", Inter, sans-serif; --titre-poids: 700; --titre-casse: uppercase; --titre-espace: .06em;
+  --police-chiffres: "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", Inter, sans-serif;
+  --titre-couleur: #ffe3fc; --titre-ombre: 0 0 6px #ff3df2, 0 0 18px #ff3df2aa, 0 0 34px #33e1ff66; --titre-anim: gresille 5s steps(1) infinite;
+  --section-couleur: #33e1ff; --section-glyphe: "▶  "; }
+@keyframes gresille { 0%, 91%, 95%, 100% { opacity: 1; } 92%, 94% { opacity: .55; } }
+
+/* 🌑 Éclipse (Mythique, succès caché) : noir absolu, une éclipse et sa couronne d'or, titres gravés */
+[data-theme="eclipse"] { --bg: #000000; --card: rgba(255, 233, 176, .03); --card-2: rgba(255, 233, 176, .055); --line: rgba(255, 220, 150, .1);
+  --line-2: rgba(255, 220, 150, .18); --text: #fbf5e8; --muted: #9a907c; --dim: #6a6252; --accent: #ffe9b0; --accent-2: #ff8a3d; --radius: 18px;
+  --btn-texte: #1f1204; --btn-reflet: reflet-btn 4s ease-in-out infinite; --nav-fond: rgba(4, 3, 2, .84); --feuille: rgba(6, 5, 3, .96);
+  --card-fond: linear-gradient(rgba(8, 7, 5, .82), rgba(8, 7, 5, .82)) padding-box, linear-gradient(160deg, #ffe9b055, transparent 40%, transparent 70%, #ff8a3d44) border-box;
+  --card-bord: transparent;
+  --police-titre: Optima, Candara, "Segoe UI", Inter, sans-serif; --titre-poids: 500; --titre-casse: uppercase; --titre-espace: .2em;
+  --police-chiffres: Optima, Candara, "Segoe UI", Inter, sans-serif;
+  --titre-fond: linear-gradient(90deg, #ffe9b0, #ffffff, #ffb36b, #ffe9b0); --titre-fond-taille: 200% auto; --titre-couleur: transparent;
+  --titre-anim: irise 6s linear infinite;
+  --section-couleur: #cdb27a; --section-glyphe: "●  "; }
+
+/* Décors des thèmes à débloquer */
+.decor[data-theme="aube"] { background: linear-gradient(0deg, #ff8fa322, #ffb38a12 22%, transparent 45%); }
+.decor[data-theme="aube"]::before { left: 50%; bottom: -150px; width: 300px; height: 300px; margin-left: -150px; border-radius: 50%;
+  background: radial-gradient(circle, #ffd2b0aa, #ffb38a55 40%, transparent 70%); animation: lever 9s ease-in-out infinite alternate; }
+.decor[data-theme="aube"]::after { left: 0; right: 0; bottom: 60px; height: 160px;
+  background: repeating-linear-gradient(0deg, transparent 0 22px, #ffc9b00c 22px 26px); -webkit-mask: linear-gradient(0deg, #000, transparent); mask: linear-gradient(0deg, #000, transparent);
+  animation: brume 14s ease-in-out infinite alternate; }
+@keyframes lever { from { transform: translateY(30px) scale(.95); } to { transform: translateY(-10px) scale(1.05); } }
+@keyframes brume { from { transform: translateX(-20px); opacity: .6; } to { transform: translateX(20px); opacity: 1; } }
+
+.decor[data-theme="givre"] { background: radial-gradient(60% 40% at 0 0, #bfe9ff14, transparent 70%), radial-gradient(60% 40% at 100% 100%, #bfe9ff10, transparent 70%); }
+.decor[data-theme="givre"]::before, .decor[data-theme="givre"]::after { left: 0; right: 0; bottom: 0; }
+.decor[data-theme="givre"]::before { top: -300px; background-size: 260px 300px; animation: neige-300 22s linear infinite;
+  background-image: radial-gradient(circle 1.6px at 12% 18%, #fff, transparent), radial-gradient(circle 1.2px at 47% 52%, #e8f6ff, transparent),
+    radial-gradient(circle 2px at 80% 30%, #ffffffcc, transparent), radial-gradient(circle 1.1px at 66% 88%, #fff, transparent), radial-gradient(circle 1.4px at 28% 76%, #dff3ff, transparent); }
+.decor[data-theme="givre"]::after { top: -220px; background-size: 190px 220px; animation: neige-220 34s linear infinite; opacity: .55;
+  background-image: radial-gradient(circle 1px at 20% 40%, #fff, transparent), radial-gradient(circle 1.3px at 75% 70%, #fff, transparent); }
+@keyframes neige-300 { to { transform: translateY(300px); } }
+@keyframes neige-220 { to { transform: translateY(220px); } }
+
+.decor[data-theme="abysse"] { background: radial-gradient(80% 50% at 50% -10%, #3f8cff1c, transparent 70%), linear-gradient(180deg, transparent 50%, #00000080); }
+.decor[data-theme="abysse"]::before, .decor[data-theme="abysse"]::after { left: 0; right: 0; top: 0; }
+.decor[data-theme="abysse"]::before { bottom: -380px; background-size: 300px 380px; animation: monte-380 26s linear infinite;
+  background-image: radial-gradient(circle 3px at 15% 25%, #2ff5d0cc, transparent), radial-gradient(circle 2px at 55% 60%, #7cf7ff99, transparent),
+    radial-gradient(circle 4px at 82% 35%, #2ff5d066, transparent), radial-gradient(circle 1.6px at 35% 85%, #3f8cffaa, transparent); }
+.decor[data-theme="abysse"]::after { inset: 0; background-size: 340px 340px; animation: lucioles 4.5s ease-in-out infinite alternate;
+  background-image: radial-gradient(circle 2.6px at 70% 20%, #2ff5d0, transparent), radial-gradient(circle 2px at 22% 64%, #7cf7ff, transparent); }
+@keyframes monte-380 { to { transform: translateY(-380px); } }
+
+.decor[data-theme="neon"] { background: repeating-linear-gradient(0deg, #ffffff05 0 1px, transparent 1px 3px); }
+.decor[data-theme="neon"]::before { left: -50%; right: -50%; bottom: -10%; height: 55%; transform-origin: 50% 100%; transform: perspective(260px) rotateX(62deg);
+  background: linear-gradient(#ff3df255 1px, transparent 1px) 0 0 / 48px 48px, linear-gradient(90deg, #33e1ff44 1px, transparent 1px) 0 0 / 48px 48px;
+  -webkit-mask: linear-gradient(0deg, #000 10%, transparent 85%); mask: linear-gradient(0deg, #000 10%, transparent 85%); animation: sol-neon 3s linear infinite; }
+.decor[data-theme="neon"]::after { left: 0; right: 0; bottom: 38%; height: 2px; background: linear-gradient(90deg, transparent, #ff3df2, #33e1ff, transparent); filter: blur(1px); opacity: .55; }
+@keyframes sol-neon { to { background-position: 0 48px, 0 48px; } }
+
+.decor[data-theme="eclipse"] { background: radial-gradient(circle 1px at 20% 30%, #fff8, transparent), radial-gradient(circle 1px at 70% 60%, #fff6, transparent),
+  radial-gradient(circle 1px at 40% 80%, #fff5, transparent), radial-gradient(circle 1px at 85% 40%, #fff7, transparent); background-size: 230px 230px; }
+.decor[data-theme="eclipse"]::before { right: -60px; top: -60px; width: 260px; height: 260px; border-radius: 50%; filter: blur(14px); opacity: .8;
+  background: conic-gradient(from 0deg, #ffe9b0, #ff8a3d 20%, transparent 35%, #ffb36b 55%, transparent 70%, #fff3c4 88%, #ffe9b0); animation: tourne 30s linear infinite; }
+.decor[data-theme="eclipse"]::after { right: -34px; top: -34px; width: 208px; height: 208px; border-radius: 50%; background: #000; box-shadow: 0 0 0 1px #ffe9b033, 0 0 40px 6px #ffb36b33; }
+
+/* ---- ✦ Thème éveillé (acheté dans l'Arsenal) : par-dessus n'importe quel thème ---- */
+[data-eveil] .page-title { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--accent) 45%, transparent)); }
+[data-eveil] .nav { box-shadow: 0 12px 40px -12px #000, 0 0 28px -8px color-mix(in srgb, var(--accent) 55%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
+[data-eveil] .nav .pill { box-shadow: 0 0 16px -2px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 0 10px -4px var(--accent); }
+[data-eveil] .card { box-shadow: var(--card-ombre, 0 0 0 transparent), inset 0 1px 0 color-mix(in srgb, var(--accent) 30%, transparent); }
+[data-eveil] .decor { filter: brightness(1.5) saturate(1.25); }
+[data-eveil] .aurore::before, [data-eveil] .aurore::after { opacity: .62; }
+.etincelles { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.etincelles::before, .etincelles::after { content: ""; position: absolute; left: 0; right: 0; top: 0; }
+.etincelles::before { bottom: -340px; background-size: 280px 340px; animation: monte-340 20s linear infinite;
+  background-image: radial-gradient(circle 1.8px at 18% 30%, var(--accent), transparent), radial-gradient(circle 1.3px at 62% 70%, var(--accent-2), transparent),
+    radial-gradient(circle 2.2px at 84% 18%, #fff, transparent 70%), radial-gradient(circle 1.2px at 40% 92%, var(--accent), transparent); }
+.etincelles::after { bottom: 0; background-size: 210px 210px; animation: scintille 1.8s ease-in-out infinite alternate;
+  background-image: radial-gradient(circle 1.5px at 30% 20%, var(--accent), transparent), radial-gradient(circle 1.2px at 75% 65%, #fff, transparent); }
+@keyframes monte-340 { to { transform: translateY(-340px); } }
 
 /* --- Aperçu d'un thème dans la boutique Style : une mini-app dans son thème --- */
 .apercu-theme { position: relative; width: 84px; height: 62px; border-radius: 12px; overflow: hidden; background: var(--bg); border: 1px solid var(--line-2); isolation: isolate; }

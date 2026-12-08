@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Celebration, Collections, EditionLimitee, GrilleBadges, Presque, SalleTrophees } from '../components/Recompenses'
+import { Celebration, Collections, EditionLimitee, GrilleBadges, Presque, SalleTrophees, SuccesCaches } from '../components/Recompenses'
+import { succes } from '../lib/succes'
+import { COSMETIQUES, cosmetique, cosmetiquesDebloques } from '../lib/arsenal'
 import { CarteNiveau } from '../components/Personnage'
 import { lireDeblocages, noterDeblocages, type Deblocages, type Nouveaute } from '../lib/deblocages'
 import { ReglagesNotifications } from '../components/ReglagesNotifications'
@@ -7,18 +9,33 @@ import { ReglagesMontre } from '../components/ReglagesMontre'
 import { badges, collections, RARETES, trophees } from '../lib/gamification'
 import { ArsenalApercu } from '../components/Arsenal'
 import { enregistrerDeblocages } from '../lib/data'
-import type { Donnees } from '../lib/types'
+import type { Donnees, ObjectifVie } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 
 /** Onglet Profil : ton niveau, tes trophées et badges (sport + vie), tes réglages */
 type VueProfil = 'trophees' | 'badges' | 'reglages'
 
-export function Profil({ d, testerNotification, deconnecter }: { d: Donnees; testerNotification?: () => Promise<void>; deconnecter?: () => void }) {
+export function Profil({ d, sauverObjectif, testerNotification, deconnecter }: { d: Donnees; sauverObjectif?: (o: ObjectifVie) => Promise<void>; testerNotification?: () => Promise<void>; deconnecter?: () => void }) {
   const [vue, setVue] = useState<VueProfil>('trophees')
   const [domaine, setDomaine] = useState<'sport' | 'vie'>('sport')
   const listeTrophees = useMemo(() => trophees(d), [d])
   const listeBadges = useMemo(() => badges(d), [d])
   const listeCollections = useMemo(() => collections(listeBadges), [listeBadges])
+  const listeSucces = useMemo(() => succes(d), [d])
+  // Succès cachés et styles débloqués : fêtés eux aussi
+  const autres = useMemo(() => {
+    const debloques = cosmetiquesDebloques(d)
+    return [
+      ...listeSucces.filter((s) => s.ok).map((s) => {
+        const c = s.recompense ? cosmetique(s.recompense) : undefined
+        return { cle: `s:${s.id}`, n: { id: `s-${s.id}`, emoji: s.emoji, titre: s.nom, couleur: RARETES[s.rarete].couleur, rang: 9,
+          sous: `Succès caché découvert · +${s.pieces} 🪙${c ? ` · ${c.slot === 'theme' ? 'thème' : c.slot === 'cadre' ? 'cadre' : 'titre'} « ${c.nom} » débloqué` : ''}` } }
+      }),
+      ...COSMETIQUES.filter((c) => c.deblocage && c.deblocage.type !== 'succes' && debloques.has(c.id)).map((c) => ({ cle: `u:${c.id}`,
+        n: { id: `u-${c.id}`, emoji: c.slot === 'theme' ? '🎨' : c.slot === 'cadre' ? '💍' : '🏷️', titre: `${c.slot === 'theme' ? 'Thème' : c.slot === 'cadre' ? 'Cadre' : 'Titre'} « ${c.nom} »`,
+          sous: `Débloqué (${c.deblocage!.texte}) · à porter dans l'Arsenal › Style`, couleur: RARETES[c.rarete].couleur, rang: 7 } })),
+    ]
+  }, [d, listeSucces])
   const [collection, setCollection] = useState<string | null>(null)
   const refBadges = useRef<HTMLDivElement>(null)
   const tr = listeTrophees.filter((x) => x.domaine === domaine)
@@ -33,17 +50,17 @@ export function Profil({ d, testerNotification, deconnecter }: { d: Donnees; tes
   const [dates, setDates] = useState<Deblocages>(() => lireDeblocages(d.deblocages) ?? {})
   const [nouveautes, setNouveautes] = useState<Nouveaute[]>([])
   useEffect(() => {
-    const r = noterDeblocages(listeBadges, listeTrophees, (b) => RARETES[b.rarete].couleur, d.deblocages, listeCollections)
+    const r = noterDeblocages(listeBadges, listeTrophees, (b) => RARETES[b.rarete].couleur, d.deblocages, listeCollections, autres)
     setDates(r.dates)
     // Sauvegarde en ligne de ce qui manque (sans réseau : réessayé à la prochaine ouverture du Profil)
     enregistrerDeblocages(r.aEnvoyer).catch(() => { /* hors ligne : plus tard */ })
     if (r.nouveautes.length) { setNouveautes(r.nouveautes); vibrer([20, 60, 20, 60, 80]) }
-  }, [listeBadges, listeTrophees, listeCollections, d.deblocages])
+  }, [listeBadges, listeTrophees, listeCollections, d.deblocages, autres])
   return (
     <div>
       <h1 className="page-title">Profil</h1>
       <div className="page-sub">{obtenus} badge{obtenus > 1 ? 's' : ''} sur {listeBadges.length} · {listeTrophees.filter((x) => x.valeur >= x.seuils[0]).length} trophées · {listeCollections.filter((c) => c.complete).length}/{listeCollections.length} collections</div>
-      <CarteNiveau d={d} liste={listeBadges} />
+      <CarteNiveau d={d} liste={listeBadges} adopter={sauverObjectif} />
       <ArsenalApercu d={d} />
 
       <div className="seg" style={{ display: 'flex', margin: '22px 0 6px' }}>
@@ -69,6 +86,8 @@ export function Profil({ d, testerNotification, deconnecter }: { d: Donnees; tes
       {vue === 'badges' && <>
         <div className="section-title">Édition limitée</div>
         <EditionLimitee liste={listeBadges} dates={dates} />
+        <div className="section-title">Succès cachés · {listeSucces.filter((s) => s.ok).length}/{listeSucces.length}</div>
+        <SuccesCaches liste={listeSucces} dates={dates} />
         <div className="section-title">Collections · {cols.filter((c) => c.complete).length}/{cols.length}</div>
         <Collections liste={cols} choisie={collection} choisir={choisirCollection} />
         <div ref={refBadges} className="section-title" style={{ scrollMarginTop: 16 }}>Badges · {ba.filter((b) => b.ok).length}/{ba.length}</div>

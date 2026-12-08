@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { animate, AnimatePresence, motion } from 'motion/react'
 import { Fiche } from './Fiche'
 import { BarreAnimee } from './Recompenses'
-import { caracteristiques, FENETRE, rangGlobal, type Carac, type IdCarac } from '../lib/caracteristiques'
+import { caracteristiques, FENETRE, objectifsRadar, rangGlobal, type Carac, type IdCarac } from '../lib/caracteristiques'
+import { ObjectifsRadar } from './ObjectifsRadar'
 import { collections, ORDRE_RARETES, profil, RARETES, type Badge } from '../lib/gamification'
 import { aujourdhui, decaler } from '../lib/dates'
-import type { Donnees } from '../lib/types'
+import type { Donnees, ObjectifVie } from '../lib/types'
 import { historiqueJours, statsVie } from '../lib/vie'
 import { style } from '../lib/arsenal'
 import { MAX_VITRINE, useVitrine } from '../lib/vitrine'
@@ -59,7 +60,8 @@ function Grade({ d, liste, taille = 19 }: { d: Donnees; liste: Badge[]; taille?:
 }
 
 /** Niveau, grade et vitrine. Un tap ouvre ta fiche complète (caractéristiques, XP, chiffres). */
-export function CarteNiveau({ d, liste = [] }: { d: Donnees; liste?: Badge[] }) {
+type Adopter = (o: ObjectifVie) => Promise<void>
+export function CarteNiveau({ d, liste = [], adopter }: { d: Donnees; liste?: Badge[]; adopter?: Adopter }) {
   const [ouverte, setOuverte] = useState(false)
   const { epingles } = useVitrine()
   const obtenus = liste.filter((b) => b.ok)
@@ -93,7 +95,7 @@ export function CarteNiveau({ d, liste = [] }: { d: Donnees; liste?: Badge[] }) 
         </div>
         <span className="muted" style={{ fontSize: 22, fontWeight: 200 }}>›</span>
       </motion.button>
-      <FicheProfil d={d} liste={liste} ouverte={ouverte} fermer={() => setOuverte(false)} />
+      <FicheProfil d={d} liste={liste} ouverte={ouverte} fermer={() => setOuverte(false)} adopter={adopter} />
     </>
   )
 }
@@ -172,16 +174,16 @@ const Titre = ({ children }: { children: string }) => (
 )
 
 /** Ta fiche complète : grade et XP, radar des caractéristiques, d'où vient ton XP, tes chiffres */
-function FicheProfil({ d, liste, ouverte, fermer }: { d: Donnees; liste: Badge[]; ouverte: boolean; fermer: () => void }) {
+function FicheProfil({ d, liste, ouverte, fermer, adopter }: { d: Donnees; liste: Badge[]; ouverte: boolean; fermer: () => void; adopter?: Adopter }) {
   const [choisie, setChoisie] = useState<IdCarac | null>(null)
   return (
     <Fiche ouverte={ouverte} fermer={() => { fermer(); setChoisie(null) }} titre="Ta fiche">
-      {ouverte && <ContenuFiche d={d} liste={liste} choisie={choisie} setChoisie={setChoisie} />}
+      {ouverte && <ContenuFiche d={d} liste={liste} choisie={choisie} setChoisie={setChoisie} adopter={adopter} />}
     </Fiche>
   )
 }
 
-function ContenuFiche({ d, liste, choisie, setChoisie }: { d: Donnees; liste: Badge[]; choisie: IdCarac | null; setChoisie: (id: IdCarac | null) => void }) {
+function ContenuFiche({ d, liste, choisie, setChoisie, adopter }: { d: Donnees; liste: Badge[]; choisie: IdCarac | null; setChoisie: (id: IdCarac | null) => void; adopter?: Adopter }) {
   const p = profil(d)
   const vie = useMemo(() => statsVie(d), [d])
   const { actuel, avant } = useMemo(() => {
@@ -189,6 +191,7 @@ function ContenuFiche({ d, liste, choisie, setChoisie }: { d: Donnees; liste: Ba
     return { actuel: caracteristiques(d, aujourdhui(), jours), avant: caracteristiques(d, decaler(aujourdhui(), -FENETRE), jours) }
   }, [d])
   const g = rangGlobal(actuel), gAvant = rangGlobal(avant)
+  const propositions = useMemo(() => objectifsRadar(d, actuel), [d, actuel])
   const sources = [
     { e: '🏋️', nom: 'Sport', xp: p.xpSport, c: '#f0697a' }, { e: '🌱', nom: 'Vie', xp: Math.max(0, p.xpVie), c: '#3ddc97' },
     { e: '🏆', nom: 'Trophées', xp: p.xpTrophees, c: OR }, { e: '🎖️', nom: 'Badges', xp: p.xpBadges, c: '#9888f0' }, { e: '🗂️', nom: 'Collections', xp: p.xpCollections, c: '#3fc9bb' },
@@ -228,6 +231,11 @@ function ContenuFiche({ d, liste, choisie, setChoisie }: { d: Donnees; liste: Ba
       <div style={{ marginTop: 12 }}>
         {actuel.map((c, i) => <LigneCarac key={c.id} c={c} avant={avant[i]} ouverte={choisie === c.id} delai={0.1 + i * 0.05} basculer={() => { vibrer(6); setChoisie(choisie === c.id ? null : c.id) }} />)}
       </div>
+
+      {/* Objectifs taillés pour tes points faibles */}
+      <Titre>OBJECTIFS POUR TON RADAR</Titre>
+      <div className="small muted" style={{ margin: '-2px 0 8px', fontSize: 12 }}>Un objectif d'un mois pour chacune de tes caractéristiques les plus basses, calibré sur tes chiffres.</div>
+      <ObjectifsRadar liste={propositions} adopter={adopter} />
 
       {/* D'où vient ton XP */}
       <Titre>D'OÙ VIENT TON XP</Titre>

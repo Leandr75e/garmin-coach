@@ -6,6 +6,8 @@ import type { Deblocages, Nouveaute } from '../lib/deblocages'
 import { nb } from '../lib/dates'
 import { vibrer } from '../lib/vibrer'
 import { MAX_VITRINE, useVitrine } from '../lib/vitrine'
+import type { Succes } from '../lib/succes'
+import { cosmetique } from '../lib/arsenal'
 
 // Du plus rare au plus simple
 const ORDRE_RARETE: Rarete[] = [...ORDRE_RARETES].reverse()
@@ -298,6 +300,64 @@ export function SalleTrophees({ liste, dates }: { liste: Trophee[]; dates: Deblo
                 </div>
               )
             })}
+          </div>
+        )}
+      </Fiche>
+    </>
+  )
+}
+
+/** 🕵️ Les succès cachés : une énigme tant qu'ils ne sont pas découverts, puis leur histoire et leur récompense */
+export function SuccesCaches({ liste, dates }: { liste: Succes[]; dates: Deblocages }) {
+  const [ouvert, setOuvert] = useState<Succes | null>(null)
+  const tries = [...liste].sort((a, b) => Number(b.ok) - Number(a.ok) || ORDRE_RARETE.indexOf(a.rarete) - ORDRE_RARETE.indexOf(b.rarete))
+  const r = ouvert ? RARETES[ouvert.rarete] : null
+  const recompense = ouvert?.recompense ? cosmetique(ouvert.recompense) : undefined
+  const slot = (s: string) => (s === 'theme' ? 'Thème' : s === 'cadre' ? 'Cadre' : 'Titre')
+  return (
+    <>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+        {tries.map((s, i) => {
+          const c = RARETES[s.rarete].couleur
+          return (
+            <motion.button key={s.id} whileTap={{ scale: 0.94 }} onClick={() => { vibrer(); setOuvert(s) }} className={s.ok && s.rarete === 'mythique' ? 'mythique' : undefined}
+              initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: Math.min(i, 15) * 0.03 }}
+              style={{ padding: '12px 6px 10px', borderRadius: 16, textAlign: 'center', position: 'relative', overflow: 'hidden',
+                background: s.ok ? `linear-gradient(160deg, color-mix(in srgb, ${c} 22%, var(--card)), var(--card))`
+                  : 'repeating-linear-gradient(135deg, rgba(255,255,255,.018) 0 6px, transparent 6px 12px), var(--card)',
+                border: `1px ${s.ok ? 'solid' : 'dashed'} ${s.ok ? `color-mix(in srgb, ${c} 55%, transparent)` : 'var(--line-2)'}` }}>
+              <div style={{ fontSize: 28, filter: s.ok ? `drop-shadow(0 0 8px ${c}88)` : 'grayscale(1) opacity(.5)' }}>{s.ok ? s.emoji : '❔'}</div>
+              <div style={{ fontSize: 12, fontWeight: 600, marginTop: 4, color: s.ok ? 'var(--text)' : 'var(--muted)' }}>{s.ok ? s.nom : '???'}</div>
+              <div className={s.ok && s.rarete === 'mythique' ? 'mythique-texte' : undefined} style={{ fontSize: 10, color: s.ok ? c : 'var(--muted)', fontWeight: 600, letterSpacing: '.04em', textTransform: 'uppercase', marginTop: 2 }}>
+                {s.ok ? RARETES[s.rarete].nom : 'Caché'}</div>
+              {s.recompense && <span title="Débloque un style" style={{ position: 'absolute', top: 6, right: 7, fontSize: 11, opacity: s.ok ? 1 : 0.6 }}>🎨</span>}
+            </motion.button>
+          )
+        })}
+      </div>
+      <Fiche ouverte={!!ouvert} fermer={() => setOuvert(null)} titre={ouvert ? (ouvert.ok ? `${ouvert.emoji} ${ouvert.nom}` : '❔ Succès caché') : ''}>
+        {ouvert && r && (
+          <div style={{ textAlign: 'center' }}>
+            <motion.div initial={{ scale: 0.5, rotate: -10 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 14 }}
+              className={ouvert.ok && ouvert.rarete === 'mythique' ? 'mythique' : undefined}
+              style={{ width: 96, height: 96, margin: '4px auto 12px', borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 46,
+                background: ouvert.ok ? `radial-gradient(circle at 35% 30%, #fff5, ${r.couleur})` : 'var(--card-2)',
+                boxShadow: ouvert.ok ? `0 0 30px ${r.couleur}77` : 'none', filter: ouvert.ok ? 'none' : 'grayscale(1) opacity(.5)' }}>
+              {ouvert.ok ? ouvert.emoji : '❔'}
+            </motion.div>
+            <div style={{ color: ouvert.ok ? r.couleur : 'var(--muted)', fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', fontSize: 13 }}>
+              {ouvert.ok ? r.nom : 'Rareté inconnue'} · +{ouvert.pieces} 🪙</div>
+            <p style={{ margin: '12px 0' }}>{ouvert.ok ? ouvert.desc : <>Indice : <em>« {ouvert.indice} »</em></>}</p>
+            {ouvert.recompense && (
+              <p className="small" style={{ margin: '0 0 10px' }}>
+                🎨 {ouvert.ok && recompense
+                  ? <>Débloque le {slot(recompense.slot).toLowerCase()} <strong style={{ color: RARETES[recompense.rarete].couleur }}>« {recompense.nom} »</strong>, à porter dans l'Arsenal › Style</>
+                  : <span className="muted">Débloque aussi un style introuvable ailleurs</span>}
+              </p>
+            )}
+            {ouvert.ok
+              ? <p className="small" style={{ color: 'var(--green)', fontWeight: 600 }}>✓ Découvert {dateTexte(dates[`s:${ouvert.id}`])}</p>
+              : <p className="small muted">🔒 Personne ne te dira comment. Il tombera peut-être sans que tu le cherches.</p>}
           </div>
         )}
       </Fiche>

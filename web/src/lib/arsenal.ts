@@ -5,7 +5,8 @@
  *  - ⚡ Pouvoirs : relance, carte bonus, double XP, bouclier, gel de série.
  *  - 🌳 Talents : 1 point par niveau, à placer dans 3 branches de 7 talents (Destin, Résilience, Fortune).
  *    Un talent agit à partir du jour où tu l'apprends.
- *  - 🎨 Style : thèmes, cadres de niveau et titres.
+ *  - 🎨 Style : thèmes, cadres de niveau et titres. Certains ne s'achètent pas : ils se débloquent (succès cachés,
+ *    niveau, collections). Un thème peut aussi être « éveillé » (effets en plus) contre des pièces.
  *  - 🛍️ Boutique : TES vraies récompenses (un resto, une soirée jeu…), avec le prix que tu choisis.
  * Tout est rangé dans « vie_suivi » (achats, coffres ouverts, pouvoirs utilisés, talents, style porté) :
  * les mêmes données sur tous tes appareils, sans rien créer en base. Ce qui change le calcul des missions
@@ -15,6 +16,7 @@ import { aujourdhui, decaler, lundi } from './dates'
 import { profil, RARETES, type Rarete } from './gamification'
 import type { Donnees, ObjectifVie, SuiviVie } from './types'
 import { choixRoulette, faite, historiqueJours, idPouvoir, rangTalent, usagesPouvoir } from './vie'
+import { succes } from './succes'
 
 // --- Hasard reproductible (un coffre donne le même contenu sur tous tes appareils)
 function hasard(graine: number) {
@@ -89,6 +91,7 @@ export interface Cosmetique {
   couronne?: [string, string, string]       // thème et cadre : la couronne lumineuse
   couleur?: string                          // cadre : l'anneau de niveau
   anime?: boolean                           // les couleurs tournent
+  deblocage?: { type: 'succes' | 'niveau' | 'collection'; niveau?: number; texte: string }   // ne s'achète pas : se débloque
 }
 export const COSMETIQUES: Cosmetique[] = [
   // Thèmes : l'ambiance de toute l'app
@@ -100,6 +103,12 @@ export const COSMETIQUES: Cosmetique[] = [
   { id: 'theme-minuit', slot: 'theme', nom: 'Minuit', rarete: 'epique', prix: 300, halos: ['#261c6e', '#0f2a5e'], accent: ['#9888f0', '#5aa9f0'], couronne: ['#9888f0', '#5aa9f0', '#7cc4f2'] },
   { id: 'theme-solaire', slot: 'theme', nom: 'Solaire', rarete: 'legendaire', prix: null, halos: ['#7a560e', '#7a320e'], accent: ['#ffd86b', '#f0a35e'], couronne: ['#ffd86b', '#e6c178', '#f0a35e'] },
   { id: 'theme-prisme', slot: 'theme', nom: 'Prisme', rarete: 'mythique', prix: null, halos: ['#6b1d55', '#1d4a7a'], accent: ['#ff7ad9', '#5aa9f0'], couronne: ['#ff4d6d', '#ff7ad9', '#5aa9f0'], anime: true },
+  // Thèmes à débloquer (ni boutique, ni coffres)
+  { id: 'theme-aube', slot: 'theme', nom: 'Aube', rarete: 'rare', prix: null, halos: ['#7a3a3a', '#4a2f7a'], accent: ['#ffb38a', '#c9a0ff'], couronne: ['#ffb38a', '#ff8fa3', '#c9a0ff'], deblocage: { type: 'succes', texte: 'Succès caché' } },
+  { id: 'theme-givre', slot: 'theme', nom: 'Givre', rarete: 'epique', prix: null, halos: ['#123a5a', '#1f4f6b'], accent: ['#bfe9ff', '#7cc4f2'], couronne: ['#ffffff', '#bfe9ff', '#7cc4f2'], deblocage: { type: 'niveau', niveau: 10, texte: 'Niveau 10' } },
+  { id: 'theme-abysse', slot: 'theme', nom: 'Abysse', rarete: 'epique', prix: null, halos: ['#04304a', '#06283f'], accent: ['#2ff5d0', '#3f8cff'], couronne: ['#2ff5d0', '#3f8cff', '#7cc4f2'], deblocage: { type: 'collection', texte: 'Une collection complète' } },
+  { id: 'theme-neon', slot: 'theme', nom: 'Néon', rarete: 'legendaire', prix: null, halos: ['#5a0a5e', '#0a3f5e'], accent: ['#ff3df2', '#33e1ff'], couronne: ['#ff3df2', '#33e1ff', '#ff3df2'], deblocage: { type: 'succes', texte: 'Succès caché' } },
+  { id: 'theme-eclipse', slot: 'theme', nom: 'Éclipse', rarete: 'mythique', prix: null, halos: ['#3a2a0a', '#1a1030'], accent: ['#ffe9b0', '#ff8a3d'], couronne: ['#fff3c4', '#ffb36b', '#ff8a3d'], deblocage: { type: 'succes', texte: 'Succès caché' } },
   // Cadres : l'anneau de ta carte de niveau
   { id: 'cadre-or', slot: 'cadre', nom: 'Or', rarete: 'commun', prix: 0, couleur: '#e6c178' },
   { id: 'cadre-argent', slot: 'cadre', nom: 'Argent', rarete: 'commun', prix: 80, couleur: '#d5dae2', couronne: ['#ffffff', '#aeb4bd', '#7c828d'] },
@@ -109,6 +118,11 @@ export const COSMETIQUES: Cosmetique[] = [
   { id: 'cadre-rubis', slot: 'cadre', nom: 'Rubis', rarete: 'epique', prix: 300, couleur: '#f0697a', couronne: ['#f0697a', '#ff4d6d', '#f0a35e'] },
   { id: 'cadre-flamme', slot: 'cadre', nom: 'Flamme', rarete: 'legendaire', prix: null, couleur: '#ff9a3d', couronne: ['#ff5e3a', '#ffb36b', '#ffd86b'] },
   { id: 'cadre-prisme', slot: 'cadre', nom: 'Prisme', rarete: 'mythique', prix: null, couleur: '#ff7ad9', couronne: ['#ff4d6d', '#ff7ad9', '#5aa9f0'], anime: true },
+  { id: 'cadre-obsidienne', slot: 'cadre', nom: 'Obsidienne', rarete: 'rare', prix: null, couleur: '#8a7fa8', couronne: ['#2a2238', '#8a7fa8', '#4a3f6b'], deblocage: { type: 'succes', texte: 'Succès caché' } },
+  { id: 'cadre-trefle', slot: 'cadre', nom: 'Trèfle', rarete: 'epique', prix: null, couleur: '#5fdc6a', couronne: ['#5fdc6a', '#b8eb8f', '#e6c178'], deblocage: { type: 'succes', texte: 'Succès caché' } },
+  { id: 'cadre-givre', slot: 'cadre', nom: 'Givre', rarete: 'epique', prix: null, couleur: '#bfe9ff', couronne: ['#ffffff', '#bfe9ff', '#7cc4f2'], deblocage: { type: 'niveau', niveau: 15, texte: 'Niveau 15' } },
+  { id: 'cadre-neant', slot: 'cadre', nom: 'Néant', rarete: 'legendaire', prix: null, couleur: '#c9b8ff', couronne: ['#000000', '#6a4cc4', '#c9b8ff'], deblocage: { type: 'succes', texte: 'Succès caché' } },
+  { id: 'cadre-galaxie', slot: 'cadre', nom: 'Galaxie', rarete: 'mythique', prix: null, couleur: '#b48cff', couronne: ['#5aa9f0', '#b48cff', '#ff7ad9'], anime: true, deblocage: { type: 'niveau', niveau: 25, texte: 'Niveau 25' } },
   // Titres : affichés sur ta carte de niveau
   { id: 'titre-niveau', slot: 'titre', nom: 'Titre de ton niveau', rarete: 'commun', prix: 0 },
   { id: 'titre-leve-tot', slot: 'titre', nom: 'Lève-tôt', rarete: 'commun', prix: 80 },
@@ -124,6 +138,13 @@ export const COSMETIQUES: Cosmetique[] = [
   { id: 'titre-roi', slot: 'titre', nom: 'Roi de la roulette', rarete: 'legendaire', prix: null },
   { id: 'titre-mythe', slot: 'titre', nom: 'Le Mythe', rarete: 'mythique', prix: null },
   { id: 'titre-gravite', slot: 'titre', nom: 'Au-delà de la gravité', rarete: 'mythique', prix: null },
+  { id: 'titre-veteran', slot: 'titre', nom: 'Vétéran', rarete: 'rare', prix: null, deblocage: { type: 'niveau', niveau: 20, texte: 'Niveau 20' } },
+  { id: 'titre-collectionneur', slot: 'titre', nom: 'Collectionneur', rarete: 'rare', prix: null, deblocage: { type: 'collection', texte: 'Une collection complète' } },
+  { id: 'titre-loup-garou', slot: 'titre', nom: 'Loup-garou', rarete: 'rare', prix: null, deblocage: { type: 'succes', texte: 'Succès caché' } },
+  { id: 'titre-irrationnel', slot: 'titre', nom: 'Irrationnel', rarete: 'epique', prix: null, deblocage: { type: 'succes', texte: 'Succès caché' } },
+  { id: 'titre-sans-repos', slot: 'titre', nom: 'Sans repos', rarete: 'epique', prix: null, deblocage: { type: 'succes', texte: 'Succès caché' } },
+  { id: 'titre-bonne-etoile', slot: 'titre', nom: 'Né sous une bonne étoile', rarete: 'epique', prix: null, deblocage: { type: 'succes', texte: 'Succès caché' } },
+  { id: 'titre-grand-maitre', slot: 'titre', nom: 'Grand maître', rarete: 'legendaire', prix: null, deblocage: { type: 'succes', texte: 'Succès caché' } },
 ]
 export const cosmetique = (id: string) => COSMETIQUES.find((c) => c.id === id)
 const DEFAUT: Record<Emplacement, string> = { theme: 'theme-aurore', cadre: 'cadre-or', titre: 'titre-niveau' }
@@ -145,18 +166,36 @@ function lireContenu(note: string | null): Contenu | null {
 }
 
 // ---------------------------------------------------------------- L'état complet
-/** Ce que tu as en style (offert, gagné dans un coffre ou acheté) et ce que tu portes. Léger : pas de calcul d'XP. */
+/** Les styles débloqués (succès cachés, niveau, collections). Gardé en mémoire pour ces données : le niveau coûte cher à calculer. */
+const cacheDebloques = new WeakMap<Donnees, Set<string>>()
+export function cosmetiquesDebloques(d: Donnees) {
+  const deja = cacheDebloques.get(d)
+  if (deja) return deja
+  const p = profil(d)
+  const parSucces = new Set(succes(d).filter((s) => s.ok && s.recompense).map((s) => s.recompense!))
+  const res = new Set(COSMETIQUES.filter((c) => c.deblocage && (
+    c.deblocage.type === 'niveau' ? p.niveau >= (c.deblocage.niveau ?? 99)
+      : c.deblocage.type === 'collection' ? p.xpCollections > 0
+      : parSucces.has(c.id))).map((c) => c.id))
+  cacheDebloques.set(d, res)
+  return res
+}
+
+/** Ce que tu as en style (offert, débloqué, gagné dans un coffre ou acheté), ce que tu portes, et les thèmes éveillés */
 export function style(d: Donnees) {
-  const possedes = new Set(COSMETIQUES.filter((c) => c.prix === 0).map((c) => c.id))
+  const possedes = new Set([...COSMETIQUES.filter((c) => c.prix === 0).map((c) => c.id), ...cosmetiquesDebloques(d)])
+  const eveilles = new Set<string>()
   for (const s of d.vie_suivi) {
     if (s.id.startsWith('coffre_')) { const c = lireContenu(s.note)?.cosmetique; if (c) possedes.add(c) }
     else if (s.id.startsWith('achat_') && s.objectif_id.startsWith('co:')) possedes.add(s.objectif_id.slice(3))
+    else if (s.id.startsWith('achat_') && s.objectif_id.startsWith('ev:')) eveilles.add(s.objectif_id.slice(3))
   }
   const porte = (slot: Emplacement) => {
     const id = d.vie_suivi.find((s) => s.id === `equipe_${slot}`)?.objectif_id
     return cosmetique(id && possedes.has(id) ? id : DEFAUT[slot])!
   }
-  return { possedes, theme: porte('theme'), cadre: porte('cadre'), titre: porte('titre') }
+  const theme = porte('theme')
+  return { possedes, eveilles, theme, cadre: porte('cadre'), titre: porte('titre'), eveil: eveilles.has(theme.id) }
 }
 export type EtatStyle = ReturnType<typeof style>
 
@@ -191,7 +230,9 @@ export function arsenal(d: Donnees) {
     .filter((s) => { const m = choixRoulette(d, s.jour); return !!m && faite(d, m, s.jour) === true }).length
   const di = appris('interets')
   if (di) bonusTalents += 2 * rangTalent(d, 'interets') * historiqueJours(d).filter((x) => x.jour >= di && x.score === 1).length
-  const pieces = gagnees + bonusTalents + somme(contenus.map((c) => c.pieces)) - somme(achats.map((a) => a.valeur))
+  // + les pièces des succès cachés découverts ; − tous les achats (pouvoirs, style, éveils, récompenses)
+  const piecesSucces = somme(succes(d).filter((s) => s.ok).map((s) => s.pieces))
+  const pieces = gagnees + bonusTalents + piecesSucces + somme(contenus.map((c) => c.pieces)) - somme(achats.map((a) => a.valeur))
 
   // ⚡ Pouvoirs : gagnés + achetés − utilisés (les relances gratuites ne comptent pas)
   const stock = Object.fromEntries(POUVOIRS.map((pv) => {
@@ -206,7 +247,7 @@ export function arsenal(d: Donnees) {
   const pointsGagnes = p.niveau - 1 + somme(contenus.map((c) => c.talents ?? 0))
   const points = Math.max(0, pointsGagnes - somme(Object.values(rangs)))
 
-  return { niveau: p.niveau, xp: p.xp, depart, departConnu: !!ligneDepart, pieces, gagnees, coffres, aOuvrir: coffres.filter((c) => !c.contenu),
+  return { niveau: p.niveau, xp: p.xp, depart, departConnu: !!ligneDepart, pieces, gagnees, piecesSucces, coffres, aOuvrir: coffres.filter((c) => !c.contenu),
     stock, rangs, points, pointsGagnes, bonusTalents, style: style(d) }
 }
 export type EtatArsenal = ReturnType<typeof arsenal>
@@ -223,6 +264,9 @@ export function prixPouvoir(d: Donnees, id: IdPouvoir, jour = aujourdhui()) {
 }
 export const prixCosmetique = (d: Donnees, c: Cosmetique) => (c.prix == null ? null : c.prix === 0 ? 0 : arrondir5(c.prix * remise(d) * (rangTalent(d, 'mecene') ? 0.7 : 1)))
 export const prixReinitialiser = (d: Donnees) => arrondir5(PRIX_REINITIALISER * remise(d))
+/** ✦ Éveiller un thème : titres lumineux, décor intensifié, étincelles et barre d'onglets qui brille */
+const PRIX_EVEIL: Record<Rarete, number> = { fer: 150, commun: 150, rare: 200, epique: 300, legendaire: 400, mythique: 500 }
+export const prixEveil = (d: Donnees, c: Cosmetique) => arrondir5(PRIX_EVEIL[c.rarete] * remise(d))
 
 /** Talent Seconde chance : une relance offerte par semaine */
 export const relanceGratuite = (d: Donnees, jour = aujourdhui()) => rangTalent(d, 'seconde') > 0
@@ -302,7 +346,7 @@ export function tirerContenu(d: Donnees, a: EtatArsenal, c: Coffre): Contenu {
   for (let k = 0; k < nb; k++) { const p = auPoids(r, POIDS_POUVOIRS); pouvoirs[p] = (pouvoirs[p] ?? 0) + 1 }
   let cosm: string | undefined
   if (r() < CHANCE_STYLE[rarete]) {
-    const libres = COSMETIQUES.filter((x) => x.prix !== 0 && !a.style.possedes.has(x.id) && ordre(x.rarete) <= ordre(rarete))
+    const libres = COSMETIQUES.filter((x) => x.prix !== 0 && !x.deblocage && !a.style.possedes.has(x.id) && ordre(x.rarete) <= ordre(rarete))
     const meilleurs = libres.filter((x) => x.rarete === rarete)
     const choix = meilleurs.length ? meilleurs : libres
     if (choix.length) cosm = choix[Math.floor(r() * choix.length)].id

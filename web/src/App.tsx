@@ -18,6 +18,8 @@ import { Qcm } from './pages/Qcm'
 import { Seances, type VueSport } from './pages/Seances'
 import { Fiche } from './components/Fiche'
 import { Wrapped } from './components/Wrapped'
+import { RecapMois } from './components/RecapMois'
+import { moisDuRecap, recapDisponible } from './lib/recap'
 import { EVENEMENT_ROULETTE, Roulette } from './components/Roulette'
 import { EVENEMENT_ARSENAL, EVENEMENT_COFFRES, FicheArsenal, type OngletArsenal } from './components/Arsenal'
 import { OuvertureCoffres } from './components/Coffre'
@@ -32,11 +34,13 @@ const AURORES: Record<Onglet, [string, string]> = {
   bilan: ['#123d66', '#2c2775'], profil: ['#5e4516', '#35266b'],
 }
 // Un thème de l'Arsenal remplace ces teintes par les siennes
-const Aurore = ({ onglet, theme }: { onglet: Onglet; theme?: Cosmetique }) => {
+const Aurore = ({ onglet, theme, eveil }: { onglet: Onglet; theme?: Cosmetique; eveil?: boolean }) => {
   const [h1, h2] = theme?.halos ?? AURORES[onglet]
   return <>
     <div className={`aurore${theme?.halos ? ' theme' : ''}${theme?.anime ? ' prisme' : ''}`} aria-hidden style={{ '--halo-1': h1, '--halo-2': h2 } as React.CSSProperties} />
     {theme?.halos && <div className="decor" data-theme={nomTheme(theme)} aria-hidden />}
+    {/* ✦ Thème éveillé : une pluie d'étincelles aux couleurs du thème */}
+    {eveil && <div className="etincelles" aria-hidden />}
   </>
 }
 
@@ -62,6 +66,17 @@ export default function App() {
   const fermerWrapped = () => {
     try { if (wrapped === semaineDuWrapped()) localStorage.setItem(WRAPPED_VU, wrapped) } catch { /* rien */ }
     setWrapped(null)
+  }
+  // 📆 Récap du mois : ouvert par la notification, ou tout seul les 3 premiers jours du mois (une fois par mois)
+  const RECAP_VU = 'garmin-coach-recap-vu'
+  const [recapMois, setRecapMois] = useState<string | null>(() => {
+    if (lien === 'recap') return moisDuRecap()
+    try { if (recapDisponible() && localStorage.getItem(RECAP_VU) !== moisDuRecap()) return moisDuRecap() } catch { /* rien */ }
+    return null
+  })
+  const fermerRecap = () => {
+    try { if (recapMois === moisDuRecap()) localStorage.setItem(RECAP_VU, recapMois) } catch { /* rien */ }
+    setRecapMois(null)
   }
   const [toast, setToast] = useState<string | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
@@ -104,6 +119,8 @@ export default function App() {
   }, [])
   const etatArsenal = useMemo(() => (d ? arsenal(d) : null), [d])
   const theme = useMemo(() => (d ? style(d).theme : undefined), [d])
+  const eveil = useMemo(() => (d ? style(d).eveil : false), [d])
+  useEffect(() => { if (eveil) document.documentElement.dataset.eveil = ''; else delete document.documentElement.dataset.eveil }, [eveil])
   // Le thème : couleurs des couronnes lumineuses et couleur d'action de toute l'app
   useEffect(() => {
     const r = document.documentElement.style
@@ -255,7 +272,7 @@ export default function App() {
 
   return (
     <>
-      <Aurore onglet={onglet} theme={theme} />
+      <Aurore onglet={onglet} theme={theme} eveil={eveil} />
       <div className="app">
         {erreur && <div className="badge" style={{ display: 'block', textAlign: 'center', marginBottom: 10 }}>{erreur}</div>}
         {MODE_DEMO && <div className="badge" style={{ display: 'block', textAlign: 'center', marginBottom: 10 }}>Mode démo (données locales)</div>}
@@ -266,8 +283,8 @@ export default function App() {
               synchroniser={MODE_DEMO ? undefined : synchroniser} synchro={synchro} />}
             {onglet === 'seances' && <Seances d={d} vue={vueSport} setVue={setVueSport} sauverSeance={sauverSeance} sauverProgression={sauverProgression} />}
             {onglet === 'objectifs' && <Objectifs d={d} vue={vueObjectifs} setVue={setVueObjectifs} sauverSuivi={sauverSuiviVie} sauverObjectif={sauverObjectifVie} />}
-            {onglet === 'bilan' && <Bilan d={d} vue={vueBilan} setVue={setVueBilan} ouvrirWrapped={setWrapped} />}
-            {onglet === 'profil' && <Profil d={d} testerNotification={MODE_DEMO ? undefined : testerNotification}
+            {onglet === 'bilan' && <Bilan d={d} vue={vueBilan} setVue={setVueBilan} ouvrirWrapped={setWrapped} ouvrirRecap={setRecapMois} />}
+            {onglet === 'profil' && <Profil d={d} sauverObjectif={sauverObjectifVie} testerNotification={MODE_DEMO ? undefined : testerNotification}
               deconnecter={MODE_DEMO ? undefined : () => supabase!.auth.signOut()} />}
           </motion.div>
         </AnimatePresence>
@@ -276,8 +293,9 @@ export default function App() {
       <Fiche ouverte={qcmOuvert} fermer={() => setQcmOuvert(false)} titre="📝 Comment tu te sens ?" glisser={false}>
         <Qcm d={d} enregistrer={sauverJournal} />
       </Fiche>
-      <AnimatePresence>{wrapped && !qcmOuvert && <Wrapped d={d} lundi={wrapped} fermer={fermerWrapped} />}</AnimatePresence>
-      <AnimatePresence>{roulette && !wrapped && !qcmOuvert && <Roulette d={d} fermer={() => setRoulette(false)} sauverSuivi={sauverSuiviVie} />}</AnimatePresence>
+      <AnimatePresence>{recapMois && !qcmOuvert && <RecapMois d={d} mois={recapMois} fermer={fermerRecap} adopter={sauverObjectifVie} />}</AnimatePresence>
+      <AnimatePresence>{wrapped && !recapMois && !qcmOuvert && <Wrapped d={d} lundi={wrapped} fermer={fermerWrapped} />}</AnimatePresence>
+      <AnimatePresence>{roulette && !wrapped && !recapMois && !qcmOuvert && <Roulette d={d} fermer={() => setRoulette(false)} sauverSuivi={sauverSuiviVie} />}</AnimatePresence>
       <FicheArsenal d={d} onglet={ongletArsenal} setOnglet={setOngletArsenal} fermer={() => setOngletArsenal(null)} sauver={sauverSuiviVie} sauverObjectif={sauverObjectifVie} />
       <AnimatePresence>{coffres && <OuvertureCoffres d={d} fermer={() => setCoffres(false)} sauver={sauverSuiviVie} />}</AnimatePresence>
       <AnimatePresence>

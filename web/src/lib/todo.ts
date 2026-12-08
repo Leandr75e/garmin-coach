@@ -7,7 +7,8 @@
  * Rangement : une tâche = une ligne « vie_objectifs » de type 'tache' (echeance = date visée, auto = le lien),
  * cochée = une ligne « vie_suivi » t_<id> (le jour où tu l'as faite).
  */
-import { decaler, lundi } from './dates.js'
+import { aujourdhui, decaler, lundi } from './dates.js'
+import type { ObjectifRadar } from './caracteristiques.js'
 import type { Donnees, ObjectifVie, SuiviVie } from './types.js'
 import {
   cleObjectif, clePeriodeMois, clePeriodeSaison, defiDuMois, etapesDe, finMois, finSaison, MOIS_PROJETS, objectifsPerso, queteDeSaison,
@@ -86,6 +87,8 @@ export function idees(d: Donnees, jour: string, type: 'moyen' | 'long'): Projet[
   return [...IDEES_PROFIL.filter((p) => p.type === type), ...catalogue].filter((p) => !deja.has(p.titre))
 }
 export const echeanceType = (type: 'moyen' | 'long', jour: string) => (type === 'moyen' ? finMois(decaler(jour, 25)) : finSaison(decaler(jour, 80)))
+/** Un objectif proposé par ton radar (lib/caracteristiques.ts), prêt à être enregistré */
+export const objectifDuRadar = (o: ObjectifRadar) => nouvelObjectif('moyen', o.titre, o.emoji, o.categorie, o.etapes, echeanceType('moyen', aujourdhui()))
 export function nouvelObjectif(type: 'moyen' | 'long', titre: string, emoji: string, categorie: string, etapes: string[], echeance: string | null): ObjectifVie {
   return { id: nouvelId(), type, titre: titre.trim(), emoji: emoji || '🎯', categorie, cible: null, auto: null, echeance,
     etapes: JSON.stringify(etapes.map((e) => e.trim()).filter(Boolean)), cree_le: new Date().toISOString(), archive: 0, ordre: 0 }

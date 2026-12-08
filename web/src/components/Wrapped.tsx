@@ -11,42 +11,47 @@ import { moisAnnee } from '../lib/objectifs'
 import type { Donnees } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 import { wrapped as calculer } from '../lib/wrapped'
+import { succes } from '../lib/succes'
 
 const DUREE = 6500   // ms par écran
 
-function Ecart({ val, avant, unite = '', inverse = false, fmt = (x: number) => nb(x) }: { val: number | null; avant: number | null; unite?: string; inverse?: boolean; fmt?: (x: number) => string }) {
-  if (val == null || avant == null) return null
-  const e = val - avant
-  if (Math.abs(e) < 0.5) return <div className="small" style={{ opacity: 0.8 }}>= comme la semaine d'avant</div>
-  const bien = inverse ? e < 0 : e > 0
-  return <div style={{ fontWeight: 500, color: bien ? '#3ddc97' : '#f0697a' }}>{e > 0 ? '▲ +' : '▼ −'}{fmt(Math.abs(e))}{unite} vs semaine d'avant</div>
+/** Badges, paliers de trophées, collections et succès cachés débloqués entre deux dates (dates gardées sur le téléphone et en ligne) */
+export function debloquesEntre(d: Donnees, debut: string, fin: string) {
+  const dates = lireDeblocages(d.deblocages) ?? {}
+  const noms = new Map<string, string>()
+  badges(d).forEach((b) => noms.set(`b:${b.id}`, `${b.emoji} ${b.nom}`))
+  trophees(d).forEach((tr) => NIVEAUX_TROPHEE.forEach((nv) => noms.set(`t:${tr.id}:${nv.cle}`, `${tr.emoji} ${tr.nom} ${nv.nom}`)))
+  COLLECTIONS.forEach((c) => noms.set(`c:${c.id}`, `${c.emoji} Collection ${c.nom} (titre « ${c.titre} »)`))
+  succes(d).forEach((s) => noms.set(`s:${s.id}`, `${s.emoji} ${s.nom} (succès caché)`))
+  return Object.entries(dates).filter(([, j]) => j && j >= debut && j <= fin).map(([id]) => noms.get(id)).filter((x): x is string => !!x)
 }
 
-const Gros = ({ children, delai = 0.15 }: { children: ReactNode; delai?: number }) => (
+export function Ecart({ val, avant, unite = '', inverse = false, fmt = (x: number) => nb(x), vs = "semaine d'avant" }: { val: number | null; avant: number | null; unite?: string; inverse?: boolean; fmt?: (x: number) => string; vs?: string }) {
+  if (val == null || avant == null) return null
+  const e = val - avant
+  if (Math.abs(e) < 0.5) return <div className="small" style={{ opacity: 0.8 }}>= comme {vs === "semaine d'avant" ? "la semaine d'avant" : `le ${vs}`}</div>
+  const bien = inverse ? e < 0 : e > 0
+  return <div style={{ fontWeight: 500, color: bien ? '#3ddc97' : '#f0697a' }}>{e > 0 ? '▲ +' : '▼ −'}{fmt(Math.abs(e))}{unite} vs {vs}</div>
+}
+
+export const Gros = ({ children, delai = 0.15 }: { children: ReactNode; delai?: number }) => (
   <motion.div initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: delai, type: 'spring', stiffness: 180, damping: 13 }}
     style={{ fontSize: 80, fontWeight: 200, lineHeight: 1, letterSpacing: '-0.03em', margin: '8px 0 10px' }}>{children}</motion.div>
 )
-const Ligne = ({ children, i }: { children: ReactNode; i: number }) => (
+export const Ligne = ({ children, i }: { children: ReactNode; i: number }) => (
   <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 + i * 0.25 }}
     style={{ fontSize: 17, margin: '10px 0', lineHeight: 1.35 }}>{children}</motion.div>
 )
-const Surtitre = ({ children }: { children: ReactNode }) => (
+export const Surtitre = ({ children }: { children: ReactNode }) => (
   <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 0.85, y: 0 }} style={{ fontSize: 11, letterSpacing: '.22em', fontWeight: 500, textTransform: 'uppercase' }}>{children}</motion.div>
 )
 
 export function Wrapped({ d, lundi, fermer }: { d: Donnees; lundi: string; fermer: () => void }) {
   const w = useMemo(() => calculer(d, lundi), [d, lundi])
   // Badges et paliers débloqués pendant la semaine (dates gardées sur le téléphone)
-  const debloques = useMemo(() => {
-    const dates = lireDeblocages(d.deblocages) ?? {}, fin = w.dimanche
-    const noms = new Map<string, string>()
-    badges(d).forEach((b) => noms.set(`b:${b.id}`, `${b.emoji} ${b.nom}`))
-    trophees(d).forEach((tr) => NIVEAUX_TROPHEE.forEach((nv) => noms.set(`t:${tr.id}:${nv.cle}`, `${tr.emoji} ${tr.nom} ${nv.nom}`)))
-    COLLECTIONS.forEach((c) => noms.set(`c:${c.id}`, `${c.emoji} Collection ${c.nom} (titre « ${c.titre} »)`))
-    return Object.entries(dates).filter(([, j]) => j && j >= w.lundi && j <= fin).map(([id]) => noms.get(id)).filter((x): x is string => !!x)
-  }, [d, w])
+  const debloques = useMemo(() => debloquesEntre(d, w.lundi, w.dimanche), [d, w])
 
-  const ecrans: { fond: string; contenu: ReactNode }[] = [
+  const ecrans: Ecran[] = [
     { fond: '#6a4cc4', contenu: <>
       <Surtitre>Ton Wrapped</Surtitre>
       <Gros>🎬</Gros>
@@ -114,6 +119,12 @@ export function Wrapped({ d, lundi, fermer }: { d: Donnees; lundi: string; ferme
     </> },
   ]
 
+  return <Histoires ecrans={ecrans} fermer={fermer} />
+}
+
+export interface Ecran { fond: string; contenu: ReactNode }
+/** Le lecteur façon « stories » : défilement automatique, barres de progression, boutons à la fin */
+export function Histoires({ ecrans, fermer, fin = "C'est parti 💪" }: { ecrans: Ecran[]; fermer: () => void; fin?: string }) {
   const [i, setI] = useState(0)
   const dernier = i === ecrans.length - 1
   useEffect(() => {
@@ -156,7 +167,7 @@ export function Wrapped({ d, lundi, fermer }: { d: Donnees; lundi: string; ferme
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1 }}
           style={{ position: 'absolute', left: 24, right: 24, bottom: 'calc(env(safe-area-inset-bottom) + 28px)', display: 'flex', gap: 10, maxWidth: 460, margin: '0 auto' }}>
           <button className="btn ghost" style={{ flex: 1 }} onClick={() => setI(0)}>↺ Revoir</button>
-          <button className="btn" style={{ flex: 1 }} onClick={fermer}>C'est parti 💪</button>
+          <button className="btn" style={{ flex: 1 }} onClick={fermer}>{fin}</button>
         </motion.div>
       )}
     </motion.div>

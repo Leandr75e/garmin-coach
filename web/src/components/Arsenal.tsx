@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { AnimatePresence, motion } from 'motion/react'
 import {
   achatsRecompenses, arsenal, BRANCHES, catalogue, COSMETIQUES, GAMMES, ligneAchat, ligneAchatRecompense, ligneStyle, ligneTalent, ligneUsage,
-  nomTheme, nouvelleRecompense, POUVOIRS, prixCosmetique, prixPouvoir, prixRecompense, prixReinitialiser, raisonTalent, recompenses, verrouille,
+  nomTheme, nouvelleRecompense, POUVOIRS, prixCosmetique, prixEveil, prixPouvoir, prixRecompense, prixReinitialiser, raisonTalent, recompenses, verrouille,
   type Cosmetique, type Emplacement, type EtatArsenal, type Gamme, type IdPouvoir,
 } from '../lib/arsenal'
 import { aujourdhui, dateCourte } from '../lib/dates'
@@ -406,6 +406,28 @@ function Style({ d, a, sauver }: { d: Donnees; a: EtatArsenal; sauver: (s: Suivi
           : slot === 'cadre' ? 'Entoure ton niveau dans le Profil, avec sa couronne lumineuse.'
           : 'Remplace ton grade sous ton niveau, dans le Profil.'}
       </p>
+      {slot === 'theme' && (() => {
+        // ✦ Éveil du thème porté : des effets en plus, pour toujours (un achat par thème)
+        const t = a.style.theme, ev = a.style.eveilles.has(t.id), prix = prixEveil(d, t), coul = t.accent?.[0] ?? '#3ddc97'
+        return (
+          <div className="card" style={{ marginBottom: 12, padding: 14, position: 'relative', overflow: 'hidden',
+            background: `linear-gradient(135deg, color-mix(in srgb, ${coul} ${ev ? 20 : 10}%, transparent), transparent 60%), var(--card)`,
+            borderColor: `color-mix(in srgb, ${coul} ${ev ? 60 : 30}%, transparent)` }}>
+            <div className="row" style={{ alignItems: 'center' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 700, color: coul }}>✦ Éveil · {t.nom}</div>
+                <div className="small muted" style={{ fontSize: 12, marginTop: 2, lineHeight: 1.35 }}>
+                  {ev ? 'Ton thème est éveillé : titres lumineux, décor plus intense, étincelles et onglets qui brillent.'
+                    : 'Pour le thème que tu portes : titres lumineux, décor plus intense, étincelles et onglets qui brillent. Pour toujours.'}
+                </div>
+              </div>
+              {ev ? <span style={{ flex: 'none', fontWeight: 700, color: coul, fontSize: 13 }}>✓ Éveillé</span>
+                : <span style={{ flex: 'none' }}><Confirmer texte={`🪙 ${prix}`} confirmer="Éveiller ?" couleur={coul} desactive={a.pieces < prix}
+                    faire={async () => { vibrer([20, 50, 20, 50, 40]); await sauver(ligneAchat(`ev:${t.id}`, prix)) }} /></span>}
+            </div>
+          </div>
+        )
+      })()}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
         {liste.map((c) => {
           const a_ = a.style.possedes.has(c.id), sur = porte.id === c.id, prix = prixCosmetique(d, c), r = RARETES[c.rarete]
@@ -415,17 +437,18 @@ function Style({ d, a, sauver }: { d: Donnees; a: EtatArsenal; sauver: (s: Suivi
                 background: sur ? `linear-gradient(165deg, color-mix(in srgb, ${r.couleur} 18%, var(--card)), var(--card) 75%)` : 'var(--card)',
                 border: `1px solid ${sur ? r.couleur : a_ ? `color-mix(in srgb, ${r.couleur} 35%, transparent)` : 'var(--line)'}` }}>
               <div style={{ filter: a_ || prix != null ? 'none' : 'grayscale(.6) opacity(.6)' }}><Apercu c={c} /></div>
-              <div style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.2 }}>{c.slot === 'titre' && c.id !== 'titre-niveau' ? r.nom : c.nom}</div>
+              <div style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.2 }}>{c.slot === 'titre' && c.id !== 'titre-niveau' ? r.nom : c.nom}{a.style.eveilles.has(c.id) && <span style={{ color: c.accent?.[0] }}> ✦</span>}</div>
               {c.slot !== 'titre' && <div style={{ fontSize: 10, color: r.couleur, fontWeight: 600, marginTop: -4 }}>{r.nom}</div>}
               {sur ? <span style={{ fontSize: 11.5, fontWeight: 700, color: r.couleur }}>✓ Porté</span>
                 : a_ ? <span className="small muted" style={{ fontSize: 11.5 }}>Porter</span>
+                : c.deblocage ? <span className="small muted" style={{ fontSize: 11 }}>🔒 {c.deblocage.texte}</span>
                 : prix == null ? <span className="small muted" style={{ fontSize: 11 }}>🎁 Coffres</span>
                 : <Confirmer texte={`🪙 ${prix}`} confirmer="Acheter ?" desactive={a.pieces < prix} faire={() => acheter(c, prix)} />}
             </motion.div>
           )
         })}
       </div>
-      <p className="small muted" style={{ margin: '12px 0 0', fontSize: 12 }}>Les styles Légendaires et Mythiques ne s'obtiennent que dans les coffres.</p>
+      <p className="small muted" style={{ margin: '12px 0 0', fontSize: 12 }}>🎁 Légendaires et Mythiques : seulement dans les coffres. 🔒 À débloquer : succès cachés (Profil › Badges), niveau, collections.</p>
     </div>
   )
 }
