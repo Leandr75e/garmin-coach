@@ -295,16 +295,20 @@ const POOL_ROULETTE = [...QUOTIDIEN, ...QUOTIDIEN_PROFIL, ...QUOTIDIEN_ROULETTE]
 export const idPouvoir = (j: string, p: string, k: number) => `pv_${j}_${p}_${k}`
 export const usagesPouvoir = (d: Donnees, j: string, p: string) => d.vie_suivi.filter((s) => s.id.startsWith(`pv_${j}_${p}_`)).length
 export const pouvoirActif = (d: Donnees, j: string, p: string) => usagesPouvoir(d, j, p) > 0
-export const rangTalent = (d: Donnees, t: string) => d.vie_suivi.find((s) => s.id === `talent_${t}`)?.valeur ?? 0
+/** Rang d'un talent. Avec un jour : 0 avant le jour où tu l'as appris (un talent n'agit jamais sur le passé, sinon l'XP gonflerait d'un coup) */
+export const rangTalent = (d: Donnees, t: string, j?: string) => {
+  const s = d.vie_suivi.find((x) => x.id === `talent_${t}`)
+  return !s || (j && j < s.jour) ? 0 : s.valeur
+}
 const jourSemaine = (j: string) => new Date(j + 'T12:00').getDay()
 /** Pas de perte d'XP ce jour-là (🛡️ bouclier, ou talent Inébranlable le dimanche) */
-export const protegeLe = (d: Donnees, j: string) => pouvoirActif(d, j, 'bouclier') || (rangTalent(d, 'roc') > 0 && jourSemaine(j) === 0)
-/** 3 cartes, ou 4 (🃏 carte bonus, ou talent Main pleine le week-end) */
-export const nbCartes = (d: Donnees, j: string) => 3 + (pouvoirActif(d, j, 'carte') || (rangTalent(d, 'main') > 0 && [0, 6].includes(jourSemaine(j))) ? 1 : 0)
-/** Chances (en %) de chaque rareté : Normale, Rare, Épique, Légendaire (le talent Œil du joueur les améliore) */
-export function chancesRoulette(d?: Donnees) {
-  const r = d ? rangTalent(d, 'oeil') : 0
-  return [40 - 4 * r, 30, 20 + 2 * r, 10 + 2 * r]
+export const protegeLe = (d: Donnees, j: string) => pouvoirActif(d, j, 'bouclier') || (rangTalent(d, 'roc', j) > 0 && jourSemaine(j) === 0)
+/** 3 cartes, ou 4 (🃏 carte bonus, talent Main pleine le week-end, talent Grand joueur tous les jours) */
+export const nbCartes = (d: Donnees, j: string) => 3 + (pouvoirActif(d, j, 'carte') || rangTalent(d, 'grandjeu', j) > 0 || (rangTalent(d, 'main', j) > 0 && [0, 6].includes(jourSemaine(j))) ? 1 : 0)
+/** Chances (en %) de chaque rareté : Normale, Rare, Épique, Légendaire (talents Œil du joueur et Étoile filante) */
+export function chancesRoulette(d?: Donnees, j?: string) {
+  const o = d ? rangTalent(d, 'oeil', j) : 0, e = d ? rangTalent(d, 'etoile', j) : 0
+  return [40 - 4 * o - 3 * e, 30, 20 + 2 * o, 10 + 2 * o + 3 * e]
 }
 
 /** Les cartes de la roulette ce jour-là : la rareté de chaque carte est tirée au sort (mêmes cartes sur tous tes appareils).
@@ -313,7 +317,7 @@ export function optionsRoulette(j: string, d?: Donnees): Mission[] {
   const pris = new Set(tiresDuJour(j).map((m) => m.id))
   const idx = indexJour(j), relances = d ? usagesPouvoir(d, j, 'relance') : 0
   const hasard = aleatoire(idx * 7919 + relances * 104729 + 61)
-  const chances = chancesRoulette(d), total = chances.reduce((a, b) => a + b, 0)
+  const chances = chancesRoulette(d, j), total = chances.reduce((a, b) => a + b, 0)
   return Array.from({ length: d ? nbCartes(d, j) : 3 }, (_, c) => {
     let x = hasard() * total, n = 1
     while (n < 4 && x >= chances[n - 1]) { x -= chances[n - 1]; n++ }
@@ -386,12 +390,12 @@ export const objectifsPerso = (d: Donnees) =>
   (d.vie_objectifs ?? []).filter((o) => (o.type === 'moyen' || o.type === 'long') && !o.archive).sort((a, b) => a.ordre - b.ordre || a.cree_le.localeCompare(b.cree_le))
 const objectifsPersoTous = (d: Donnees) => (d.vie_objectifs ?? []).filter((o) => o.type === 'moyen' || o.type === 'long')
 
-/** XP de la to-do : 15 par tâche avant l'équilibrage, puis 5 par tâche et 6 tâches payées par jour au maximum */
+/** XP de la to-do : 5 par tâche, 6 tâches payées par jour au maximum */
 export function xpTaches(lignes: SuiviVie[]) {
   const parJour = new Map<string, number>()
   for (const s of lignes) parJour.set(s.jour, (parJour.get(s.jour) ?? 0) + 1)
   let xp = 0
-  for (const [j, n] of parJour) xp += j < EQUILIBRAGE ? n * ANCIEN_XP_TACHE : Math.min(n, PLAFOND_TACHES) * XP_VIE.tache
+  for (const n of parJour.values()) xp += Math.min(n, PLAFOND_TACHES) * XP_VIE.tache
   return xp
 }
 /** Tâches encore payées aujourd'hui (au-delà du plafond, cocher reste utile mais ne rapporte plus d'XP) */
@@ -399,14 +403,13 @@ export const tachesPayeesRestantes = (d: Donnees, j: string) =>
   Math.max(0, PLAFOND_TACHES - d.vie_suivi.filter((s) => s.id.startsWith('t_') && s.valeur > 0 && s.jour === j).length)
 
 /**
- * Ce que rapporte un objectif perso. Depuis l'équilibrage : un budget fixe réparti sur ses étapes (jamais plus qu'avant
- * par étape), et le bonus de fin entier seulement si l'objectif a vécu assez longtemps (sinon la moitié).
+ * Ce que rapporte un objectif perso : un budget fixe réparti sur ses étapes (jamais plus que le défi du mois par étape),
+ * et le bonus de fin entier seulement si l'objectif a vécu assez longtemps (sinon la moitié).
  */
 export function xpObjectifPerso(o: ObjectifVie) {
   const long = o.type === 'long'
   const [xpE, xpF] = long ? [XP_VIE.etapeSaison, XP_VIE.saison] : [XP_VIE.etapeMois, XP_VIE.mois]
   const mini = DUREE_MINI[long ? 'long' : 'moyen']
-  if (o.cree_le.slice(0, 10) < EQUILIBRAGE) return { etape: xpE, fin: xpF, mini: 0, bonus: (): number => xpF }
   const n = Math.max(1, etapesDe(o).length)
   const etape = Math.max(5, Math.min(xpE, Math.round(BUDGET_ETAPES[long ? 'long' : 'moyen'] / n / 5) * 5))
   const bonus = (faites: (string | null)[]) => {
@@ -427,17 +430,19 @@ export function etapesFaitesPerso(d: Donnees, o: ObjectifVie) {
 export function xpMission(m: Mission, d?: Donnees, j?: string) {
   if (!m.roulette) return XP_VIE.mission
   let xp = NIVEAUX[niveauDe(m)].xp
-  if (d && j) { if (rangTalent(d, 'elu')) xp = Math.round(xp * 1.25); if (pouvoirActif(d, j, 'double')) xp *= 2 }
+  if (d && j) { if (rangTalent(d, 'elu', j)) xp = Math.round(xp * 1.25); if (pouvoirActif(d, j, 'double')) xp *= 2 }
   return xp
 }
 /** XP perdus si la mission est ratée (🛡️ bouclier et talent Peau dure compris) */
 export function rateMission(m: Mission, d?: Donnees, j?: string) {
   const base = m.roulette ? -NIVEAUX[niveauDe(m)].rate : -XP_VIE.rateJour
   if (!d || !j) return base
-  return protegeLe(d, j) ? 0 : Math.round(base * (1 - 0.15 * rangTalent(d, 'peau')))
+  if (protegeLe(d, j)) return 0
+  const perte = Math.round(base * (1 - 0.15 * rangTalent(d, 'peau', j)))
+  return rangTalent(d, 'increvable', j) ? Math.min(perte, 5) : perte
 }
-/** XP perdus par mission de la semaine ratée (talent Second souffle compris) */
-const rateHebdo = (d: Donnees) => Math.round(-XP_VIE.rateHebdo * (1 - 0.25 * rangTalent(d, 'souffle')))
+/** XP perdus par mission de la semaine ratée (talent Second souffle compris, s'il est appris avant la fin de la semaine) */
+const rateHebdo = (d: Donnees, l: string) => Math.round(-XP_VIE.rateHebdo * (1 - 0.25 * rangTalent(d, 'souffle', decaler(l, 6))))
 /** 🧊 La série tient ce jour-là malgré une journée ratée (pouvoir Gel) */
 export const geleLe = (d: Donnees, j: string) => pouvoirActif(d, j, 'gel')
 
@@ -449,15 +454,14 @@ export function scoreJour(d: Donnees, j: string): number {
 }
 
 /**
- * Équilibrage de l'économie (à partir de ce jour, jamais rétroactif : l'XP déjà gagnée reste) :
- *  - to-do : 5 XP par tâche, 6 tâches payées par jour au maximum (avant : 15 XP, sans limite)
- *  - objectifs perso : un budget d'XP fixe réparti sur les étapes (le nombre d'étapes ne change plus le total),
+ * Équilibrage de l'économie (appliqué à tout l'historique, pour remettre les soldes d'aplomb) :
+ *  - to-do : 5 XP par tâche, 6 tâches payées par jour au maximum
+ *  - objectifs perso : un budget d'XP fixe réparti sur les étapes (le nombre d'étapes ne change pas le total),
  *    et le bonus de fin complet seulement si l'objectif a vécu au moins 7 jours (moyen terme) ou 30 jours (long terme)
  *  - records : un seul record payé par exercice et par jour
+ *  - talents : ils agissent à partir du jour où tu les apprends, jamais sur le passé
  */
-export const EQUILIBRAGE = '2026-12-09'
 export const PLAFOND_TACHES = 6
-const ANCIEN_XP_TACHE = 15
 export const BUDGET_ETAPES = { moyen: 120, long: 240 }
 export const DUREE_MINI = { moyen: 7, long: 30 }
 
@@ -467,7 +471,7 @@ export const XP_VIE = { tache: 5, mission: 10, journeeParfaite: 25, rateJour: -5
 export function statsVie(d: Donnees) {
   const auj = aujourdhui()
   let gagne = 0, perdu = 0, faites = 0, ratees = 0, parfaites = 0, serie = 0, meilleure = 0, hebdos = 0, semainesParfaites = 0
-  const sangFroid = rangTalent(d, 'gelnat') > 0, moisSauves = new Set<string>()
+  const moisSauves = new Set<string>()
   for (let j = DEBUT; j <= auj; j = decaler(j, 1)) {
     const ms = missionsDuJour(j, d)
     const etats = ms.map((m) => faite(d, m, j))
@@ -478,9 +482,9 @@ export function statsVie(d: Donnees) {
     ratees += manquees; perdu += passe ? ms.reduce((t, m, i) => t + (etats[i] === false ? rateMission(m, d, j) : 0), 0) : 0
     if (n === ms.length) { parfaites++; gagne += XP_VIE.journeeParfaite; serie++ }
     else if (passe) {
-      // 🧊 Gel, ou talent Sang-froid (une journée ratée par mois) : la série tient
-      if (geleLe(d, j)) { /* gelée */ } else if (sangFroid && serie > 0 && !moisSauves.has(j.slice(0, 7))) moisSauves.add(j.slice(0, 7))
-      else serie = 0
+      // 🧊 Gel, ou talent Sang-froid (une journée ratée par mois) : la série tient. Talent Rebond : elle repart à la moitié.
+      if (geleLe(d, j)) { /* gelée */ } else if (rangTalent(d, 'gelnat', j) > 0 && serie > 0 && !moisSauves.has(j.slice(0, 7))) moisSauves.add(j.slice(0, 7))
+      else serie = rangTalent(d, 'rebond', j) > 0 ? Math.floor(serie / 2) : 0
     }
     meilleure = Math.max(meilleure, serie)
   }
@@ -489,7 +493,7 @@ export function statsVie(d: Donnees) {
     const ok = ms.filter((m) => compteHebdo(d, m, l) >= m.cible).length
     hebdos += ok; gagne += ok * XP_VIE.hebdo
     if (ok === ms.length) { semainesParfaites++; gagne += XP_VIE.semaineParfaite }
-    if (l < lundi(auj)) perdu += (ms.length - ok) * rateHebdo(d)
+    if (l < lundi(auj)) perdu += (ms.length - ok) * rateHebdo(d, l)
   }
   let etapes = 0, projets = 0
   const vus = new Set<string>()
@@ -541,7 +545,7 @@ export function historiqueSemaines(d: Donnees) {
     let gain = sem.reduce((t, x) => t + x.gain, 0), perte = sem.reduce((t, x) => t + x.perte, 0)
     const ms = missionsDeLaSemaine(l), ok = ms.filter((m) => compteHebdo(d, m, l) >= m.cible).length
     gain += ok * XP_VIE.hebdo + (ok === ms.length ? XP_VIE.semaineParfaite : 0)
-    if (l < lundi(auj)) perte += (ms.length - ok) * rateHebdo(d)
+    if (l < lundi(auj)) perte += (ms.length - ok) * rateHebdo(d, l)
     gain += d.vie_suivi.filter((s) => s.id.startsWith('e_') && s.valeur > 0 && s.jour >= l && s.jour < fin)
       .reduce((t, s) => t + (s.objectif_id.startsWith('saison_') ? XP_VIE.etapeSaison : XP_VIE.etapeMois), 0)
     gain += xpTaches(d.vie_suivi.filter((s) => s.id.startsWith('t_') && s.valeur > 0 && s.jour >= l && s.jour < fin))

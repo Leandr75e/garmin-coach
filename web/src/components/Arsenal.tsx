@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   achatsRecompenses, arsenal, BRANCHES, catalogue, COSMETIQUES, GAMMES, ligneAchat, ligneAchatRecompense, ligneStyle, ligneTalent, ligneUsage,
@@ -280,6 +280,8 @@ function Pouvoirs({ d, a, sauver }: { d: Donnees; a: EtatArsenal; sauver: (s: Su
 // ------------------------------------------------------------------ 🌳 Talents
 function Talents({ d, a, sauver }: { d: Donnees; a: EtatArsenal; sauver: (s: SuiviVie) => Promise<void> }) {
   const [choisi, setChoisi] = useState<[number, number] | null>(null)
+  // L'arbre est haut : le détail du talent touché vient sous les yeux dès qu'il apparaît
+  const montrer = useCallback((el: HTMLDivElement | null) => { if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 80) }, [])
   const prixReset = prixReinitialiser(d)
   const depenses = Object.values(a.rangs).reduce((x, y) => x + y, 0)
   const b = choisi ? BRANCHES[choisi[0]] : null, t = b && choisi ? b.talents[choisi[1]] : null
@@ -313,11 +315,11 @@ function Talents({ d, a, sauver }: { d: Donnees; a: EtatArsenal; sauver: (s: Sui
                 const lienActif = i > 0 && a.rangs[br.talents[i - 1].id] > 0
                 return (
                   <div key={ta.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                    {i > 0 && <div style={{ width: 2, height: 14, borderRadius: 2, background: lienActif ? br.couleur : 'var(--line-2)', opacity: lienActif ? 0.8 : 1 }} />}
+                    {i > 0 && <div style={{ width: 2, height: 10, borderRadius: 2, background: lienActif ? br.couleur : 'var(--line-2)', opacity: lienActif ? 0.8 : 1 }} />}
                     <motion.button whileTap={{ scale: 0.9 }} onClick={() => { vibrer(6); setChoisi(sel ? null : [ib, i]) }}
                       animate={dispo ? { boxShadow: [`0 0 0px ${br.couleur}00`, `0 0 16px ${br.couleur}99`, `0 0 0px ${br.couleur}00`] } : { boxShadow: r ? `0 0 14px ${br.couleur}66` : '0 0 0 #0000' }}
                       transition={dispo ? { repeat: Infinity, duration: 1.8 } : undefined}
-                      style={{ width: 52, height: 52, borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 22, position: 'relative',
+                      style={{ width: 48, height: 48, borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 21, position: 'relative',
                         background: r ? `radial-gradient(circle at 35% 30%, color-mix(in srgb, ${br.couleur} 70%, #fff), color-mix(in srgb, ${br.couleur} 35%, #0b0c0f))` : 'var(--card-2)',
                         border: `2px solid ${sel ? '#fff' : r || dispo ? br.couleur : 'var(--line-2)'}`, filter: bloque ? 'grayscale(1) opacity(.45)' : 'none' }}>
                       {ta.emoji}
@@ -336,8 +338,8 @@ function Talents({ d, a, sauver }: { d: Donnees; a: EtatArsenal; sauver: (s: Sui
       </div>
       <AnimatePresence mode="wait">
         {t && b ? (
-          <motion.div key={t.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }}
-            style={{ marginTop: 14, padding: 14, borderRadius: 18, background: `linear-gradient(150deg, color-mix(in srgb, ${b.couleur} 14%, transparent), transparent 70%)`, border: `1px solid color-mix(in srgb, ${b.couleur} 35%, transparent)` }}>
+          <motion.div ref={montrer} key={t.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }}
+            style={{ marginTop: 14, padding: 14, scrollMarginBottom: 16, borderRadius: 18, background: `linear-gradient(150deg, color-mix(in srgb, ${b.couleur} 14%, transparent), transparent 70%)`, border: `1px solid color-mix(in srgb, ${b.couleur} 35%, transparent)` }}>
             <div className="row">
               <div style={{ fontWeight: 600, fontSize: 16 }}>{t.emoji} {t.nom}</div>
               <span className="small" style={{ color: b.couleur, fontWeight: 600 }}>Rang {a.rangs[t.id]}/{t.max}</span>
@@ -352,7 +354,7 @@ function Talents({ d, a, sauver }: { d: Donnees; a: EtatArsenal; sauver: (s: Sui
           </motion.div>
         ) : (
           <motion.p key="aide" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="small muted" style={{ margin: '14px 0 0', textAlign: 'center' }}>
-            Touche un talent pour voir ce qu'il fait. Chaque branche se débloque de haut en bas.
+            Touche un talent pour voir ce qu'il fait. Chaque branche se débloque de haut en bas, et un talent agit à partir du jour où tu l'apprends.
           </motion.p>
         )}
       </AnimatePresence>

@@ -3,7 +3,8 @@
  *  - 🪙 Pièces : 1 pour 10 XP gagnés, plus celles des coffres. À dépenser en pouvoirs et en style.
  *  - 🎁 Coffres : 3 de bienvenue, puis 1 à chaque niveau gagné (au moins Épique tous les 5 niveaux).
  *  - ⚡ Pouvoirs : relance, carte bonus, double XP, bouclier, gel de série.
- *  - 🌳 Talents : 1 point par niveau, à placer dans 3 branches (Destin, Résilience, Fortune).
+ *  - 🌳 Talents : 1 point par niveau, à placer dans 3 branches de 7 talents (Destin, Résilience, Fortune).
+ *    Un talent agit à partir du jour où tu l'apprends.
  *  - 🎨 Style : thèmes, cadres de niveau et titres.
  *  - 🛍️ Boutique : TES vraies récompenses (un resto, une soirée jeu…), avec le prix que tu choisis.
  * Tout est rangé dans « vie_suivi » (achats, coffres ouverts, pouvoirs utilisés, talents, style porté) :
@@ -13,7 +14,7 @@
 import { aujourdhui, decaler, lundi } from './dates'
 import { profil, RARETES, type Rarete } from './gamification'
 import type { Donnees, ObjectifVie, SuiviVie } from './types'
-import { idPouvoir, rangTalent, usagesPouvoir } from './vie'
+import { choixRoulette, faite, historiqueJours, idPouvoir, rangTalent, usagesPouvoir } from './vie'
 
 // --- Hasard reproductible (un coffre donne le même contenu sur tous tes appareils)
 function hasard(graine: number) {
@@ -50,18 +51,27 @@ export const BRANCHES: Branche[] = [
     { id: 'seconde', emoji: '🔁', nom: 'Seconde chance', max: 1, requis: 2, effet: () => 'Une relance gratuite chaque semaine' },
     { id: 'main', emoji: '🃏', nom: 'Main pleine', max: 1, requis: 3, effet: () => '4 cartes à la roulette le samedi et le dimanche' },
     { id: 'elu', emoji: '👑', nom: 'L\'élu', max: 1, requis: 5, effet: () => '+25 % d\'XP sur la mission de la roulette' },
+    { id: 'etoile', emoji: '🌠', nom: 'Étoile filante', max: 2, requis: 6, effet: (r) => `+${3 * r} % de cartes Légendaires à la roulette` },
+    { id: 'jackpot', emoji: '💰', nom: 'Jackpot', max: 1, requis: 8, effet: () => '+20 🪙 pour chaque mission Légendaire réussie' },
+    { id: 'grandjeu', emoji: '🎴', nom: 'Grand joueur', max: 1, requis: 9, effet: () => '4 cartes à la roulette, tous les jours' },
   ] },
   { id: 'resilience', nom: 'Résilience', emoji: '🛡️', couleur: '#3ddc97', talents: [
     { id: 'peau', emoji: '🪨', nom: 'Peau dure', max: 3, requis: 0, effet: (r) => `−${15 * r} % d'XP perdus par mission du jour ratée` },
     { id: 'souffle', emoji: '🌬️', nom: 'Second souffle', max: 2, requis: 2, effet: (r) => `−${25 * r} % d'XP perdus par mission de la semaine ratée` },
     { id: 'gelnat', emoji: '❄️', nom: 'Sang-froid', max: 1, requis: 3, effet: () => 'Ta série résiste à une journée ratée par mois' },
     { id: 'roc', emoji: '⛰️', nom: 'Inébranlable', max: 1, requis: 5, effet: () => 'Le dimanche, aucune mission ratée ne coûte d\'XP' },
+    { id: 'rebond', emoji: '🔄', nom: 'Rebond', max: 1, requis: 7, effet: () => 'Une série cassée repart à la moitié au lieu de zéro' },
+    { id: 'prevoyance', emoji: '🧰', nom: 'Prévoyance', max: 1, requis: 8, effet: () => 'Bouclier et Gel de série à moitié prix' },
+    { id: 'increvable', emoji: '♾️', nom: 'Increvable', max: 1, requis: 9, effet: () => 'Une mission du jour ratée ne coûte jamais plus de 5 XP' },
   ] },
   { id: 'fortune', nom: 'Fortune', emoji: '🍀', couleur: '#e6c178', talents: [
     { id: 'bourse', emoji: '💰', nom: 'Bourse pleine', max: 3, requis: 0, effet: (r) => `+${10 * r} % de pièces dans les coffres` },
     { id: 'marchand', emoji: '🏷️', nom: 'Marchand', max: 2, requis: 2, effet: (r) => `−${10 * r} % sur tous les prix` },
     { id: 'chance', emoji: '🔮', nom: 'Flair', max: 2, requis: 3, effet: (r) => `Coffres plus rares : ${r === 1 ? 'un peu' : 'beaucoup'} plus d'Épiques et de Légendaires` },
     { id: 'tresor', emoji: '💎', nom: 'Trésor', max: 1, requis: 5, effet: () => 'Un coffre bonus tous les 2 niveaux' },
+    { id: 'interets', emoji: '📈', nom: 'Intérêts', max: 2, requis: 8, effet: (r) => `+${2 * r} 🪙 par journée parfaite` },
+    { id: 'mecene', emoji: '🎨', nom: 'Mécène', max: 1, requis: 10, effet: () => '−30 % sur le style' },
+    { id: 'magnat', emoji: '🏦', nom: 'Magnat', max: 1, requis: 11, effet: () => 'Chaque coffre ouvert contient un pouvoir de plus' },
   ] },
 ]
 export const PRIX_REINITIALISER = 100
@@ -120,7 +130,7 @@ export const RARETES_COFFRE: RareteCoffre[] = ['commun', 'rare', 'epique', 'lege
 const ordre = (r: Rarete) => RARETES_COFFRE.indexOf(r as RareteCoffre)
 export interface Contenu { r: RareteCoffre; pieces: number; pouvoirs: Partial<Record<IdPouvoir, number>>; cosmetique?: string; talents?: number }
 export interface Coffre { id: string; source: string; rarete?: RareteCoffre; min?: RareteCoffre; contenu: Contenu | null }
-const PIECES: Record<RareteCoffre, number> = { commun: 40, rare: 80, epique: 150, legendaire: 260, mythique: 450 }
+const PIECES: Record<RareteCoffre, number> = { commun: 30, rare: 60, epique: 110, legendaire: 190, mythique: 320 }
 const NB_POUVOIRS: Record<RareteCoffre, number> = { commun: 1, rare: 1, epique: 2, legendaire: 3, mythique: 4 }
 const CHANCE_STYLE: Record<RareteCoffre, number> = { commun: 0, rare: 0.15, epique: 0.4, legendaire: 0.8, mythique: 1 }
 const POIDS_POUVOIRS: [IdPouvoir, number][] = [['relance', 30], ['carte', 20], ['double', 20], ['gel', 15], ['bouclier', 15]]
@@ -168,9 +178,16 @@ export function arsenal(d: Donnees) {
   }
   const coffres: Coffre[] = liste.map((c) => ({ ...c, contenu: ouverts.get(c.id) ?? null }))
 
-  // 🪙 Pièces : 1 pour 10 XP, + coffres, − achats
+  // 🪙 Pièces : 1 pour 10 XP, + coffres, + talents Jackpot et Intérêts (depuis le jour appris), − achats
   const gagnees = Math.floor(Math.max(0, p.xp) / 10)
-  const pieces = gagnees + somme(contenus.map((c) => c.pieces)) - somme(achats.map((a) => a.valeur))
+  const appris = (t: string) => lignes.find((s) => s.id === `talent_${t}` && s.valeur > 0)?.jour ?? null
+  let bonusTalents = 0
+  const dj = appris('jackpot')
+  if (dj) bonusTalents += 20 * lignes.filter((s) => s.id.startsWith('roulette_') && s.valeur === 4 && s.jour >= dj)
+    .filter((s) => { const m = choixRoulette(d, s.jour); return !!m && faite(d, m, s.jour) === true }).length
+  const di = appris('interets')
+  if (di) bonusTalents += 2 * rangTalent(d, 'interets') * historiqueJours(d).filter((x) => x.jour >= di && x.score === 1).length
+  const pieces = gagnees + bonusTalents + somme(contenus.map((c) => c.pieces)) - somme(achats.map((a) => a.valeur))
 
   // ⚡ Pouvoirs : gagnés + achetés − utilisés (les relances gratuites ne comptent pas)
   const stock = Object.fromEntries(POUVOIRS.map((pv) => {
@@ -183,10 +200,10 @@ export function arsenal(d: Donnees) {
   // 🌳 Talents : 1 point par niveau (+ coffres Légendaires et Mythiques)
   const rangs = Object.fromEntries(BRANCHES.flatMap((b) => b.talents.map((t) => [t.id, rangTalent(d, t.id)]))) as Record<string, number>
   const pointsGagnes = p.niveau - 1 + somme(contenus.map((c) => c.talents ?? 0))
-  const points = pointsGagnes - somme(Object.values(rangs))
+  const points = Math.max(0, pointsGagnes - somme(Object.values(rangs)))
 
   return { niveau: p.niveau, xp: p.xp, depart, departConnu: !!ligneDepart, pieces, gagnees, coffres, aOuvrir: coffres.filter((c) => !c.contenu),
-    stock, rangs, points, pointsGagnes, style: style(d) }
+    stock, rangs, points, pointsGagnes, bonusTalents, style: style(d) }
 }
 export type EtatArsenal = ReturnType<typeof arsenal>
 
@@ -197,9 +214,10 @@ const arrondir5 = (x: number) => Math.max(5, Math.round(x / 5) * 5)
 export function prixPouvoir(d: Donnees, id: IdPouvoir, jour = aujourdhui()) {
   const l = lundi(jour), fin = decaler(l, 7)
   const deja = d.vie_suivi.filter((s) => s.id.startsWith('achat_') && s.objectif_id === `pv:${id}` && s.jour >= l && s.jour < fin).length
-  return arrondir5(pouvoir(id).prix * (1 + 0.5 * deja) * remise(d))
+  const prevoyance = rangTalent(d, 'prevoyance') && (id === 'bouclier' || id === 'gel') ? 0.5 : 1
+  return arrondir5(pouvoir(id).prix * (1 + 0.5 * deja) * remise(d) * prevoyance)
 }
-export const prixCosmetique = (d: Donnees, c: Cosmetique) => (c.prix == null ? null : c.prix === 0 ? 0 : arrondir5(c.prix * remise(d)))
+export const prixCosmetique = (d: Donnees, c: Cosmetique) => (c.prix == null ? null : c.prix === 0 ? 0 : arrondir5(c.prix * remise(d) * (rangTalent(d, 'mecene') ? 0.7 : 1)))
 export const prixReinitialiser = (d: Donnees) => arrondir5(PRIX_REINITIALISER * remise(d))
 
 /** Talent Seconde chance : une relance offerte par semaine */
@@ -276,7 +294,7 @@ export function tirerContenu(d: Donnees, a: EtatArsenal, c: Coffre): Contenu {
   if (c.min && ordre(rarete) < ordre(c.min)) rarete = c.min
   let pieces = arrondir5(PIECES[rarete] * (0.8 + r() * 0.4) * (1 + 0.1 * rangTalent(d, 'bourse')))
   const pouvoirs: Partial<Record<IdPouvoir, number>> = {}
-  const nb = rarete === 'commun' ? (r() < 0.5 ? 1 : 0) : NB_POUVOIRS[rarete]
+  const nb = (rarete === 'commun' ? (r() < 0.5 ? 1 : 0) : NB_POUVOIRS[rarete]) + (rangTalent(d, 'magnat') ? 1 : 0)
   for (let k = 0; k < nb; k++) { const p = auPoids(r, POIDS_POUVOIRS); pouvoirs[p] = (pouvoirs[p] ?? 0) + 1 }
   let cosm: string | undefined
   if (r() < CHANCE_STYLE[rarete]) {
