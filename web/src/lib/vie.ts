@@ -43,9 +43,21 @@ const AUTO: Record<string, Test> = {
   ecranSoir: (d, j) => { const q = qcmLendemain(d, j); return q ? !q.ecran_tard : null },
   cafeSoir: (d, j) => { const q = qcmLendemain(d, j); return q ? !q.cafeine_tard : null },
   todo: (d, j) => d.vie_suivi.some((s) => s.id.startsWith('t_') && s.jour === j && s.valeur > 0) || (j === aujourdhui() ? null : false),
+  roulette: (_d, j) => (j === aujourdhui() ? null : false),   // pas de mission choisie : ratée à minuit
 }
 
-export interface Mission { id: string; titre: string; emoji: string; categorie: string; auto?: string; detail?: string; montre?: string }
+export interface Mission {
+  id: string; titre: string; emoji: string; categorie: string; auto?: string; detail?: string; montre?: string
+  niveau?: Niveau        // difficulté (missions de la roulette)
+  roulette?: boolean     // la mission que tu as choisie à la roulette du matin
+}
+// --- Roulette du matin : 3 missions (facile, costaud, héroïque), tu en choisis une. Plus c'est dur, plus ça rapporte… et plus ça coûte si tu la rates.
+export type Niveau = 1 | 2 | 3
+export const NIVEAUX: Record<Niveau, { nom: string; etoiles: string; xp: number; rate: number; couleur: string }> = {
+  1: { nom: 'Facile', etoiles: '★', xp: 15, rate: -5, couleur: '#3ddc97' },
+  2: { nom: 'Costaud', etoiles: '★★', xp: 30, rate: -10, couleur: '#5aa9f0' },
+  3: { nom: 'Héroïque', etoiles: '★★★', xp: 60, rate: -20, couleur: '#e6c178' },
+}
 export interface MissionHebdo extends Mission { cible: number; autoCompte?: (d: Donnees, l: string) => number; montreCompte?: (d: Donnees, l: string) => number }
 
 // --- Missions que ta montre peut valider toute seule (tu peux toujours les cocher à la main)
@@ -119,6 +131,33 @@ export const QUOTIDIEN_PROFIL: Mission[] = [
   { id: 'emotion', titre: 'Noter une émotion forte du jour et son déclencheur', emoji: '🧭', categorie: 'Esprit', detail: 'l\'intelligence émotionnelle se muscle aussi' },
 ]
 
+// --- Missions de la roulette du matin (en plus de celles du dessus, rangées par difficulté)
+export const QUOTIDIEN_ROULETTE: Mission[] = [
+  { id: 'puzzles', titre: '5 puzzles d\'échecs', emoji: '♟️', categorie: 'Esprit', niveau: 1 },
+  { id: 'album', titre: 'Écouter un album en entier, sans rien faire d\'autre', emoji: '💿', categorie: 'Esprit', niveau: 1 },
+  { id: 'veille-quant', titre: 'Lire 3 posts de pros (quant, marchés) et en retenir une idée', emoji: '💼', categorie: 'Carrière', niveau: 1 },
+  { id: 'python', titre: '30 min de Python (exercice ou mini-projet)', emoji: '🐍', categorie: 'Carrière', niveau: 2 },
+  { id: 'echecs', titre: 'Une partie d\'échecs classée, puis analyser ta plus grosse erreur', emoji: '♞', categorie: 'Esprit', niveau: 2 },
+  { id: 'musique', titre: '20 min de musique (jouer, composer ou apprendre)', emoji: '🎹', categorie: 'Esprit', niveau: 2 },
+  { id: 'vente', titre: 'Mettre 2 objets en vente', emoji: '🏷️', categorie: 'Finances', niveau: 2 },
+  { id: 'mobilite', titre: '15 min de mobilité épaules et hanches', emoji: '🦴', categorie: 'Sport', niveau: 2 },
+  { id: 'expliquer', titre: 'Expliquer un concept de finance en 2 min, à voix haute', emoji: '🗣️', categorie: 'Carrière', niveau: 2 },
+  { id: 'deepwork', titre: '1 h de deep work sur ton projet quant, téléphone dans une autre pièce', emoji: '🧮', categorie: 'Carrière', niveau: 3 },
+  { id: 'site', titre: '45 min sur ton site web', emoji: '🌐', categorie: 'Carrière', niveau: 3 },
+  { id: 'zero-ecran', titre: 'Zéro écran loisir de toute la journée', emoji: '📵', categorie: 'Mental', niveau: 3 },
+  { id: 'pompes100', titre: '100 pompes réparties dans la journée', emoji: '💥', categorie: 'Sport', niveau: 3 },
+  { id: 'lire50', titre: 'Lire 50 pages', emoji: '📚', categorie: 'Esprit', niveau: 3 },
+  { id: 'anglais-oral', titre: '5 min en anglais à voix haute sur l\'actu des marchés (enregistré)', emoji: '🎙️', categorie: 'Carrière', niveau: 3 },
+  { id: 'inconnu', titre: 'Engager la conversation avec un inconnu', emoji: '🤝', categorie: 'Social', niveau: 3 },
+  { id: 'echecs3', titre: '3 parties d\'échecs classées, chacune analysée', emoji: '🏆', categorie: 'Esprit', niveau: 3 },
+]
+// Difficulté des missions qui existaient déjà (2 = costaud par défaut)
+const NIVEAU_DE: Record<string, Niveau> = {
+  eau: 1, poignets: 1, gratitude: 1, ranger: 1, proche: 1, lumiere: 1, compliment: 1, legumes: 1, proteines: 1, demain: 1, emotion: 1, podcast: 1,
+  froid: 3, inconfort: 3, sucre: 3,
+}
+export const niveauDe = (m: Mission): Niveau => m.niveau ?? NIVEAU_DE[m.id] ?? 2
+
 // --- Missions de la semaine
 const nuits = (d: Donnees, l: string) => d.sommeil.filter((s) => s.jour >= l && s.jour < decaler(l, 7) && (s.duree_totale_min ?? 0) >= 450).length
 const seancesPlan = (d: Donnees, l: string) => Array.from({ length: 7 }, (_, i) => decaler(l, i))
@@ -156,6 +195,22 @@ export const HEBDO_PROFIL: MissionHebdo[] = [
   { id: 'h-projet-quant', titre: 'Avancer 1 h sur un projet quant / code', emoji: '🧮', categorie: 'Carrière', cible: 1 },
   { id: 'h-sport-nouveau', titre: 'Un sport hors calisthénie (course, natation, vélo…)', emoji: '🏊', categorie: 'Sport', cible: 1,
     montreCompte: (d, l) => joursSemaine(l).filter((j) => (d.activites ?? []).some((a) => a.jour === j && !['strength_training', 'meditation', 'breathwork', 'walking', 'casual_walking'].includes(a.type))).length },
+  // Rework du 14 décembre 2026 : échecs, Python, site web, musique, portefeuille, influence, carrière
+  { id: 'h-echecs', titre: 'Parties d\'échecs classées, en analysant ta plus grosse erreur', emoji: '♟️', categorie: 'Esprit', cible: 3 },
+  { id: 'h-puzzles', titre: 'Séries de 10 puzzles d\'échecs', emoji: '🧩', categorie: 'Esprit', cible: 4 },
+  { id: 'h-python', titre: 'Sessions de Python de 30 min', emoji: '🐍', categorie: 'Carrière', cible: 3 },
+  { id: 'h-site', titre: 'Avancer 1 h sur ton site web', emoji: '🌐', categorie: 'Carrière', cible: 1 },
+  { id: 'h-musique', titre: 'Sessions de musique de 20 min (jouer, composer, apprendre)', emoji: '🎹', categorie: 'Esprit', cible: 2 },
+  { id: 'h-vinted', titre: 'Mettre en vente 3 objets qui dorment (Vinted, Leboncoin…)', emoji: '🏷️', categorie: 'Finances', cible: 1 },
+  { id: 'h-portefeuille', titre: 'Revue de ton portefeuille : risque, volatilité, allocation', emoji: '💹', categorie: 'Finances', cible: 1 },
+  { id: 'h-papier', titre: 'Lire un papier de recherche (quant, macro, gestion d\'actifs)', emoji: '📑', categorie: 'Carrière', cible: 1 },
+  { id: 'h-influence', titre: 'Repérer une technique de persuasion dans la vraie vie et la noter', emoji: '🕵️', categorie: 'Mental', cible: 2 },
+  { id: 'h-mentor', titre: 'Échanger avec quelqu\'un du métier (café, appel, message)', emoji: '☕', categorie: 'Carrière', cible: 1 },
+  { id: 'h-journal', titre: 'Écrire une page de journal (ou une lettre à toi-même)', emoji: '✉️', categorie: 'Esprit', cible: 2 },
+  { id: 'h-skill', titre: 'Filmer une figure et analyser ta technique', emoji: '🎥', categorie: 'Sport', cible: 1 },
+  { id: 'h-zone2', titre: 'Une sortie course de 40 min tranquille (zone 2)', emoji: '🫁', categorie: 'Sport', cible: 1,
+    montreCompte: (d, l) => joursSemaine(l).filter((j) => minutesDe(d, j, ['running', 'treadmill_running', 'trail_running']) >= 38).length },
+  { id: 'h-mobilite', titre: 'Séances de mobilité épaules et hanches (15 min)', emoji: '🦴', categorie: 'Sport', cible: 3 },
 ]
 
 // --- Défis du mois (moyen terme) : une étape par semaine
@@ -184,6 +239,19 @@ export const SAISON_PROJETS: Projet[] = [
   { id: 'social', titre: 'Élargir ton cercle', emoji: '🌐', categorie: 'Social', etapes: ['Rejoindre un groupe ou club', 'Y aller 3 fois', 'Rencontrer 5 nouvelles personnes', 'Organiser une sortie avec eux', 'Garder le contact 1 mois', 'Un nouvel ami proche'] },
 ]
 
+// --- Quêtes de la saison à partir de 2027 (taillées pour ton profil ; la saison en cours garde sa quête)
+export const DEBUT_SAISON_V2 = '2027-T1'
+export const SAISON_PROJETS_V2: Projet[] = [
+  ...SAISON_PROJETS,
+  { id: 'echecs1000', titre: 'Atteindre 1000 Elo aux échecs', emoji: '♟️', categorie: 'Esprit', etapes: ['Jouer 10 parties classées pour avoir un Elo', 'Apprendre une ouverture avec les blancs et une avec les noirs', '100 puzzles résolus', 'Atteindre 800 Elo', 'Atteindre 900 Elo', 'Atteindre 1000 Elo'] },
+  { id: 'python', titre: 'Apprendre Python', emoji: '🐍', categorie: 'Carrière', etapes: ['Les bases (variables, boucles, fonctions)', 'Lire et écrire des fichiers (CSV, JSON)', 'pandas et numpy', 'Un script qui t\'est utile au quotidien', 'Un mini-projet finance (volatilité, GARCH…)', 'Le publier sur GitHub'] },
+  { id: 'site', titre: 'Créer ton site web', emoji: '🌐', categorie: 'Carrière', etapes: ['Définir le but et 3 pages', 'Une maquette sur papier', 'Choisir l\'outil (code ou sans code)', 'La page d\'accueil en ligne', 'Ajouter tes projets', 'Partager le lien'] },
+  { id: 'avenir', titre: 'Clarifier ton avenir pro', emoji: '🧭', categorie: 'Carrière', etapes: ['Lister 3 voies possibles (structuration, quant…)', 'Parler à 2 pros de chaque voie', 'Les comparer avec une grille (intérêt, salaire, mode de vie)', 'Choisir une direction', 'Un plan d\'action sur 6 mois', 'Première candidature ou premier projet lancé'] },
+  { id: 'influence', titre: 'Persuasion et influence', emoji: '🕵️', categorie: 'Mental', etapes: ['Lire un livre de référence (Cialdini, Influence)', 'Repérer 10 techniques dans la vraie vie', 'Apprendre à les détecter et à t\'en protéger', 'Préparer un pitch de 2 min convaincant', 'Le tester sur 3 personnes', 'Faire le bilan'] },
+  { id: 'portefeuille', titre: 'Une gestion de portefeuille de pro', emoji: '💹', categorie: 'Finances', etapes: ['Écrire ta stratégie en une page', 'Mesurer ta volatilité (GARCH)', 'Backtester tes règles', 'Fixer tes règles de rééquilibrage', 'Un tableau de bord de suivi', 'La première revue trimestrielle'] },
+  { id: 'morceau', titre: 'Un morceau de musique de A à Z', emoji: '🎵', categorie: 'Esprit', etapes: ['Choisir le morceau (ou l\'idée)', 'Apprendre ou composer le début', 'La moitié', 'Le morceau entier', 'L\'enregistrer', 'Le faire écouter'] },
+]
+
 // --- Tirages : une permutation par "cycle" pour faire le tour de la liste sans répétition
 function aleatoire(graine: number) {
   return () => { graine |= 0; graine = (graine + 0x6d2b79f5) | 0; let t = Math.imul(graine ^ (graine >>> 15), 1 | graine)
@@ -208,17 +276,45 @@ export const finSaison = (j: string) => { const m = Math.floor((+j.slice(5, 7) -
 // Depuis le 3 décembre 2026 : 4 missions qui tournent au lieu de 3. Les jours d'avant gardent leur tirage
 // d'origine (sinon tes missions cochées dans le passé changeraient, et tes XP avec).
 export const DEBUT_4_MISSIONS = '2026-12-03'
-export const missionsDuJour = (j: string): Mission[] =>
-  j >= DEBUT_TODO ? [...QUOTIDIEN_FIXE, MISSION_TODO, ...tirage([...QUOTIDIEN, ...QUOTIDIEN_PROFIL], indexJour(j), 3, 41)]
+export const DEBUT_ROULETTE = '2026-12-09'
+export const MISSION_ROULETTE: Mission = { id: 'roulette', titre: 'Tourner la roulette et choisir ta mission', emoji: '🎰', categorie: 'Perso', auto: 'roulette', detail: 'ouvre l\'app pour la lancer' }
+const tiresDuJour = (j: string) => tirage([...QUOTIDIEN, ...QUOTIDIEN_PROFIL], indexJour(j), 2, 43)
+const POOL_ROULETTE = [...QUOTIDIEN, ...QUOTIDIEN_PROFIL, ...QUOTIDIEN_ROULETTE].filter((m) => !m.auto)
+/** Les 3 missions proposées à la roulette ce jour-là (une par difficulté), les mêmes sur tous tes appareils */
+export function optionsRoulette(j: string): Mission[] {
+  const pris = new Set(tiresDuJour(j).map((m) => m.id))
+  // Chaque difficulté fait le tour de sa liste avant de répéter une mission
+  return ([1, 2, 3] as Niveau[]).map((n) => {
+    const pool = POOL_ROULETTE.filter((m) => niveauDe(m) === n), idx = indexJour(j)
+    const l = melanger(pool, Math.floor(idx / pool.length) * 7919 + 61 + n)
+    const m = Array.from({ length: l.length }, (_, k) => l[(idx % l.length + k) % l.length]).find((x) => !pris.has(x.id)) ?? l[idx % l.length]
+    return { ...m, niveau: n }
+  })
+}
+export const idRoulette = (j: string) => `roulette_${j}`
+/** La mission choisie à la roulette ce jour-là (null si pas encore tournée) */
+export function choixRoulette(d: Donnees, j: string): Mission | null {
+  const s = d.vie_suivi.find((x) => x.id === idRoulette(j))
+  const m = s ? optionsRoulette(j).find((x) => x.id === s.objectif_id) : undefined
+  return m ? { ...m, roulette: true } : null
+}
+/** Les missions du jour. Sans tes données (d), la mission de la roulette reste « à tourner » */
+export const missionsDuJour = (j: string, d?: Donnees): Mission[] =>
+  j >= DEBUT_ROULETTE ? [...QUOTIDIEN_FIXE, MISSION_TODO, ...tiresDuJour(j), (d && choixRoulette(d, j)) || MISSION_ROULETTE]
   : [...QUOTIDIEN_FIXE, ...(j >= DEBUT_PROFIL ? tirage([...QUOTIDIEN, ...QUOTIDIEN_PROFIL], indexJour(j), 4, 17)
     : j >= DEBUT_4_MISSIONS ? tirage(QUOTIDIEN, indexJour(j), 4, 13) : tirage(QUOTIDIEN, indexJour(j), 3, 11))]
 export const missionsDeLaSemaine = (l: string): MissionHebdo[] =>
   [HEBDO_FIXE[Math.floor(indexJour(l) / 7) % 2], ...(l >= DEBUT_HEBDO_PROFIL
-    ? [MISSION_OBJECTIFS, ...tirage([...HEBDO, ...HEBDO_PROFIL], Math.floor(indexJour(l) / 7), 2, 31)] : tirage(HEBDO, Math.floor(indexJour(l) / 7), 3, 23))]
+    ? [MISSION_OBJECTIFS, ...tirage(HEBDO_PROFIL, Math.floor(indexJour(l) / 7), 1, 31), ...tirage(HEBDO, Math.floor(indexJour(l) / 7), 1, 37)]
+    : tirage(HEBDO, Math.floor(indexJour(l) / 7), 3, 23))]
 /** Toutes les missions qui peuvent tomber (pour retrouver une mission par son id) */
-export const TOUTES_MISSIONS: Mission[] = [...QUOTIDIEN_FIXE, MISSION_TODO, ...QUOTIDIEN, ...QUOTIDIEN_PROFIL]
+export const TOUTES_MISSIONS: Mission[] = [...QUOTIDIEN_FIXE, MISSION_TODO, MISSION_ROULETTE, ...QUOTIDIEN, ...QUOTIDIEN_PROFIL, ...QUOTIDIEN_ROULETTE]
+/** Une mission qu'on peut cocher ce jour-là (y compris les 3 de la roulette) */
+export const missionCochable = (j: string, id: string) => [...missionsDuJour(j), ...(j >= DEBUT_ROULETTE ? optionsRoulette(j) : [])].find((m) => m.id === id && !m.auto)
 export const defiDuMois = (j: string): Projet => tirage(MOIS_PROJETS, +j.slice(0, 4) * 12 + +j.slice(5, 7), 1, 37)[0]
-export const queteDeSaison = (j: string): Projet => tirage(SAISON_PROJETS, +j.slice(0, 4) * 4 + Math.floor((+j.slice(5, 7) - 1) / 3), 1, 53)[0]
+export const queteDeSaison = (j: string): Projet => clePeriodeSaison(j) >= DEBUT_SAISON_V2
+  ? tirage(SAISON_PROJETS_V2, +j.slice(0, 4) * 4 + Math.floor((+j.slice(5, 7) - 1) / 3), 1, 59)[0]
+  : tirage(SAISON_PROJETS, +j.slice(0, 4) * 4 + Math.floor((+j.slice(5, 7) - 1) / 3), 1, 53)[0]
 
 // --- État des missions
 export const idJour = (m: string, j: string) => `m_${m}_${j}`
@@ -260,8 +356,12 @@ export function etapesFaitesPerso(d: Donnees, o: ObjectifVie) {
 }
 
 /** Part des missions du jour faites */
+/** XP d'une mission réussie / perdus si ratée (la mission de la roulette vaut selon sa difficulté) */
+export const xpMission = (m: Mission) => (m.roulette ? NIVEAUX[niveauDe(m)].xp : XP_VIE.mission)
+export const rateMission = (m: Mission) => (m.roulette ? -NIVEAUX[niveauDe(m)].rate : -XP_VIE.rateJour)
+
 export function scoreJour(d: Donnees, j: string): number {
-  const ms = missionsDuJour(j)
+  const ms = missionsDuJour(j, d)
   return ms.filter((m) => faite(d, m, j)).length / ms.length
 }
 
@@ -272,13 +372,13 @@ export function statsVie(d: Donnees) {
   const auj = aujourdhui()
   let gagne = 0, perdu = 0, faites = 0, ratees = 0, parfaites = 0, serie = 0, meilleure = 0, hebdos = 0, semainesParfaites = 0
   for (let j = DEBUT; j <= auj; j = decaler(j, 1)) {
-    const ms = missionsDuJour(j)
+    const ms = missionsDuJour(j, d)
     const etats = ms.map((m) => faite(d, m, j))
     const n = etats.filter(Boolean).length
-    faites += n; gagne += n * XP_VIE.mission
+    faites += n; gagne += ms.reduce((t, m, i) => t + (etats[i] ? xpMission(m) : 0), 0)
     const passe = j < auj
     const manquees = passe ? etats.filter((e) => e === false).length : 0
-    ratees += manquees; perdu += manquees * -XP_VIE.rateJour
+    ratees += manquees; perdu += passe ? ms.reduce((t, m, i) => t + (etats[i] === false ? rateMission(m) : 0), 0) : 0
     if (n === ms.length) { parfaites++; gagne += XP_VIE.journeeParfaite; serie++ } else if (passe) serie = 0
     meilleure = Math.max(meilleure, serie)
   }
@@ -321,10 +421,10 @@ export function statsVie(d: Donnees) {
 export function historiqueJours(d: Donnees) {
   const auj = aujourdhui(), res: { jour: string; score: number; gain: number; perte: number }[] = []
   for (let j = DEBUT; j <= auj; j = decaler(j, 1)) {
-    const ms = missionsDuJour(j), etats = ms.map((m) => faite(d, m, j))
+    const ms = missionsDuJour(j, d), etats = ms.map((m) => faite(d, m, j))
     const n = etats.filter(Boolean).length
-    const ratees = j < auj ? etats.filter((e) => e === false).length : 0
-    res.push({ jour: j, score: n / ms.length, gain: n * XP_VIE.mission + (n === ms.length ? XP_VIE.journeeParfaite : 0), perte: ratees * -XP_VIE.rateJour })
+    const perte = j < auj ? ms.reduce((t, m, i) => t + (etats[i] === false ? rateMission(m) : 0), 0) : 0
+    res.push({ jour: j, score: n / ms.length, gain: ms.reduce((t, m, i) => t + (etats[i] ? xpMission(m) : 0), 0) + (n === ms.length ? XP_VIE.journeeParfaite : 0), perte })
   }
   return res
 }

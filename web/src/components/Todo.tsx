@@ -6,7 +6,7 @@ import { aujourdhui, dateCourte, lundi } from '../lib/dates'
 import type { Donnees, ObjectifVie, SuiviVie } from '../lib/types'
 import { CATEGORIES, cleObjectif, etapesDe, etapesFaitesPerso, idEtape, suivi, XP_VIE } from '../lib/vie'
 import {
-  cibles, cocherTache, echeancePour, echeanceType, HORIZONS, idees, lienTexte, nouvelleTache, nouvelObjectif, taches, type Cible, type Horizon, type Lien, type Tache,
+  analyserListe, cibles, cocherTache, creerDepuis, echeancePour, echeanceType, type Proposition, HORIZONS, idees, lienTexte, nouvelleTache, nouvelObjectif, taches, type Cible, type Horizon, type Lien, type Tache,
 } from '../lib/todo'
 import { vibrer } from '../lib/vibrer'
 
@@ -40,6 +40,7 @@ export function MaTodo({ d, actions, compact }: { d: Donnees; actions: ActionsVi
   const [lien, setLien] = useState('')
   const [ouverte, setOuverte] = useState<Tache | null>(null)
   const [bonus, setBonus] = useState<string | null>(null)
+  const [importer, setImporter] = useState(false)
 
   const visibles = liste.filter((t) => !t.fait || t.fait === jour)
   const groupes = (compact ? HORIZONS.slice(0, 1) : HORIZONS).map((h) => ({ ...h, l: visibles.filter((t) => t.horizon === h.id) }))
@@ -110,8 +111,57 @@ export function MaTodo({ d, actions, compact }: { d: Donnees; actions: ActionsVi
       ))}
       {!compact && !visibles.length && <p className="small muted" style={{ margin: '12px 0 4px' }}>Rien en attente. Ajoute ce que tu as en tête : chaque tâche cochée rapporte {XP_VIE.tache} XP et valide ta mission 📋 du jour.</p>}
       {!compact && faitesSemaine > 0 && <p className="small muted" style={{ margin: '10px 0 2px' }}>✓ {faitesSemaine} tâche{faitesSemaine > 1 ? 's' : ''} faite{faitesSemaine > 1 ? 's' : ''} cette semaine · +{faitesSemaine * XP_VIE.tache} XP</p>}
+      {!compact && <button className="small muted" style={{ marginTop: 10, padding: '4px 0' }} onClick={() => { vibrer(6); setImporter(true) }}>📥 Importer une liste (copiée depuis tes notes)</button>}
       <FicheTache t={ouverte} toutes={toutes} fermer={() => setOuverte(null)} actions={actions} />
+      {!compact && <FicheImport ouverte={importer} fermer={() => setImporter(false)} actions={actions} />}
     </div>
+  )
+}
+
+/** Coller une liste : l'app la range (tâches de la semaine, du mois… ou objectifs avec leurs étapes) */
+function FicheImport({ ouverte, fermer, actions }: { ouverte: boolean; fermer: () => void; actions: ActionsVie }) {
+  const jour = aujourdhui()
+  const [texte, setTexte] = useState('')
+  const [props, setProps] = useState<(Proposition & { garder: boolean })[] | null>(null)
+  const [envoi, setEnvoi] = useState(false)
+  const nb = props?.filter((p) => p.garder).length ?? 0
+  const QUAND: Record<string, string> = { jour: 'aujourd\'hui', semaine: 'cette semaine', mois: 'ce mois', unjour: 'un jour' }
+  return (
+    <Fiche ouverte={ouverte} fermer={fermer} titre="📥 Importer une liste" glisser={!props}>
+      {!props ? (
+        <div>
+          <p className="small muted" style={{ marginTop: 0 }}>Colle ta liste telle quelle. Les titres « Court terme », « Moyen terme », « Long terme » sont compris, et une ligne qui finit par « : » regroupe les suivantes. Les projets reconnus (échecs, Python, site web…) deviennent des objectifs avec leurs étapes.</p>
+          <textarea className="field" rows={10} value={texte} onChange={(e) => setTexte(e.target.value)} placeholder={'Court terme:\nmusique\nlivres à vendre\n\nMoyen terme:\napprendre python'} style={{ resize: 'vertical' }} />
+          <button className="btn" style={{ marginTop: 12 }} disabled={!texte.trim()} onClick={() => { vibrer(8); setProps(analyserListe(texte, jour).map((p) => ({ ...p, garder: true }))) }}>Analyser</button>
+        </div>
+      ) : (
+        <div>
+          <p className="small muted" style={{ marginTop: 0 }}>Décoche ce que tu ne veux pas. Tu pourras tout modifier ensuite (horizon, lien à un objectif…).</p>
+          {props.map((p, i) => (
+            <button key={i} onClick={() => setProps(props.map((x, k) => (k === i ? { ...x, garder: !x.garder } : x)))}
+              style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', textAlign: 'left', padding: '9px 0', borderTop: '1px solid var(--line)', opacity: p.garder ? 1 : 0.4 }}>
+              <span style={{ width: 22, height: 22, flex: 'none', borderRadius: 7, display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700,
+                border: `2px solid ${p.garder ? 'var(--green)' : 'var(--line)'}`, background: p.garder ? 'var(--green)' : 'transparent', color: '#03140d' }}>{p.garder ? '✓' : ''}</span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: 'block', fontSize: 14.5 }}>{p.emoji} {p.titre}</span>
+                <span className="small muted" style={{ fontSize: 11.5 }}>
+                  {p.type === 'tache' ? `Tâche · ${p.echeance ? `avant le ${dateCourte(p.echeance)}` : QUAND[p.horizon]}` : `🎯 Objectif ${p.type === 'moyen' ? 'à moyen' : 'à long'} terme · ${p.etapes?.length ?? 0} étapes`} · {p.categorie}
+                </span>
+              </span>
+            </button>
+          ))}
+          <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+            <button className="btn" style={{ flex: 2 }} disabled={!nb || envoi} onClick={async () => {
+              setEnvoi(true)
+              try { for (const p of props.filter((x) => x.garder)) await actions.sauverObjectif(creerDepuis(p, jour)) } finally { setEnvoi(false) }
+              vibrer([10, 30, 10]); actions.celebrer(`${nb} élément${nb > 1 ? 's' : ''} ajouté${nb > 1 ? 's' : ''} à ta to-do et tes objectifs`)
+              setProps(null); setTexte(''); fermer()
+            }}>{envoi ? 'Ajout…' : `Ajouter (${nb})`}</button>
+            <button className="btn ghost" style={{ flex: 1 }} onClick={() => setProps(null)}>Retour</button>
+          </div>
+        </div>
+      )}
+    </Fiche>
   )
 }
 

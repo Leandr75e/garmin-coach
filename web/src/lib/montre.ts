@@ -64,7 +64,7 @@ export function resume(d: Donnees, maintenant = new Date()) {
   // Heure de coucher conseillée : ton lever moyen (7 dernières nuits) − sommeil nécessaire − endormissement
   const levers = d.sommeil.filter((s) => s.jour > decaler(jour, -7) && s.jour <= jour).map((s) => minutesDe(s.lever)).filter((m): m is number => m != null)
   const coucher = levers.length ? (((Math.round((levers.reduce((x, y) => x + y, 0) / levers.length - besoin.total - ENDORMISSEMENT_MIN) / 5) * 5) % 1440) + 1440) % 1440 : null
-  const missions = missionsDuJour(jour)
+  const missions = missionsDuJour(jour, d)
   const seanceFaite = d.seances.some((s) => s.jour === jour) || d.activites.some((x) => x.jour === jour && x.type === 'strength_training')
   return {
     jour,
@@ -121,7 +121,7 @@ export function paquetComplet(d: Donnees, maintenant = new Date()) {
     }
   }
 
-  const missions = missionsDuJour(jour).map((m) => ({
+  const missions = missionsDuJour(jour, d).map((m) => ({
     id: m.id, titre: texteMontre(m.titre, 60), categorie: m.categorie, auto: !!m.auto || parMontre(d, m, jour),
     fait: faite(d, m, jour) === true,
   }))

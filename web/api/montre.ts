@@ -19,7 +19,7 @@
 import { createHash } from 'node:crypto'
 import postgres from 'postgres'
 import { ecranDuRappel, paquetComplet, qcmDepuisMontre, resume, seanceDepuisMontre, texteMontre, type SerieMontre } from '../src/lib/montre.js'
-import { missionsDuJour } from '../src/lib/vie.js'
+import { missionCochable } from '../src/lib/vie.js'
 import { decaler, iso } from '../src/lib/dates.js'
 import type { Donnees } from '../src/lib/types.js'
 import { apresRecalage } from '../src/lib/recalage.js'
@@ -166,8 +166,8 @@ async function traiter(request: Request) {
     const auj = iso(new Date())
     const jour = typeof c.jour === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.jour) && c.jour <= auj && c.jour >= decaler(auj, -1) ? c.jour : auj
     if (c.action === 'mission') {
-      const mission = missionsDuJour(jour).find((x) => x.id === c.id)
-      if (!mission || mission.auto) return json({ erreur: 'Mission inconnue aujourd\'hui' }, 400)
+      const mission = missionCochable(jour, String(c.id))
+      if (!mission) return json({ erreur: 'Mission inconnue aujourd\'hui' }, 400)
       const valeur = c.fait === false ? 0 : 1
       await sql`INSERT INTO vie_suivi (id, objectif_id, jour, valeur, note) VALUES (${`m_${mission.id}_${jour}`}, ${mission.id}, ${jour}, ${valeur}, null)
                 ON CONFLICT (id) DO UPDATE SET valeur = ${valeur}`

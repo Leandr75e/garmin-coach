@@ -86,7 +86,7 @@ export function Vie({ d, sauverSuivi, sauverObjectif }: { d: Donnees; sauverSuiv
 
   const stats = useMemo(() => statsVie(d), [d])
   const score = scoreJour(d, jour)
-  const nbJour = missionsDuJour(jour).length
+  const nbJour = missionsDuJour(jour, d).length
   const semaine = Array.from({ length: 7 }, (_, i) => decaler(jour, i - 6))
   const hebdos = missionsDeLaSemaine(l)
 

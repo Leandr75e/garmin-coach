@@ -115,7 +115,7 @@ async function principal() {
   const joursQcm = new Set(d.journal.map((q) => q.jour))
   let serie = 0
   for (let j = decaler(jour, -1); joursQcm.has(j); j = decaler(j, -1)) serie++
-  const toutes = missionsDuJour(jour)
+  const toutes = missionsDuJour(jour, d)
   const manuelles = toutes.filter((m) => !m.auto)
   const restantes = manuelles.filter((m) => !faite(d, m, jour))
   const faites = manuelles.length - restantes.length

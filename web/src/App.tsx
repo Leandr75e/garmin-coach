@@ -18,6 +18,8 @@ import { Qcm } from './pages/Qcm'
 import { Seances } from './pages/Seances'
 import { Fiche } from './components/Fiche'
 import { Wrapped } from './components/Wrapped'
+import { EVENEMENT_ROULETTE, Roulette } from './components/Roulette'
+import { choixRoulette, DEBUT_ROULETTE } from './lib/vie'
 import { semaineDuWrapped, wrappedDisponible } from './lib/wrapped'
 import type { VueBilan } from './pages/Bilan'
 
@@ -62,9 +64,28 @@ export default function App() {
     return () => data.subscription.unsubscribe()
   }, [])
 
+  // 🎰 Roulette du matin : s'ouvre toute seule à la première ouverture du jour (données fraîches), sinon depuis tes missions
+  const [roulette, setRoulette] = useState(false)
+  const [frais, setFrais] = useState(false)
+  useEffect(() => {
+    const ouvrir = () => setRoulette(true)
+    window.addEventListener(EVENEMENT_ROULETTE, ouvrir)
+    return () => window.removeEventListener(EVENEMENT_ROULETTE, ouvrir)
+  }, [])
+  useEffect(() => {
+    const jour = aujourdhui()
+    if (!d || !frais || jour < DEBUT_ROULETTE || choixRoulette(d, jour)) return
+    try {
+      if (localStorage.getItem('garmin-coach-roulette') === jour) return
+      localStorage.setItem('garmin-coach-roulette', jour)
+    } catch { /* rien */ }
+    setRoulette(true)
+  }, [d, frais])
+
   const recharger = useCallback(async () => {
     try {
       setD(await chargerDonnees())
+      setFrais(true)
       setErreur(null)
     } catch (e) {
       setErreur(navigator.onLine ? `Chargement impossible (${(e as Error).message})` : 'Hors ligne : dernières données connues')
@@ -217,6 +238,7 @@ export default function App() {
         <Qcm d={d} enregistrer={sauverJournal} />
       </Fiche>
       <AnimatePresence>{wrapped && !qcmOuvert && <Wrapped d={d} lundi={wrapped} fermer={fermerWrapped} />}</AnimatePresence>
+      <AnimatePresence>{roulette && !wrapped && !qcmOuvert && <Roulette fermer={() => setRoulette(false)} sauverSuivi={sauverSuiviVie} />}</AnimatePresence>
       <AnimatePresence>
         {toast && <motion.div className="toast" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}>{toast}</motion.div>}
       </AnimatePresence>

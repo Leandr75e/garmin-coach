@@ -160,7 +160,7 @@ export function badges(d: Donnees): Badge[] {
   const courses = d.activites.filter((a) => ['running', 'treadmill_running', 'trail_running', 'track_running'].includes(a.type))
   const allure5 = courses.some((a) => (a.distance_km ?? 0) >= 5 && a.duree_min != null && a.duree_min / a.distance_km! < 5)
   const journee6 = [...new Set(d.vie_suivi.map((s) => s.jour))].some((j) => j >= DEBUT_4_MISSIONS && j <= aujourdhui()
-    && missionsDuJour(j).length >= 6 && scoreJour(d, j) === 1)
+    && missionsDuJour(j, d).length >= 6 && scoreJour(d, j) === 1)
   const equilibre = [...new Set(d.journal.map((q) => q.jour))].filter((j) => j >= '2026-11-30').some((j) => scoreJour(d, j) === 1 && seanceFaiteLe(d, j))
 
   // --- Nouveaux badges (décembre 2026)
@@ -342,7 +342,7 @@ const dans = (j: string, debut: string, fin: string) => j >= debut && j <= fin
 const joursEntre = (debut: string, fin: string) => { const l: string[] = []; for (let j = debut; j <= fin && j <= aujourdhui(); j = decaler(j, 1)) l.push(j); return l }
 const maj = (t: string) => t[0].toUpperCase() + t.slice(1)
 const missionsReussies = (d: Donnees, a: string, b: string, cats: string[]) =>
-  joursEntre(a, b).filter((j) => j >= DEBUT).reduce((t, j) => t + missionsDuJour(j).filter((m) => cats.includes(m.categorie) && faite(d, m, j)).length, 0)
+  joursEntre(a, b).filter((j) => j >= DEBUT).reduce((t, j) => t + missionsDuJour(j, d).filter((m) => cats.includes(m.categorie) && faite(d, m, j)).length, 0)
 const MODELES_LIMITES: ModeleLimite[] = [
   { emoji: '🔩', nom: (m) => `${maj(m)} de fer`, desc: '15 jours d\'entraînement', cible: 15, unite: 'jours', domaine: 'sport',
     valeur: (d, a, b) => joursEntre(a, b).filter((j) => seanceFaiteLe(d, j) || d.activites.some((x) => x.jour === j && !REPOS_ACTIF.includes(x.type))).length },
@@ -408,7 +408,7 @@ function comptesMissions(d: Donnees) {
   }
   const auj = aujourdhui()
   for (let j = DEBUT; j <= auj; j = decaler(j, 1))
-    for (const m of missionsDuJour(j)) if (faite(d, m, j)) compter(m.id, m.categorie, lundi(j))
+    for (const m of missionsDuJour(j, d)) if (faite(d, m, j)) compter(m.id, m.categorie, lundi(j))
   for (let l = lundi(DEBUT); l <= lundi(auj); l = decaler(l, 7))
     for (const m of missionsDeLaSemaine(l)) if (compteHebdo(d, m, l) >= m.cible) compter(m.id, m.categorie, l)
   return { parId, parCategorie, maxCategories: Math.max(0, ...Object.values(parSemaine).map((s) => s.size)) }

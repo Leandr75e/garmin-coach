@@ -5,7 +5,7 @@
  */
 import postgres from 'postgres'
 import { aujourdhui, decaler } from '../src/lib/dates'
-import { missionsDuJour } from '../src/lib/vie'
+import { missionCochable } from '../src/lib/vie'
 import { cleSecrete, signatureValide } from './signature'
 
 const brut = process.env.GARMIN_COACH_DB_URL ?? ''
@@ -17,8 +17,8 @@ const refus = (raison: string): never => { console.log(`::warning::Refusé : ${r
 if (!url) { console.log('::error::Adresse de la base manquante'); process.exit(1) }   // vraie panne : alerte
 if (!/^[a-z0-9-]{1,40}$/.test(mission) || !/^\d{4}-\d{2}-\d{2}$/.test(jour) || !/^[0-9a-f]{32}$/.test(sig)) refus('demande mal formée')
 if (jour > aujourdhui() || jour < decaler(aujourdhui(), -1)) refus('jour hors délai')
-const m = missionsDuJour(jour).find((x) => x.id === mission)
-if (!m || m.auto) refus('mission inconnue ce jour-là')
+const m = missionCochable(jour, mission)
+if (!m) refus('mission inconnue ce jour-là')
 
 const sql = postgres(url!, { ssl: 'require', max: 1 })
 try {

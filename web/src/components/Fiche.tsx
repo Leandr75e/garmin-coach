@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import { createPortal } from 'react-dom'
 
 /** Une fiche qui monte du bas de l'écran (on la ferme en tapant à côté ou en la glissant vers le bas) */
 export function Fiche({ ouverte, fermer, titre, children, glisser = true }: { ouverte: boolean; fermer: () => void; titre: string; children: ReactNode; glisser?: boolean }) {
-  return (
+  // Rendue directement dans <body> : une carte en verre fumé (backdrop-filter) ne peut pas la piéger
+  return createPortal(
     <AnimatePresence>
       {ouverte && (
         <>
@@ -26,6 +28,7 @@ export function Fiche({ ouverte, fermer, titre, children, glisser = true }: { ou
           </motion.div>
         </>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   )
 }

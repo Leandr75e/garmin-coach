@@ -11,7 +11,7 @@ import { decaler, lundi } from './dates.js'
 import type { Donnees, ObjectifVie, SuiviVie } from './types.js'
 import {
   cleObjectif, clePeriodeMois, clePeriodeSaison, defiDuMois, etapesDe, finMois, finSaison, MOIS_PROJETS, objectifsPerso, queteDeSaison,
-  SAISON_PROJETS, type Projet,
+  SAISON_PROJETS_V2, type Projet,
 } from './vie.js'
 
 export type Horizon = 'jour' | 'semaine' | 'mois' | 'unjour'
@@ -82,11 +82,53 @@ const IDEES_PROFIL: (Projet & { type: 'moyen' | 'long' })[] = [
 ]
 export function idees(d: Donnees, jour: string, type: 'moyen' | 'long'): Projet[] {
   const deja = new Set([...objectifsPerso(d).map((o) => o.titre), defiDuMois(jour).titre, queteDeSaison(jour).titre])
-  const catalogue = type === 'moyen' ? MOIS_PROJETS : SAISON_PROJETS
+  const catalogue = type === 'moyen' ? MOIS_PROJETS : SAISON_PROJETS_V2
   return [...IDEES_PROFIL.filter((p) => p.type === type), ...catalogue].filter((p) => !deja.has(p.titre))
 }
 export const echeanceType = (type: 'moyen' | 'long', jour: string) => (type === 'moyen' ? finMois(decaler(jour, 25)) : finSaison(decaler(jour, 80)))
 export function nouvelObjectif(type: 'moyen' | 'long', titre: string, emoji: string, categorie: string, etapes: string[], echeance: string | null): ObjectifVie {
   return { id: nouvelId(), type, titre: titre.trim(), emoji: emoji || '🎯', categorie, cible: null, auto: null, echeance,
     etapes: JSON.stringify(etapes.map((e) => e.trim()).filter(Boolean)), cree_le: new Date().toISOString(), archive: 0, ordre: 0 }
+}
+
+// --- Importer une liste (copiée depuis tes notes) : chaque ligne devient une tâche, ou un objectif si l'app reconnaît un projet
+export interface Proposition { titre: string; type: 'tache' | 'moyen' | 'long'; horizon: Horizon; echeance?: string; emoji: string; categorie: string; etapes?: string[] }
+const MODELES: [RegExp, string][] = [
+  [/elo|[ée]checs?\b/i, 'echecs1000'], [/python/i, 'python'], [/website|site (web|perso|internet)/i, 'site'],
+  [/manipulation|influence|persuasion/i, 'influence'], [/avenir|orientation|carri[eè]re/i, 'avenir'],
+]
+const DEVINER: [RegExp, string, string][] = [
+  [/cadeau|no[eë]l|anniv/i, '🎁', 'Social'], [/musique|piano|guitare/i, '🎵', 'Esprit'], [/m[ée]dit/i, '🧘', 'Esprit'],
+  [/vinted|vendre|leboncoin/i, '🏷️', 'Finances'], [/portefeuille|garch|bourse|invest/i, '💹', 'Finances'], [/bail|papier|dossier|caf\b|imp[oô]t|passeport|passport|aide/i, '📄', 'Perso'],
+  [/ramener|rendre|r[ée]cup[ée]rer/i, '🎒', 'Perso'], [/livre|lire|lecture/i, '📖', 'Esprit'], [/python|code|site|quant/i, '💻', 'Carrière'],
+]
+const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+export function analyserListe(texte: string, jour: string): Proposition[] {
+  const res: Proposition[] = []
+  type Section = 'court' | 'moyen' | 'long'
+  let section = 'court' as Section, prefixe = ''
+  for (const brute of texte.split(/\r?\n/)) {
+    const ligne = brute.replace(/^[\s\-–•*·◦▪]+|\s+$/g, '').replace(/^\[[ x]?\]\s*/i, '')
+    if (!ligne || /^to.?do/i.test(ligne)) continue
+    const titre = ligne.match(/^(court|moyen|long)\s*terme\s*:?$/i)
+    if (titre) { section = titre[1].toLowerCase() as Section; prefixe = ''; continue }
+    if (/:$/.test(ligne)) { prefixe = majuscule(ligne.slice(0, -1).trim()); continue }   // « à ramener: » puis les éléments
+    const nom = prefixe ? `${prefixe} : ${ligne}` : majuscule(ligne)
+    const modele = MODELES.find(([r]) => r.test(ligne))
+    const projet = modele && SAISON_PROJETS_V2.find((p) => p.id === modele[1])
+    if (projet && !prefixe) {
+      res.push({ titre: projet.titre, type: section === 'long' ? 'long' : 'moyen', horizon: 'unjour', emoji: projet.emoji, categorie: projet.categorie, etapes: projet.etapes })
+      continue
+    }
+    const [, emoji, categorie] = DEVINER.find(([r]) => r.test(nom)) ?? [null, '📋', 'Perso']
+    const horizon: Horizon = section === 'court' ? 'semaine' : section === 'moyen' ? 'mois' : 'unjour'
+    // Noël : à faire avant le 24 décembre
+    const echeance = /no[eë]l/i.test(nom) && jour.slice(5, 7) === '12' ? `${jour.slice(0, 4)}-12-24` : undefined
+    res.push({ titre: nom, type: 'tache', horizon, echeance, emoji, categorie })
+  }
+  return res
+}
+export function creerDepuis(p: Proposition, jour: string): ObjectifVie {
+  if (p.type === 'tache') return { ...nouvelleTache(p.titre, p.horizon, jour, null, p.categorie, p.emoji), ...(p.echeance ? { echeance: p.echeance } : {}) }
+  return nouvelObjectif(p.type, p.titre, p.emoji, p.categorie, p.etapes ?? [], echeanceType(p.type, jour))
 }
