@@ -384,6 +384,39 @@ export function etapesDe(o: ObjectifVie): { titre: string; ancienne: string | nu
 }
 export const objectifsPerso = (d: Donnees) =>
   (d.vie_objectifs ?? []).filter((o) => (o.type === 'moyen' || o.type === 'long') && !o.archive).sort((a, b) => a.ordre - b.ordre || a.cree_le.localeCompare(b.cree_le))
+const objectifsPersoTous = (d: Donnees) => (d.vie_objectifs ?? []).filter((o) => o.type === 'moyen' || o.type === 'long')
+
+/** XP de la to-do : 15 par tâche avant l'équilibrage, puis 5 par tâche et 6 tâches payées par jour au maximum */
+export function xpTaches(lignes: SuiviVie[]) {
+  const parJour = new Map<string, number>()
+  for (const s of lignes) parJour.set(s.jour, (parJour.get(s.jour) ?? 0) + 1)
+  let xp = 0
+  for (const [j, n] of parJour) xp += j < EQUILIBRAGE ? n * ANCIEN_XP_TACHE : Math.min(n, PLAFOND_TACHES) * XP_VIE.tache
+  return xp
+}
+/** Tâches encore payées aujourd'hui (au-delà du plafond, cocher reste utile mais ne rapporte plus d'XP) */
+export const tachesPayeesRestantes = (d: Donnees, j: string) =>
+  Math.max(0, PLAFOND_TACHES - d.vie_suivi.filter((s) => s.id.startsWith('t_') && s.valeur > 0 && s.jour === j).length)
+
+/**
+ * Ce que rapporte un objectif perso. Depuis l'équilibrage : un budget fixe réparti sur ses étapes (jamais plus qu'avant
+ * par étape), et le bonus de fin entier seulement si l'objectif a vécu assez longtemps (sinon la moitié).
+ */
+export function xpObjectifPerso(o: ObjectifVie) {
+  const long = o.type === 'long'
+  const [xpE, xpF] = long ? [XP_VIE.etapeSaison, XP_VIE.saison] : [XP_VIE.etapeMois, XP_VIE.mois]
+  const mini = DUREE_MINI[long ? 'long' : 'moyen']
+  if (o.cree_le.slice(0, 10) < EQUILIBRAGE) return { etape: xpE, fin: xpF, mini: 0, bonus: (): number => xpF }
+  const n = Math.max(1, etapesDe(o).length)
+  const etape = Math.max(5, Math.min(xpE, Math.round(BUDGET_ETAPES[long ? 'long' : 'moyen'] / n / 5) * 5))
+  const bonus = (faites: (string | null)[]) => {
+    const fin = faites.reduce<string>((m, x) => (x && x > m ? x : m), '')
+    const jours = Math.round((new Date(fin + 'T12:00').getTime() - new Date(o.cree_le.slice(0, 10) + 'T12:00').getTime()) / 86400000)
+    return jours >= mini ? xpF : Math.round(xpF / 2)
+  }
+  return { etape, fin: xpF, mini, bonus }
+}
+
 /** Étapes faites d'un objectif perso (date, ou null) */
 export function etapesFaitesPerso(d: Donnees, o: ObjectifVie) {
   const e = etapesDe(o)
@@ -415,7 +448,20 @@ export function scoreJour(d: Donnees, j: string): number {
   return ms.filter((m) => faite(d, m, j)).length / ms.length
 }
 
-export const XP_VIE = { tache: 15, mission: 10, journeeParfaite: 25, rateJour: -5, hebdo: 40, semaineParfaite: 100, rateHebdo: -20, etapeMois: 30, mois: 200, etapeSaison: 40, saison: 500 }
+/**
+ * Équilibrage de l'économie (à partir de ce jour, jamais rétroactif : l'XP déjà gagnée reste) :
+ *  - to-do : 5 XP par tâche, 6 tâches payées par jour au maximum (avant : 15 XP, sans limite)
+ *  - objectifs perso : un budget d'XP fixe réparti sur les étapes (le nombre d'étapes ne change plus le total),
+ *    et le bonus de fin complet seulement si l'objectif a vécu au moins 7 jours (moyen terme) ou 30 jours (long terme)
+ *  - records : un seul record payé par exercice et par jour
+ */
+export const EQUILIBRAGE = '2026-12-09'
+export const PLAFOND_TACHES = 6
+const ANCIEN_XP_TACHE = 15
+export const BUDGET_ETAPES = { moyen: 120, long: 240 }
+export const DUREE_MINI = { moyen: 7, long: 30 }
+
+export const XP_VIE = { tache: 5, mission: 10, journeeParfaite: 25, rateJour: -5, hebdo: 40, semaineParfaite: 100, rateHebdo: -20, etapeMois: 30, mois: 200, etapeSaison: 40, saison: 500 }
 
 /** Tout le bilan "vie" depuis le lancement : points gagnés, perdus, séries… */
 export function statsVie(d: Donnees) {
@@ -459,16 +505,17 @@ export function statsVie(d: Donnees) {
       if (f === p.etapes.length) { projets++; gagne += xpF }
     }
   }
-  // Tes propres objectifs : mêmes gains que le défi du mois (moyen terme) et la quête (long terme)
-  for (const o of objectifsPerso(d)) {
-    const f = etapesFaitesPerso(d, o).filter(Boolean).length, n = etapesDe(o).length
-    const [xpE, xpF] = o.type === 'long' ? [XP_VIE.etapeSaison, XP_VIE.saison] : [XP_VIE.etapeMois, XP_VIE.mois]
-    etapes += f; gagne += f * xpE
-    if (n && f === n) { projets++; gagne += xpF }
+  // Tes propres objectifs (archivés compris : l'XP gagnée ne disparaît pas quand tu ranges un objectif)
+  for (const o of objectifsPersoTous(d)) {
+    const faites = etapesFaitesPerso(d, o), f = faites.filter(Boolean).length, n = faites.length
+    const x = xpObjectifPerso(o)
+    etapes += f; gagne += f * x.etape
+    if (n && f === n) { projets++; gagne += x.bonus(faites) }
   }
-  // To-do : chaque tâche cochée rapporte (rien n'est perdu si elle traîne)
-  const taches = d.vie_suivi.filter((s) => s.id.startsWith('t_') && s.valeur > 0 && s.jour >= DEBUT).length
-  gagne += taches * XP_VIE.tache
+  // To-do : chaque tâche cochée rapporte (rien n'est perdu si elle traîne), avec un plafond par jour
+  const lignesTaches = d.vie_suivi.filter((s) => s.id.startsWith('t_') && s.valeur > 0 && s.jour >= DEBUT)
+  const taches = lignesTaches.length
+  gagne += xpTaches(lignesTaches)
   // Série en cours : on ne la casse pas pour aujourd'hui (la journée n'est pas finie)
   return { gagne, perdu, xp: gagne - perdu, faites, ratees, parfaites, serie, meilleure, hebdos, semainesParfaites, etapes, projets, taches }
 }
@@ -497,7 +544,7 @@ export function historiqueSemaines(d: Donnees) {
     if (l < lundi(auj)) perte += (ms.length - ok) * rateHebdo(d)
     gain += d.vie_suivi.filter((s) => s.id.startsWith('e_') && s.valeur > 0 && s.jour >= l && s.jour < fin)
       .reduce((t, s) => t + (s.objectif_id.startsWith('saison_') ? XP_VIE.etapeSaison : XP_VIE.etapeMois), 0)
-    gain += d.vie_suivi.filter((s) => s.id.startsWith('t_') && s.valeur > 0 && s.jour >= l && s.jour < fin).length * XP_VIE.tache
+    gain += xpTaches(d.vie_suivi.filter((s) => s.id.startsWith('t_') && s.valeur > 0 && s.jour >= l && s.jour < fin))
     res.push({ jour: l, gain, perte: -perte })
   }
   return res

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { motion } from 'motion/react'
 import { Fiche } from '../components/Fiche'
 import type { Donnees, ObjectifVie, SuiviVie } from '../lib/types'
-import { NIVEAUX, scoreJour, XP_VIE, type Niveau } from '../lib/vie'
+import { BUDGET_ETAPES, DUREE_MINI, NIVEAUX, PLAFOND_TACHES, scoreJour, XP_VIE, type Niveau } from '../lib/vie'
 import { aujourdhui } from '../lib/dates'
 import { vibrer } from '../lib/vibrer'
 import { Vie } from './Vie'
@@ -43,9 +43,9 @@ function Regles() {
   const lignes: [string, string, string][] = [
     ['📅', 'Missions du jour', `+${XP_VIE.mission} XP chacune, +${XP_VIE.journeeParfaite} si tout est fait. Ratée à minuit : ${XP_VIE.rateJour} XP.`],
     ['🎰', 'Roulette du matin', `Chaque matin, 3 cartes dont la rareté est tirée au sort. Tu en gardes une : ${([1, 2, 3, 4] as Niveau[]).map((n) => `${NIVEAUX[n].nom} +${NIVEAUX[n].xp}`).join(', ')} XP. Ratée à minuit : de ${NIVEAUX[1].rate} à ${NIVEAUX[4].rate} XP selon la rareté.`],
-    ['📋', 'To-do', `+${XP_VIE.tache} XP par tâche cochée. Rien n'est perdu si elle traîne.`],
+    ['📋', 'To-do', `+${XP_VIE.tache} XP par tâche cochée, ${PLAFOND_TACHES} tâches payées par jour au maximum. Rien n'est perdu si elle traîne.`],
     ['🗓️', 'Missions de la semaine', `+${XP_VIE.hebdo} XP chacune, +${XP_VIE.semaineParfaite} si tout est réussi. Ratée dimanche soir : ${XP_VIE.rateHebdo} XP.`],
-    ['🎯', 'Objectifs', `Défi du mois et objectifs à moyen terme : +${XP_VIE.etapeMois} XP par étape, +${XP_VIE.mois} à la fin. Quête de saison et long terme : +${XP_VIE.etapeSaison} par étape, +${XP_VIE.saison} à la fin.`],
+    ['🎯', 'Objectifs', `Défi du mois : +${XP_VIE.etapeMois} XP par étape, +${XP_VIE.mois} à la fin. Quête de saison : +${XP_VIE.etapeSaison} par étape, +${XP_VIE.saison} à la fin. Tes objectifs perso : ${BUDGET_ETAPES.moyen} XP (moyen terme) ou ${BUDGET_ETAPES.long} XP (long terme) répartis sur leurs étapes, puis le même bonus de fin s'ils ont duré au moins ${DUREE_MINI.moyen} ou ${DUREE_MINI.long} jours (sinon la moitié).`],
     ['🪙', 'Pièces et Arsenal', '1 pièce pour 10 XP. Dans Profil › Arsenal : tes vraies récompenses, des pouvoirs, des talents et du style. Un coffre à chaque niveau.'],
   ]
   return (

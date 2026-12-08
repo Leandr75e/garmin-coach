@@ -4,7 +4,7 @@ import { Anneau } from './Anneau'
 import { Fiche } from './Fiche'
 import { aujourdhui, dateCourte, lundi } from '../lib/dates'
 import type { Donnees, ObjectifVie, SuiviVie } from '../lib/types'
-import { CATEGORIES, cleObjectif, etapesDe, etapesFaitesPerso, idEtape, suivi, XP_VIE } from '../lib/vie'
+import { CATEGORIES, cleObjectif, etapesDe, etapesFaitesPerso, idEtape, PLAFOND_TACHES, suivi, tachesPayeesRestantes, XP_VIE, xpObjectifPerso, xpTaches } from '../lib/vie'
 import {
   analyserListe, cibles, cocherTache, creerDepuis, echeancePour, echeanceType, type Proposition, HORIZONS, idees, lienTexte, nouvelleTache, nouvelObjectif, taches, type Cible, type Horizon, type Lien, type Tache,
 } from '../lib/todo'
@@ -45,6 +45,8 @@ export function MaTodo({ d, actions, compact }: { d: Donnees; actions: ActionsVi
   const visibles = liste.filter((t) => !t.fait || t.fait === jour)
   const groupes = (compact ? HORIZONS.slice(0, 1) : HORIZONS).map((h) => ({ ...h, l: visibles.filter((t) => t.horizon === h.id) }))
   const faitesSemaine = liste.filter((t) => t.fait && t.fait >= lundi(jour)).length
+  const xpSemaine = xpTaches(d.vie_suivi.filter((s) => s.id.startsWith('t_') && s.valeur > 0 && s.jour >= lundi(jour) && s.jour <= jour))
+  const payees = tachesPayeesRestantes(d, jour)
 
   const ajouter = async () => {
     if (!texte.trim()) return
@@ -57,7 +59,7 @@ export function MaTodo({ d, actions, compact }: { d: Donnees; actions: ActionsVi
   const cocher = async (t: Tache) => {
     const fait = !t.fait
     vibrer(fait ? [10, 30, 10] : 6)
-    if (fait) { setBonus(t.o.id); setTimeout(() => setBonus(null), 900) }
+    if (fait && payees > 0) { setBonus(t.o.id); setTimeout(() => setBonus(null), 900) }
     for (const s of cocherTache(t, jour, fait)) await actions.sauverSuivi(s)
     if (fait && !liste.some((x) => x.o.id !== t.o.id && x.horizon === 'jour' && !x.fait) && t.horizon === 'jour') actions.celebrer('To-do du jour terminée ✨')
   }
@@ -109,8 +111,8 @@ export function MaTodo({ d, actions, compact }: { d: Donnees; actions: ActionsVi
           })}
         </div>
       ))}
-      {!compact && !visibles.length && <p className="small muted" style={{ margin: '12px 0 4px' }}>Rien en attente. Ajoute ce que tu as en tête : chaque tâche cochée rapporte {XP_VIE.tache} XP et valide ta mission 📋 du jour.</p>}
-      {!compact && faitesSemaine > 0 && <p className="small muted" style={{ margin: '10px 0 2px' }}>✓ {faitesSemaine} tâche{faitesSemaine > 1 ? 's' : ''} faite{faitesSemaine > 1 ? 's' : ''} cette semaine · +{faitesSemaine * XP_VIE.tache} XP</p>}
+      {!compact && !visibles.length && <p className="small muted" style={{ margin: '12px 0 4px' }}>Rien en attente. Ajoute ce que tu as en tête : chaque tâche cochée rapporte {XP_VIE.tache} XP ({PLAFOND_TACHES} par jour au maximum) et valide ta mission 📋 du jour.</p>}
+      {!compact && faitesSemaine > 0 && <p className="small muted" style={{ margin: '10px 0 2px' }}>✓ {faitesSemaine} tâche{faitesSemaine > 1 ? 's' : ''} faite{faitesSemaine > 1 ? 's' : ''} cette semaine · +{xpSemaine} XP{payees === 0 ? ' · plafond du jour atteint' : ''}</p>}
       {!compact && <button className="small muted" style={{ marginTop: 10, padding: '4px 0' }} onClick={() => { vibrer(6); setImporter(true) }}>📥 Importer une liste (copiée depuis tes notes)</button>}
       <FicheTache t={ouverte} toutes={toutes} fermer={() => setOuverte(null)} actions={actions} />
       {!compact && <FicheImport ouverte={importer} fermer={() => setImporter(false)} actions={actions} />}
@@ -250,13 +252,13 @@ function CarteObjectif({ d, c, actions }: { d: Donnees; c: Cible; actions: Actio
   const n = etapes.length ? faites.filter(Boolean).length : liees.filter((t) => t.fait).length
   const total = etapes.length || liees.length
   const coul = CATEGORIES[o.categorie] ?? '#7c828d'
-  const [xpE, xpF] = o.type === 'long' ? [XP_VIE.etapeSaison, XP_VIE.saison] : [XP_VIE.etapeMois, XP_VIE.mois]
+  const x = xpObjectifPerso(o)
   const [menu, setMenu] = useState(false)
   const basculer = async (i: number) => {
     const ok = !faites[i]
     vibrer(ok ? [10, 30, 10] : 6)
     await actions.sauverSuivi(suivi(idEtape(cleObjectif(o), i), cleObjectif(o), jour, ok ? 1 : 0))
-    if (ok && n + 1 === etapes.length) actions.celebrer(`Objectif atteint : ${o.titre} ! +${xpF} XP`)
+    if (ok && n + 1 === etapes.length) actions.celebrer(`Objectif atteint : ${o.titre} ! +${x.bonus([...faites, jour])} XP`)
   }
   const enCours = liees.filter((t) => !t.fait).length
   return (
@@ -267,7 +269,7 @@ function CarteObjectif({ d, c, actions }: { d: Donnees; c: Cible; actions: Actio
           <div className="small muted" style={{ letterSpacing: '.06em' }}>TON OBJECTIF</div>
           <div style={{ fontWeight: 600, fontSize: 17 }}>{o.emoji} {o.titre}</div>
           <div className="small muted">
-            {etapes.length ? `${n}/${etapes.length} étapes · +${xpE} XP / étape` : `${n}/${liees.length} tâches faites`}
+            {etapes.length ? `${n}/${etapes.length} étapes · +${x.etape} XP / étape · +${x.fin} à la fin` : `${n}/${liees.length} tâches faites`}
             {o.echeance ? ` · ⏳ ${jusqua(o.echeance)} j` : ''}{enCours ? ` · 📋 ${enCours} en to-do` : ''}
           </div>
         </div>

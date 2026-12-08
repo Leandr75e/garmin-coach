@@ -229,23 +229,43 @@ export const recompenses = (d: Donnees) => (d.vie_objectifs ?? []).filter((o) =>
 export const prixRecompense = (d: Donnees, o: ObjectifVie) => arrondir5((o.cible ?? 0) * remise(d))
 export const achatsRecompenses = (d: Donnees) => d.vie_suivi.filter((s) => s.id.startsWith('achat_') && s.objectif_id.startsWith('rc:'))
   .sort((a, b) => b.jour.localeCompare(a.jour) || b.id.localeCompare(a.id))
-export const IDEES_RECOMPENSES: { emoji: string; titre: string; prix: number }[] = [
-  { emoji: '☕', titre: 'Un café en terrasse', prix: 50 },
-  { emoji: '😴', titre: 'Une grasse matinée sans culpabilité', prix: 80 },
-  { emoji: '🎮', titre: 'Une soirée jeu vidéo', prix: 120 },
-  { emoji: '🍕', titre: 'Un repas plaisir', prix: 150 },
-  { emoji: '🎬', titre: 'Une séance de ciné', prix: 200 },
-  { emoji: '📚', titre: 'Un livre que tu veux', prix: 250 },
-  { emoji: '🍣', titre: 'Un resto', prix: 400 },
-  { emoji: '🧖', titre: 'Un jour off complet', prix: 500 },
-  { emoji: '👟', titre: 'Du nouveau matos', prix: 900 },
-  { emoji: '✈️', titre: 'Un week-end ailleurs', prix: 2000 },
-]
 export const nouvelleRecompense = (emoji: string, titre: string, prix: number): ObjectifVie => ({
   id: `rc${unique()}`, type: 'recompense', titre: titre.trim(), emoji: emoji.trim() || '🎁', categorie: 'Perso', cible: Math.max(5, Math.round(prix)),
   auto: null, echeance: null, etapes: null, cree_le: aujourdhui(), archive: 0, ordre: 0,
 })
 export const ligneAchatRecompense = (o: ObjectifVie, prix: number) => ({ ...ligneAchat(`rc:${o.id}`, prix), note: `${o.emoji} ${o.titre}` })
+
+/**
+ * Le catalogue : des récompenses prêtes à acheter, en plus des tiennes. Prix calés sur l'économie :
+ * une bonne journée ≈ 15 🪙, une semaine active ≈ 150 🪙 (coffres compris). Petits plaisirs en quelques jours,
+ * belles récompenses en une à trois semaines, gros lots en un à quatre mois.
+ */
+export type Gamme = 'petit' | 'beau' | 'gros'
+export const GAMMES: { id: Gamme; nom: string }[] = [
+  { id: 'petit', nom: 'Petits plaisirs' }, { id: 'beau', nom: 'Belles envies' }, { id: 'gros', nom: 'Gros lots' },
+]
+const CATALOGUE: [Gamme, string, string, string, number][] = [
+  ['petit', 'boisson', '☕', 'Ta boisson préférée en terrasse', 40],
+  ['petit', 'douceur', '🍫', 'Une douceur, sans compter', 50],
+  ['petit', 'episode', '📺', 'Un épisode de plus ce soir', 60],
+  ['petit', 'balade', '🎧', 'Une balade en musique, sans but', 60],
+  ['petit', 'cocooning', '🛁', 'Une soirée cocooning', 80],
+  ['petit', 'grasse-mat', '😴', 'Une grasse matinée sans culpabilité', 90],
+  ['beau', 'jeu', '🎮', 'Une soirée jeu vidéo', 120],
+  ['beau', 'repas', '🍔', 'Un repas plaisir', 150],
+  ['beau', 'cine', '🎬', 'Une séance de ciné', 200],
+  ['beau', 'livre', '📚', 'Un livre ou une BD qui te fait envie', 250],
+  ['beau', 'activite', '🧗', 'Une activité fun (escalade, karting…)', 350],
+  ['beau', 'resto', '🍣', 'Un bon resto', 400],
+  ['gros', 'off', '🧖', 'Un jour off complet, zéro obligation', 500],
+  ['gros', 'massage', '💆', 'Un massage', 600],
+  ['gros', 'tenue', '👕', 'Une nouvelle tenue de sport', 800],
+  ['gros', 'concert', '🎟️', 'Une place de concert ou de match', 1000],
+  ['gros', 'matos', '👟', 'Du nouveau matos', 1200],
+  ['gros', 'weekend', '✈️', 'Un week-end ailleurs', 2500],
+]
+export const catalogue = (g: Gamme): ObjectifVie[] => CATALOGUE.filter(([x]) => x === g)
+  .map(([, id, emoji, titre, prix]) => ({ ...nouvelleRecompense(emoji, titre, prix), id: `cat-${id}`, cree_le: '2026-12-09' }))
 
 // ---------------------------------------------------------------- Le contenu d'un coffre
 /** Tiré au sort quand tu l'ouvres (reproductible), puis gardé tel quel */

@@ -3,7 +3,7 @@ import { aujourdhui, decaler, lundi } from './dates'
 import { etatObjectif, OBJECTIFS } from './objectifs'
 import { PLANNING } from './programme'
 import type { Donnees, SerieFaite } from './types'
-import { compteHebdo, DEBUT, DEBUT_4_MISSIONS, clePeriodeMois, clePeriodeSaison, defiDuMois, etapesFaites, faite, finMois, missionsDeLaSemaine, missionsDuJour, queteDeSaison, scoreJour, statsVie } from './vie'
+import { compteHebdo, DEBUT, DEBUT_4_MISSIONS, EQUILIBRAGE, clePeriodeMois, clePeriodeSaison, defiDuMois, etapesFaites, faite, finMois, missionsDeLaSemaine, missionsDuJour, queteDeSaison, scoreJour, statsVie } from './vie'
 import { comparaisons } from './monde'
 
 export const XP = { seance: 50, seanceMontre: 30, qcm: 10, km: 2, record: 100, palier: 250 }
@@ -17,8 +17,10 @@ const TITRES = [
 function joursRecords(d: Donnees) {
   const meilleur: Record<string, number> = {}
   const jours: string[] = []
+  const vus = new Set<string>()   // depuis l'équilibrage : un seul record par exercice et par jour (noter 10 s, 11 s, 12 s d'affilée n'en fait qu'un)
   for (const p of [...d.progression].sort((a, b) => a.jour.localeCompare(b.jour))) {
-    if (meilleur[p.exercice] != null && p.valeur > meilleur[p.exercice]) jours.push(p.jour)
+    const cle = `${p.exercice}|${p.jour}`
+    if (meilleur[p.exercice] != null && p.valeur > meilleur[p.exercice] && !(p.jour >= EQUILIBRAGE && vus.has(cle))) { jours.push(p.jour); vus.add(cle) }
     meilleur[p.exercice] = Math.max(meilleur[p.exercice] ?? 0, p.valeur)
   }
   return jours

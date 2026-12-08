@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { COULEURS } from '../components/Anneau'
 import { EN_COURS, ModeSeance, type SeanceEnCours } from '../components/ModeSeance'
@@ -173,9 +173,8 @@ function Entrainement({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: Seanc
       </div>
 
       {/* --- Historique --- */}
-      {historique.length > 0 && <>
-        <div className="section-title">Séances faites</div>
-        {historique.map((s) => {
+      {historique.length > 0 && <Deroulable titre="Séances faites" total={historique.length}>{(tout) => <>
+        {(tout ? historique : historique.slice(0, APERCU)).map((s) => {
           const series: SerieFaite[] = (() => { try { return JSON.parse(s.details) } catch { return [] } })()
           const garmin = d.activites.find((x) => x.jour === s.jour && x.type === 'strength_training')
           return (
@@ -192,20 +191,47 @@ function Entrainement({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: Seanc
             </div>
           )
         })}
-      </>}
+      </>}</Deroulable>}
 
-      <div className="section-title">Activités de la montre</div>
-      {activites.map((x) => (
-        <div key={x.id} className="card" style={{ padding: 12 }}>
-          <div className="list-item">
-            <div className="ico">{ICONE[x.type] ?? '🏅'}</div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="row"><strong>{x.type === 'strength_training' ? 'Calisthénie' : x.type === 'running' ? 'Course' : x.nom}</strong><span className="small muted">{x.debut.slice(11, 16)}</span></div>
-              <div className="small muted"><span className="cap" style={{ display: 'inline-block' }}>{dateLongue(x.jour)}</span> · {nb(x.duree_min)} min{x.distance_km ? ` · ${nb(x.distance_km, 1)} km` : ''}{x.fc_moy ? ` · ${x.fc_moy} bpm` : ''}</div>
+      {activites.length > 0 && (
+        <Deroulable titre="Activités de la montre" total={activites.length}>
+          {(tout) => (
+            <div className="card" style={{ padding: '4px 14px' }}>
+              {(tout ? activites : activites.slice(0, APERCU)).map((x, i) => (
+                <div key={x.id} className="list-item" style={{ padding: '10px 0', borderTop: i ? '1px solid var(--line)' : 'none' }}>
+                  <div className="ico">{ICONE[x.type] ?? '🏅'}</div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="row"><strong>{x.type === 'strength_training' ? 'Calisthénie' : x.type === 'running' ? 'Course' : x.nom}</strong><span className="small muted">{x.debut.slice(11, 16)}</span></div>
+                    <div className="small muted"><span className="cap" style={{ display: 'inline-block' }}>{dateLongue(x.jour)}</span> · {nb(x.duree_min)} min{x.distance_km ? ` · ${nb(x.distance_km, 1)} km` : ''}{x.fc_moy ? ` · ${x.fc_moy} bpm` : ''}</div>
+                  </div>
+                </div>
+              ))}
             </div>
-          </div>
-        </div>
-      ))}
+          )}
+        </Deroulable>
+      )}
     </div>
+  )
+}
+
+const APERCU = 3
+
+/** Une liste d'historique repliée : les 3 plus récents, le reste se déroule d'un tap */
+function Deroulable({ titre, total, children }: { titre: string; total: number; children: (tout: boolean) => ReactNode }) {
+  const [tout, setTout] = useState(false)
+  const repliable = total > APERCU
+  return (
+    <>
+      <div className="row" style={{ alignItems: 'baseline' }}>
+        <div className="section-title">{titre}</div>
+        {repliable && (
+          <button className="small" style={{ color: 'var(--green)', fontWeight: 600, padding: '4px 0' }}
+            onClick={() => { vibrer(6); setTout(!tout) }}>{tout ? 'Réduire ▴' : `Tout voir · ${total} ▾`}</button>
+        )}
+      </div>
+      <motion.div layout transition={{ duration: 0.25 }}>
+        {children(tout || !repliable)}
+      </motion.div>
+    </>
   )
 }
