@@ -34,7 +34,7 @@ const AURORES: Record<Onglet, [string, string]> = {
 // Un thème de l'Arsenal remplace ces teintes par les siennes
 const Aurore = ({ onglet, theme }: { onglet: Onglet; theme?: Cosmetique }) => {
   const [h1, h2] = theme?.halos ?? AURORES[onglet]
-  return <div className={`aurore${theme?.anime ? ' prisme' : ''}`} aria-hidden style={{ '--halo-1': h1, '--halo-2': h2 } as React.CSSProperties} />
+  return <div className={`aurore${theme?.halos ? ' theme' : ''}${theme?.anime ? ' prisme' : ''}`} aria-hidden style={{ '--halo-1': h1, '--halo-2': h2 } as React.CSSProperties} />
 }
 
 export default function App() {
@@ -101,10 +101,11 @@ export default function App() {
   }, [])
   const etatArsenal = useMemo(() => (d ? arsenal(d) : null), [d])
   const theme = useMemo(() => (d ? style(d).theme : undefined), [d])
-  // Les couronnes lumineuses prennent les couleurs du thème
+  // Le thème : couleurs des couronnes lumineuses et couleur d'action de toute l'app
   useEffect(() => {
     const r = document.documentElement.style
     ;(['--c1', '--c2', '--c3'] as const).forEach((v, i) => (theme?.couronne ? r.setProperty(v, theme.couronne[i]) : r.removeProperty(v)))
+    ;(['--accent', '--accent-2'] as const).forEach((v, i) => (theme?.accent ? r.setProperty(v, theme.accent[i]) : r.removeProperty(v)))
   }, [theme])
 
   const recharger = useCallback(async () => {

@@ -1,12 +1,12 @@
 /**
  * Ta fiche de personnage : 6 caractéristiques notées sur 100, calculées sur tes 28 derniers jours
  * (comme un jeu de rôle). Le même calcul 28 jours plus tôt donne la forme du mois dernier, pour voir d'où tu viens.
- * Chaque note mélange 2 mesures, avec une cible « très bon niveau » à 100 (au-delà, ça plafonne).
+ * Chaque note mélange 2 ou 3 mesures, avec une cible « très bon niveau » à 100 (au-delà, ça plafonne).
  */
-import { aujourdhui, decaler } from './dates'
+import { aujourdhui, decaler, lundi } from './dates'
 import { NIVEAUX_TROPHEE } from './gamification'
 import type { Donnees } from './types'
-import { historiqueJours } from './vie'
+import { compteHebdo, etapesFaitesPerso, historiqueJours, missionsDeLaSemaine } from './vie'
 
 export const FENETRE = 28
 
@@ -60,9 +60,17 @@ export function caracteristiques(d: Donnees, fin = aujourdhui(), jours = histori
   const scores = jours.filter((x) => dans(x.jour) && x.jour < auj).map((x) => x.score)
   const qcm = new Set(d.journal.filter((q) => dans(q.jour)).map((q) => q.jour)).size
 
-  // 🎯 Ambition : étapes d'objectifs franchies (cible 8) et tâches de ta to-do faites (cible 30)
-  const etapes = d.vie_suivi.filter((s) => s.id.startsWith('e_') && s.valeur > 0 && dans(s.jour)).length
+  // 🎯 Ambition : étapes d'objectifs franchies (cible 6), missions de la semaine réussies, tâches de ta to-do (cible 20)
+  const etapes = d.vie_suivi.filter((s) => s.id.startsWith('e_') && s.valeur > 0 && dans(s.jour) && !s.objectif_id.startsWith('obj_')).length
+    + (d.vie_objectifs ?? []).filter((o) => o.type === 'moyen' || o.type === 'long').reduce((t, o) => t + etapesFaitesPerso(d, o).filter((x) => x && dans(x.slice(0, 10))).length, 0)
   const taches = d.vie_suivi.filter((s) => s.id.startsWith('t_') && s.valeur > 0 && dans(s.jour)).length
+  // Semaines dont le lundi tombe dans la fenêtre ; la semaine en cours ne compte que ce qui est déjà réussi
+  let hebdoOk = 0, hebdoTotal = 0
+  for (let l = lundi(decaler(debut, 1)); l <= lundi(fin); l = decaler(l, 7)) {
+    if (l <= debut) continue
+    const ms = missionsDeLaSemaine(l), ok = ms.filter((m) => compteHebdo(d, m, l) >= m.cible).length
+    hebdoOk += ok; hebdoTotal += l === lundi(auj) ? ok : ms.length
+  }
 
   // ⚡ Vitalité : pas par jour (cible 10 000) et minutes actives par semaine (cible 150, la reco de l'OMS)
   const aj = d.activite_jour.filter((a) => dans(a.jour))
@@ -89,9 +97,9 @@ export function caracteristiques(d: Donnees, fin = aujourdhui(), jours = histori
       detail: `${Math.round(discipline * 100)} % des missions · QCM ${qcm}/${FENETRE} j`,
       explication: 'La part de tes missions du jour faites, et le QCM rempli chaque matin.' },
     { id: 'ambition', emoji: '🎯', nom: 'Ambition', couleur: '#e6c178',
-      valeur: note([part(etapes, 8), 0.5], [part(taches, 30), 0.5]),
-      detail: `${pluriel(etapes, 'étape')} · ${pluriel(taches, 'tâche')}`,
-      explication: 'Les étapes de tes objectifs franchies (8 en 4 semaines = parfait) et les tâches de ta to-do faites (30).' },
+      valeur: note([part(etapes, 6), 0.4], [hebdoTotal ? hebdoOk / hebdoTotal : null, 0.35], [part(taches, 20), 0.25]),
+      detail: `${pluriel(etapes, 'étape')} · ${hebdoOk}/${hebdoTotal} missions de la semaine · ${pluriel(taches, 'tâche')}`,
+      explication: 'Les étapes de tes objectifs franchies (6 en 4 semaines = parfait, défi du mois et quête de saison compris), la part de tes missions de la semaine réussies, et les tâches de ta to-do faites (20).' },
     { id: 'vitalite', emoji: '⚡', nom: 'Vitalité', couleur: '#3ddc97',
       valeur: note([aj.length ? part(pas, 10000) : null, 0.6], [aj.length ? part(minutes, 150) : null, 0.4]),
       detail: aj.length ? `${Math.round(pas).toLocaleString('fr-FR')} pas/j · ${Math.round(minutes)} min actives/sem` : SANS_MONTRE,

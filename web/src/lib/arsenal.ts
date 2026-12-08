@@ -82,6 +82,7 @@ export interface Cosmetique {
   id: string; slot: Emplacement; nom: string; rarete: Rarete
   prix: number | null                       // 0 = offert, null = seulement dans les coffres
   halos?: [string, string]                  // thème : les deux aurores du fond
+  accent?: [string, string]                 // thème : la couleur d'action de toute l'app (boutons, sélection, onglet actif)
   couronne?: [string, string, string]       // thème et cadre : la couronne lumineuse
   couleur?: string                          // cadre : l'anneau de niveau
   anime?: boolean                           // les couleurs tournent
@@ -89,13 +90,13 @@ export interface Cosmetique {
 export const COSMETIQUES: Cosmetique[] = [
   // Thèmes : l'ambiance de toute l'app
   { id: 'theme-aurore', slot: 'theme', nom: 'Aurore', rarete: 'commun', prix: 0 },
-  { id: 'theme-braise', slot: 'theme', nom: 'Braise', rarete: 'rare', prix: 150, halos: ['#6b1d12', '#7a3b0c'], couronne: ['#f0697a', '#f0a35e', '#e6c178'] },
-  { id: 'theme-ocean', slot: 'theme', nom: 'Océan', rarete: 'rare', prix: 150, halos: ['#0b3f6b', '#0c5c5c'], couronne: ['#5aa9f0', '#3fc9bb', '#9888f0'] },
-  { id: 'theme-foret', slot: 'theme', nom: 'Forêt', rarete: 'rare', prix: 150, halos: ['#0c5545', '#1f5e2a'], couronne: ['#3ddc97', '#3fc9bb', '#e6c178'] },
-  { id: 'theme-sakura', slot: 'theme', nom: 'Sakura', rarete: 'epique', prix: 300, halos: ['#6b1d4a', '#4a2a6b'], couronne: ['#ff9ecf', '#ff7ad9', '#9888f0'] },
-  { id: 'theme-minuit', slot: 'theme', nom: 'Minuit', rarete: 'epique', prix: 300, halos: ['#1a1450', '#0b1f45'], couronne: ['#9888f0', '#5aa9f0', '#7cc4f2'] },
-  { id: 'theme-solaire', slot: 'theme', nom: 'Solaire', rarete: 'legendaire', prix: null, halos: ['#6b4a0c', '#6b2a0c'], couronne: ['#ffd86b', '#e6c178', '#f0a35e'] },
-  { id: 'theme-prisme', slot: 'theme', nom: 'Prisme', rarete: 'mythique', prix: null, halos: ['#5e1a4a', '#1a3f6b'], couronne: ['#ff4d6d', '#ff7ad9', '#5aa9f0'], anime: true },
+  { id: 'theme-braise', slot: 'theme', nom: 'Braise', rarete: 'rare', prix: 150, halos: ['#7a2414', '#8a440e'], accent: ['#f0a35e', '#f0697a'], couronne: ['#f0697a', '#f0a35e', '#e6c178'] },
+  { id: 'theme-ocean', slot: 'theme', nom: 'Océan', rarete: 'rare', prix: 150, halos: ['#0d4a80', '#0c6b6b'], accent: ['#5aa9f0', '#3fc9bb'], couronne: ['#5aa9f0', '#3fc9bb', '#9888f0'] },
+  { id: 'theme-foret', slot: 'theme', nom: 'Forêt', rarete: 'rare', prix: 150, halos: ['#0c5c45', '#2a6b1f'], accent: ['#8fdc6a', '#3ddc97'], couronne: ['#3ddc97', '#3fc9bb', '#e6c178'] },
+  { id: 'theme-sakura', slot: 'theme', nom: 'Sakura', rarete: 'epique', prix: 300, halos: ['#7a1f55', '#55307a'], accent: ['#ff9ecf', '#c58cf0'], couronne: ['#ff9ecf', '#ff7ad9', '#9888f0'] },
+  { id: 'theme-minuit', slot: 'theme', nom: 'Minuit', rarete: 'epique', prix: 300, halos: ['#261c6e', '#0f2a5e'], accent: ['#9888f0', '#5aa9f0'], couronne: ['#9888f0', '#5aa9f0', '#7cc4f2'] },
+  { id: 'theme-solaire', slot: 'theme', nom: 'Solaire', rarete: 'legendaire', prix: null, halos: ['#7a560e', '#7a320e'], accent: ['#ffd86b', '#f0a35e'], couronne: ['#ffd86b', '#e6c178', '#f0a35e'] },
+  { id: 'theme-prisme', slot: 'theme', nom: 'Prisme', rarete: 'mythique', prix: null, halos: ['#6b1d55', '#1d4a7a'], accent: ['#ff7ad9', '#5aa9f0'], couronne: ['#ff4d6d', '#ff7ad9', '#5aa9f0'], anime: true },
   // Cadres : l'anneau de ta carte de niveau
   { id: 'cadre-or', slot: 'cadre', nom: 'Or', rarete: 'commun', prix: 0, couleur: '#e6c178' },
   { id: 'cadre-argent', slot: 'cadre', nom: 'Argent', rarete: 'commun', prix: 80, couleur: '#d5dae2', couronne: ['#ffffff', '#aeb4bd', '#7c828d'] },

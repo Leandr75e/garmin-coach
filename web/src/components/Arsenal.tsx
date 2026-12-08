@@ -371,6 +371,8 @@ function Apercu({ c }: { c: Cosmetique }) {
       <div className={c.anime ? 'prisme' : undefined} style={{ width: 46, height: 46, borderRadius: 99, position: 'relative', overflow: 'hidden',
         background: `radial-gradient(circle at 25% 20%, ${h1}, transparent 70%), radial-gradient(circle at 80% 85%, ${h2}, transparent 70%), #050608` }}>
         <div style={{ position: 'absolute', inset: 9, borderRadius: 99, background: `conic-gradient(from 200deg, transparent, ${c1}, ${c2} 16%, transparent 42%, transparent 62%, ${c3} 82%, transparent)`, filter: 'blur(3px)' }} />
+        {/* La couleur d'action du thème */}
+        <div style={{ position: 'absolute', left: 13, right: 13, bottom: 7, height: 6, borderRadius: 9, background: `linear-gradient(90deg, ${c.accent?.[0] ?? '#3ddc97'}, ${c.accent?.[1] ?? '#4fc7c0'})` }} />
       </div>
     )
   }
@@ -396,6 +398,11 @@ function Style({ d, a, sauver }: { d: Donnees; a: EtatArsenal; sauver: (s: Suivi
       <div className="chips" style={{ marginBottom: 12 }}>
         {SLOTS.map(([s, nom]) => <button key={s} className={`chip${slot === s ? ' on' : ''}`} onClick={() => { vibrer(6); setSlot(s) }}>{nom}</button>)}
       </div>
+      <p className="small muted" style={{ margin: '0 0 12px', fontSize: 12.5 }}>
+        {slot === 'theme' ? 'Change la couleur des boutons, des onglets et de la sélection dans toute l\'app, et l\'ambiance du fond.'
+          : slot === 'cadre' ? 'Entoure ton niveau dans le Profil, avec sa couronne lumineuse.'
+          : 'Remplace ton grade sous ton niveau, dans le Profil.'}
+      </p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
         {liste.map((c) => {
           const a_ = a.style.possedes.has(c.id), sur = porte.id === c.id, prix = prixCosmetique(d, c), r = RARETES[c.rarete]
