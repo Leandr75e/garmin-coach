@@ -1,13 +1,11 @@
-import { useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Fiche } from './Fiche'
-import { collections, COLLECTIONS, NIVEAUX_TROPHEE, niveauTrophee, ORDRE_RARETES, profil, RARETES, XP_TROPHEE, type Badge, type EtatCollection, type Rarete, type Trophee } from '../lib/gamification'
+import { COLLECTIONS, NIVEAUX_TROPHEE, niveauTrophee, ORDRE_RARETES, RARETES, XP_TROPHEE, type Badge, type EtatCollection, type Rarete, type Trophee } from '../lib/gamification'
 import type { Deblocages, Nouveaute } from '../lib/deblocages'
 import { nb } from '../lib/dates'
-import type { Donnees } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 import { MAX_VITRINE, useVitrine } from '../lib/vitrine'
-import { style } from '../lib/arsenal'
 
 // Du plus rare au plus simple
 const ORDRE_RARETE: Rarete[] = [...ORDRE_RARETES].reverse()
@@ -18,79 +16,6 @@ export function BarreAnimee({ part, couleur, hauteur = 6, delai = 0 }: { part: n
       <motion.div initial={{ width: 0 }} animate={{ width: `${Math.max(0, Math.min(1, part)) * 100}%` }} transition={{ delay: delai, duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
         style={{ height: '100%', borderRadius: 99, background: `linear-gradient(90deg, color-mix(in srgb, ${couleur} 45%, transparent), ${couleur})`, boxShadow: `0 0 10px color-mix(in srgb, ${couleur} 45%, transparent)` }} />
     </div>
-  )
-}
-
-/** Niveau global (sport + vie + trophées) */
-export function CarteNiveau({ d, liste = [] }: { d: Donnees; liste?: Badge[] }) {
-  const p = profil(d)
-  const { cadre, titre: titrePorte } = style(d)
-  const anneau = cadre.couleur ?? '#e6c178', [c1, c2, c3] = cadre.couronne ?? []
-  const { epingles, titre } = useVitrine()
-  const obtenus = liste.filter((b) => b.ok)
-  // Ta vitrine : tes badges épinglés, sinon tes 3 plus rares
-  const vitrine = epingles.length
-    ? epingles.map((id) => obtenus.find((b) => b.id === id)).filter((b): b is Badge => !!b)
-    : [...obtenus].sort((a, b) => ORDRE_RARETE.indexOf(a.rarete) - ORDRE_RARETE.indexOf(b.rarete)).slice(0, MAX_VITRINE)
-  const porte = titre ? collections(liste).find((c) => c.id === titre && c.complete) : undefined
-  const r = 34, c = 2 * Math.PI * r
-  return (
-    <motion.div className="card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-      style={{ background: 'linear-gradient(150deg, #e6c17810, transparent 60%), var(--card)', borderColor: '#e6c17826', position: 'relative', overflow: 'hidden' }}>
-      <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-        <div style={{ position: 'relative', width: 80, height: 80, flex: 'none' }}>
-          <div className={`couronne${cadre.anime ? ' prisme' : ''}`} style={{ inset: -10, ...(c1 ? { '--c1': c1, '--c2': c2, '--c3': c3 } : {}) } as CSSProperties} />
-          <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'var(--bg)' }} />
-          <svg width={80} height={80} style={{ transform: 'rotate(-90deg)', position: 'relative' }}>
-            <circle cx={40} cy={40} r={r} fill="none" stroke="rgba(255,255,255,.06)" strokeWidth={4} />
-            <motion.circle className={cadre.anime ? 'prisme' : undefined} cx={40} cy={40} r={r} fill="none" stroke={anneau} strokeWidth={4} strokeLinecap="round" strokeDasharray={c}
-              initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - p.part) }} transition={{ duration: 1.2, delay: 0.2 }} />
-          </svg>
-          <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center' }}>
-            <div><div style={{ fontSize: 10, color: 'var(--muted)', letterSpacing: '.1em' }}>NIV.</div><div style={{ fontSize: 28, fontWeight: 250, lineHeight: 1 }}>{p.niveau}</div></div>
-          </div>
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          {titrePorte.id === 'titre-niveau'
-            ? <div style={{ fontWeight: 300, fontSize: 19 }}>{p.titre}</div>
-            : <div className={titrePorte.rarete === 'mythique' ? 'mythique-texte' : titrePorte.rarete === 'legendaire' ? 'or-texte' : undefined}
-                style={{ fontWeight: 400, fontSize: 19, color: RARETES[titrePorte.rarete].couleur }}>{titrePorte.nom}</div>}
-          {porte && (
-            <motion.div initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }}
-              style={{ display: 'inline-block', marginTop: 4, padding: '2px 10px', borderRadius: 99, fontSize: 11.5, fontWeight: 600, letterSpacing: '.03em',
-                color: porte.couleur, background: `color-mix(in srgb, ${porte.couleur} 16%, transparent)`, border: `1px solid color-mix(in srgb, ${porte.couleur} 45%, transparent)` }}>
-              {porte.emoji} {porte.titre}
-            </motion.div>
-          )}
-          <div className="small muted" style={{ margin: '2px 0 8px' }}>{p.xp} XP · encore {p.reste} XP pour le niveau {p.niveau + 1}</div>
-          <BarreAnimee part={p.part} couleur="#e6c178" hauteur={4} delai={0.3} />
-          <div className="small muted" style={{ marginTop: 6 }}>🏋️ {p.xpSport} · 🌱 {p.xpVie} · 🏆 {p.xpTrophees} · 🎖️ {p.xpBadges}{p.xpCollections ? ` · 🗂️ ${p.xpCollections}` : ''} XP</div>
-        </div>
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', marginTop: 14, gap: 6, textAlign: 'center' }}>
-        {[['💪', p.seances, 'séances'], ['🏃', Math.round(p.km), 'km'], ['🏆', p.records, 'records'], ['🚩', p.paliers, 'paliers']].map(([e, v, l]) => (
-          <div key={l as string}><div style={{ fontWeight: 600, fontSize: 18 }}>{e} {v}</div><div className="small muted">{l}</div></div>
-        ))}
-      </div>
-      {vitrine.length > 0 && (
-        <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
-          <div className="small muted" style={{ fontSize: 10, letterSpacing: '.14em', marginBottom: 8 }}>VITRINE{epingles.length ? '' : ' · TES PLUS RARES'}</div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            {vitrine.map((b, i) => {
-              const c = RARETES[b.rarete].couleur
-              return (
-                <motion.div key={b.id} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.3 + i * 0.1, type: 'spring', stiffness: 260, damping: 16 }}
-                  style={{ flex: 1, minWidth: 0, textAlign: 'center' }}>
-                  <div className={b.rarete === 'mythique' ? 'mythique' : undefined} style={{ width: 44, height: 44, margin: '0 auto', borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 22,
-                    background: `radial-gradient(circle at 35% 30%, #fff5, ${c})`, boxShadow: `0 0 14px ${c}66` }}>{b.emoji}</div>
-                  <div style={{ fontSize: 11, marginTop: 5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.nom}</div>
-                </motion.div>
-              )
-            })}
-          </div>
-        </div>
-      )}
-    </motion.div>
   )
 }
 

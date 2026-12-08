@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Celebration, CarteNiveau, Collections, EditionLimitee, GrilleBadges, Presque, SalleTrophees } from '../components/Recompenses'
+import { Celebration, Collections, EditionLimitee, GrilleBadges, Presque, SalleTrophees } from '../components/Recompenses'
+import { CarteNiveau } from '../components/Personnage'
 import { lireDeblocages, noterDeblocages, type Deblocages, type Nouveaute } from '../lib/deblocages'
 import { ReglagesNotifications } from '../components/ReglagesNotifications'
 import { ReglagesMontre } from '../components/ReglagesMontre'
