@@ -22,7 +22,7 @@
   --accent-2: #4fc7c0;
   --halo-1: #3a2f8f;                /* les deux aurores du fond (changent selon l'onglet) */
   --halo-2: #0f6b5a;
-  --radius: 20px;
+  --radius: 20px;                   /* arrondi des cartes (les autres arrondis en découlent) */
   color-scheme: dark;
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-feature-settings: "tnum" 1, "cv11" 1;   /* chiffres de même largeur */
@@ -81,53 +81,60 @@ input, select, textarea { font: inherit; color: inherit; }
 @keyframes irise { to { background-position: 200% center; } }
 
 .app { max-width: 520px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 104px); }
-.page-title { font-size: 30px; font-weight: 200; letter-spacing: -0.02em; margin: 4px 0 2px; }
+.page-title { font-size: 30px; font-weight: var(--titre-poids, 200); letter-spacing: var(--titre-espace, -0.02em); margin: 4px 0 2px;
+  font-family: var(--police-titre); font-style: var(--titre-style, normal); text-transform: var(--titre-casse, none); width: fit-content; max-width: 100%; padding-right: .08em;
+  background: var(--titre-fond, none) 0 0 / var(--titre-fond-taille, 100% 100%); -webkit-background-clip: text; background-clip: text; color: var(--titre-couleur); animation: var(--titre-anim, none); }
 .page-sub { color: var(--muted); font-size: 14px; margin-bottom: 18px; }
 .page-sub::first-letter, .cap::first-letter { text-transform: uppercase; }
-.section-title { font-size: 11px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); margin: 28px 4px 10px; }
+.section-title { font-size: 11px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--section-couleur, var(--muted)); margin: 28px 4px 10px; }
+.section-title::before { content: var(--section-glyphe, none); color: var(--accent); }
 h1, h2, h3 { font-weight: 300; letter-spacing: -0.01em; }
 
 /* --- Verre fumé --- */
-.card, .metric, .advice { background: var(--card); border: 1px solid var(--line); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.card, .metric, .advice { background: var(--card-fond, var(--card)); border: 1px solid var(--card-bord, var(--line)); box-shadow: var(--card-ombre, none);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 .card { border-radius: var(--radius); padding: 16px; }
 .card + .card { margin-top: 10px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 
-.metric { border-radius: 18px; padding: 14px; min-width: 0; }
+.metric { border-radius: calc(var(--radius) - 2px); padding: 14px; min-width: 0; }
 .metric .label { font-size: 11px; letter-spacing: .06em; color: var(--muted); display: flex; align-items: center; gap: 6px; }
-.metric .value { font-size: 26px; font-weight: 250; margin-top: 4px; letter-spacing: -0.02em; white-space: nowrap; }
+.metric .value { font-family: var(--police-chiffres); font-size: 26px; font-weight: 250; margin-top: 4px; letter-spacing: -0.02em; white-space: nowrap; }
 .metric .value small { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 3px; }
 .metric .delta { font-size: 12px; margin-top: 2px; color: var(--muted); }
 .good { color: var(--green) !important; }
 .bad { color: var(--red) !important; }
 
-.advice { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 16px; font-size: 14.5px; line-height: 1.5; color: #d4d7dd; }
+.advice { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: calc(var(--radius) - 4px); font-size: 14.5px; line-height: 1.5; color: #d4d7dd; }
 .advice + .advice { margin-top: 8px; }
 .advice .icon { font-size: 17px; line-height: 1.25; }
 .advice.stop { border-color: #f0697a40; background: linear-gradient(180deg, #f0697a12, var(--card)); }
 .advice.warn { border-color: #e6c17833; }
 
-.btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 15px; border-radius: 16px; font-weight: 600; font-size: 15.5px;
-  background: linear-gradient(120deg, var(--accent), var(--accent-2)); color: #03140d; box-shadow: 0 6px 24px -8px color-mix(in srgb, var(--accent) 50%, transparent); position: relative; overflow: hidden; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 15px; border-radius: calc(var(--radius) - 4px); font-weight: 600; font-size: 15.5px;
+  background: var(--btn-fond, linear-gradient(120deg, var(--accent), var(--accent-2))); color: var(--btn-texte, #03140d); box-shadow: 0 6px 24px -8px color-mix(in srgb, var(--accent) 50%, transparent); position: relative; overflow: hidden; }
+.btn::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 35%, #fff5 50%, transparent 65%);
+  transform: translateX(-120%); animation: var(--btn-reflet, none); }
 .btn:disabled { opacity: .45; box-shadow: none; }
+.btn.ghost::after, .btn:disabled::after { display: none; }
 .btn.ghost { background: var(--card-2); color: var(--text); border: 1px solid var(--line); box-shadow: none; }
 
 .nav { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 10px); z-index: 20; padding: 6px 6px;
-  max-width: 496px; margin: 0 auto; border-radius: 22px;
-  background: rgba(10, 11, 14, .72); -webkit-backdrop-filter: blur(22px) saturate(140%); backdrop-filter: blur(22px) saturate(140%);
+  max-width: 496px; margin: 0 auto; border-radius: calc(var(--radius) + 2px);
+  background: var(--nav-fond, rgba(10, 11, 14, .72)); -webkit-backdrop-filter: blur(22px) saturate(140%); backdrop-filter: blur(22px) saturate(140%);
   border: 1px solid var(--line); box-shadow: 0 12px 40px -12px #000; }
 .nav-inner { display: grid; grid-template-columns: repeat(5, 1fr); }
-.nav button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 5px; font-size: 10px; letter-spacing: .02em; color: #5d636d; white-space: nowrap; }
+.nav button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 5px; font-size: 10px; letter-spacing: .02em; color: var(--dim, #5d636d); white-space: nowrap; }
 .nav button.active { color: var(--accent); }
 .nav svg { width: 22px; height: 22px; stroke-width: 1.6; }
-.nav .pill { position: absolute; inset: 0 6px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, .03)); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); z-index: -1; }
+.nav .pill { position: absolute; inset: 0 6px; border-radius: calc(var(--radius) - 4px); background: color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, .03)); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); z-index: -1; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { padding: 8px 14px; border-radius: 999px; background: var(--card-2); border: 1px solid var(--line); font-size: 13.5px; transition: background .2s, border-color .2s, color .2s; }
 .chip.on { background: color-mix(in srgb, var(--accent) 8%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent); font-weight: 500; }
 .scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-.scale button { padding: 10px 0; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line); font-size: 22px; transition: transform .15s, background .15s; }
+.scale button { padding: 10px 0; border-radius: calc(var(--radius) - 6px); background: var(--card-2); border: 1px solid var(--line); font-size: 22px; transition: transform .15s, background .15s; }
 .scale button.on { background: color-mix(in srgb, var(--accent) 8%, transparent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); transform: scale(1.06); }
 .q-label { font-weight: 500; margin: 18px 0 10px; display: flex; justify-content: space-between; align-items: baseline; }
 .q-label span { color: var(--muted); font-weight: 400; font-size: 14px; }
@@ -135,26 +142,200 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
 .stepper { display: flex; align-items: center; gap: 14px; }
 .stepper button { width: 40px; height: 40px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line); font-size: 20px; }
 .stepper .n { font-size: 24px; font-weight: 300; min-width: 34px; text-align: center; }
-.field { width: 100%; padding: 13px 14px; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line); outline: none; transition: border-color .2s, box-shadow .2s; }
+.field { width: 100%; padding: 13px 14px; border-radius: calc(var(--radius) - 6px); background: var(--card-2); border: 1px solid var(--line); outline: none; transition: border-color .2s, box-shadow .2s; }
 .field:focus { border-color: color-mix(in srgb, var(--accent) 50%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent); }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
 .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translateX(-50%); z-index: 30;
-  background: rgba(14, 15, 19, .9); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 1px solid var(--line-2);
-  padding: 12px 18px; border-radius: 14px; font-weight: 500; font-size: 14px; box-shadow: 0 14px 40px -10px #000; white-space: nowrap; }
-.seg { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 3px; }
-.seg button { padding: 7px 12px; border-radius: 11px; font-size: 13px; color: var(--muted); transition: background .2s, color .2s; }
+  background: var(--feuille, rgba(14, 15, 19, .9)); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 1px solid var(--line-2);
+  padding: 12px 18px; border-radius: calc(var(--radius) - 6px); font-weight: 500; font-size: 14px; box-shadow: 0 14px 40px -10px #000; white-space: nowrap; }
+.seg { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: calc(var(--radius) - 6px); padding: 3px; }
+.seg button { padding: 7px 12px; border-radius: calc(var(--radius) - 9px); font-size: 13px; color: var(--muted); transition: background .2s, color .2s; }
 .seg button.on { background: color-mix(in srgb, var(--accent) 9%, rgba(255, 255, 255, .05)); color: var(--text); font-weight: 500; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, var(--line)); }
 .chart-card { padding: 14px 8px 6px 0; }
 .chart-card h4 { margin: 0 0 6px 16px; font-size: 13px; font-weight: 500; }
 .list-item { display: flex; gap: 12px; align-items: center; }
-.list-item .ico { width: 42px; height: 42px; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line); display: grid; place-items: center; font-size: 20px; flex: none; }
+.list-item .ico { width: 42px; height: 42px; border-radius: calc(var(--radius) - 6px); background: var(--card-2); border: 1px solid var(--line); display: grid; place-items: center; font-size: 20px; flex: none; }
 .badge { font-size: 12px; padding: 4px 9px; border-radius: 9px; background: var(--card-2); border: 1px solid var(--line); color: var(--muted); }
 .center { display: grid; place-items: center; min-height: 70dvh; text-align: center; }
 
 /* Graphiques : infobulles en verre */
-.recharts-default-tooltip { background: rgba(12, 13, 17, .92) !important; border: 1px solid var(--line-2) !important; border-radius: 12px !important; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.recharts-default-tooltip { background: var(--feuille, rgba(12, 13, 17, .92)) !important; border: 1px solid var(--line-2) !important; border-radius: 12px !important; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+
+/* ==========================================================================
+   Thèmes de l'Arsenal : chacun change toute l'identité de l'app
+   (fond, verre, bordures, arrondis, typo des titres, barre d'onglets, décor animé).
+   Aurore (gratuit) = l'identité de base ci-dessus. Les couleurs de sens (vert = bon, rouge = alerte…)
+   ne changent jamais, pour que les chiffres restent lisibles.
+   Les variables « facultatives » sont remises à zéro (initial) pour qu'un aperçu de thème
+   placé dans un autre thème n'hérite pas de ses réglages.
+   ========================================================================== */
+[data-theme] { --card-fond: initial; --card-bord: initial; --card-ombre: initial; --btn-fond: initial; --btn-texte: initial; --btn-reflet: initial;
+  --police-titre: initial; --police-chiffres: initial; --titre-poids: initial; --titre-casse: initial; --titre-espace: initial; --titre-style: initial;
+  --titre-fond: initial; --titre-fond-taille: initial; --titre-couleur: initial; --titre-anim: initial;
+  --section-couleur: initial; --section-glyphe: initial; --nav-fond: initial; --feuille: initial; --dim: initial; }
+[data-theme="aurore"] { --bg: #030405; --card: rgba(255, 255, 255, .028); --card-2: rgba(255, 255, 255, .05); --line: rgba(255, 255, 255, .07);
+  --line-2: rgba(255, 255, 255, .12); --text: #e9ebef; --muted: #7c828d; --accent: #3ddc97; --accent-2: #4fc7c0; --radius: 20px; }
+
+/* 🔥 Braise : forge, angles vifs, titres condensés en capitales, braises qui montent */
+[data-theme="braise"] { --bg: #0a0403; --card: rgba(255, 140, 90, .035); --card-2: rgba(255, 150, 100, .06); --line: rgba(255, 150, 100, .09);
+  --line-2: rgba(255, 150, 100, .16); --text: #f5ebe6; --muted: #a08479; --dim: #6e554c; --accent: #f0a35e; --accent-2: #f0697a; --radius: 10px;
+  --btn-texte: #1f0904; --nav-fond: rgba(20, 8, 5, .78); --feuille: rgba(20, 9, 6, .95);
+  --card-ombre: inset 0 1px 0 rgba(255, 170, 110, .12), 0 12px 30px -22px #f0697a99;
+  --police-titre: "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", sans-serif-condensed, Inter, sans-serif; --titre-poids: 800; --titre-casse: uppercase; --titre-espace: .02em;
+  --police-chiffres: "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", Inter, sans-serif;
+  --titre-fond: linear-gradient(90deg, #ffd9b0, #f0a35e 45%, #f0697a); --titre-couleur: transparent;
+  --section-couleur: #d08a62; --section-glyphe: "▲  "; }
+
+/* 🌊 Océan : très arrondi, verre bleuté en dégradé, titres fins et aérés, vagues en bas */
+[data-theme="ocean"] { --bg: #02070d; --card: rgba(90, 169, 240, .04); --card-2: rgba(90, 169, 240, .07); --line: rgba(120, 190, 255, .09);
+  --line-2: rgba(120, 190, 255, .16); --text: #e6f0f8; --muted: #7890a6; --dim: #4f6478; --accent: #5aa9f0; --accent-2: #3fc9bb; --radius: 26px;
+  --btn-texte: #021320; --nav-fond: rgba(4, 14, 24, .76); --feuille: rgba(5, 14, 24, .95);
+  --card-fond: linear-gradient(180deg, rgba(90, 169, 240, .07), rgba(63, 201, 187, .02));
+  --police-titre: "Avenir Next", Avenir, "Segoe UI", Inter, sans-serif; --titre-poids: 200; --titre-espace: .04em;
+  --titre-fond: linear-gradient(90deg, #f0f8ff, #9fd0ff 55%, #3fc9bb); --titre-couleur: transparent;
+  --section-couleur: #6fa6d6; --section-glyphe: "∿  "; }
+
+/* 🌲 Forêt : typo à empattements, verre vert, rayons de lumière et lucioles */
+[data-theme="foret"] { --bg: #030805; --card: rgba(120, 220, 140, .035); --card-2: rgba(120, 220, 140, .06); --line: rgba(140, 220, 150, .085);
+  --line-2: rgba(140, 220, 150, .15); --text: #e8f2ea; --muted: #7d9483; --dim: #52685a; --accent: #8fdc6a; --accent-2: #3ddc97; --radius: 18px;
+  --btn-texte: #071407; --nav-fond: rgba(5, 14, 8, .78); --feuille: rgba(6, 14, 9, .95);
+  --card-fond: linear-gradient(160deg, rgba(143, 220, 106, .06), rgba(120, 220, 140, .02) 60%);
+  --police-titre: "Iowan Old Style", Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; --titre-poids: 500; --titre-espace: 0;
+  --police-chiffres: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
+  --titre-fond: linear-gradient(90deg, #eef8e6, #b8eb8f 60%, #5fdca0); --titre-couleur: transparent;
+  --section-couleur: #86ae7c; --section-glyphe: "❦  "; }
+
+/* 🌸 Sakura : tout en rondeurs, typo arrondie, halo rosé sur le verre, pétales qui tombent */
+[data-theme="sakura"] { --bg: #0b0509; --card: rgba(255, 158, 207, .04); --card-2: rgba(255, 158, 207, .07); --line: rgba(255, 170, 215, .1);
+  --line-2: rgba(255, 170, 215, .17); --text: #f9ecf3; --muted: #a2899a; --dim: #725d6b; --accent: #ff9ecf; --accent-2: #c58cf0; --radius: 30px;
+  --btn-texte: #2a0718; --nav-fond: rgba(20, 8, 16, .78); --feuille: rgba(20, 9, 16, .95);
+  --card-ombre: 0 10px 34px -24px #ff9ecfaa;
+  --police-titre: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; --titre-poids: 600; --titre-espace: -0.01em;
+  --police-chiffres: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+  --titre-fond: linear-gradient(90deg, #ffe6f2, #ff9ecf 50%, #c58cf0); --titre-couleur: transparent;
+  --section-couleur: #d993b8; --section-glyphe: "✿  "; }
+
+/* 🌙 Minuit : élégant, titres en italique de magazine, ciel étoilé et clair de lune */
+[data-theme="minuit"] { --bg: #03030c; --card: rgba(152, 136, 240, .04); --card-2: rgba(152, 136, 240, .07); --line: rgba(170, 160, 255, .09);
+  --line-2: rgba(170, 160, 255, .16); --text: #ecebfa; --muted: #8483a6; --dim: #56557a; --accent: #9888f0; --accent-2: #5aa9f0; --radius: 16px;
+  --btn-texte: #0a0820; --nav-fond: rgba(7, 7, 20, .78); --feuille: rgba(8, 8, 22, .95);
+  --card-ombre: inset 0 1px 0 rgba(200, 190, 255, .1);
+  --police-titre: Didot, "Bodoni 72", "Bodoni MT", "Playfair Display", Georgia, serif; --titre-poids: 400; --titre-style: italic; --titre-espace: 0;
+  --police-chiffres: Didot, "Bodoni 72", "Bodoni MT", Georgia, serif;
+  --titre-fond: linear-gradient(90deg, #f6f4ff, #b9aeff 60%, #8fc4f5); --titre-couleur: transparent;
+  --section-couleur: #8f87c9; --section-glyphe: "☾\FE0E  "; }
+
+/* ☀️ Solaire (Légendaire) : or et lumière, titres en capitales géométriques, soleil qui tourne, boutons qui brillent */
+[data-theme="solaire"] { --bg: #0a0702; --card: rgba(255, 216, 107, .04); --card-2: rgba(255, 216, 107, .07); --line: rgba(255, 216, 107, .12);
+  --line-2: rgba(255, 216, 107, .2); --text: #fbf4e2; --muted: #a8977a; --dim: #786a50; --accent: #ffd86b; --accent-2: #f0a35e; --radius: 14px;
+  --btn-texte: #241702; --btn-reflet: reflet-btn 3.6s ease-in-out infinite; --nav-fond: rgba(18, 13, 4, .8); --feuille: rgba(18, 13, 5, .95);
+  --card-fond: linear-gradient(150deg, rgba(255, 216, 107, .07), rgba(255, 216, 107, .015) 55%);
+  --card-ombre: inset 0 1px 0 rgba(255, 230, 150, .14), 0 14px 34px -26px #ffd86baa;
+  --police-titre: Futura, "Century Gothic", "Avenir Next", Inter, sans-serif; --titre-poids: 700; --titre-casse: uppercase; --titre-espace: .08em;
+  --police-chiffres: Futura, "Century Gothic", "Avenir Next", Inter, sans-serif;
+  --titre-fond: linear-gradient(90deg, #ffd86b, #fff3c4, #f0a35e, #ffd86b); --titre-fond-taille: 200% auto; --titre-couleur: transparent;
+  --titre-anim: irise 5s linear infinite;
+  --section-couleur: #d6b25c; --section-glyphe: "☀\FE0E  "; }
+
+/* 💎 Prisme (Mythique) : holographique, bordures irisées, titres en chasse fixe arc-en-ciel, grille et lumière qui tourne */
+[data-theme="prisme"] { --bg: #050308; --card: rgba(255, 255, 255, .03); --card-2: rgba(255, 255, 255, .055); --line: rgba(255, 255, 255, .09);
+  --line-2: rgba(255, 255, 255, .16); --text: #f1eef8; --muted: #8c88a0; --dim: #5e5a72; --accent: #ff7ad9; --accent-2: #5aa9f0; --radius: 22px;
+  --btn-fond: linear-gradient(110deg, #ff7ad9, #b48cff 35%, #5aa9f0 65%, #8fdc6a); --btn-texte: #12051a; --btn-reflet: reflet-btn 3s ease-in-out infinite;
+  --nav-fond: rgba(10, 7, 16, .8); --feuille: rgba(11, 8, 18, .95);
+  --card-fond: linear-gradient(rgba(12, 9, 18, .86), rgba(12, 9, 18, .86)) padding-box, linear-gradient(120deg, #ff7ad966, #5aa9f04d, #8fdc6a40, #ffd86b4d, #ff7ad966) border-box;
+  --card-bord: transparent;
+  --police-titre: ui-monospace, "SF Mono", Menlo, Consolas, monospace; --titre-poids: 600; --titre-espace: -0.04em;
+  --police-chiffres: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --titre-fond: linear-gradient(90deg, #ff7ad9, #b48cff, #5aa9f0, #8fdc6a, #ffd86b, #ff7ad9); --titre-fond-taille: 200% auto; --titre-couleur: transparent;
+  --titre-anim: irise 4s linear infinite;
+  --section-couleur: #b49ad6; --section-glyphe: "◆  "; }
+
+@keyframes reflet-btn { 0%, 55% { transform: translateX(-120%); } 100% { transform: translateX(240%); } }
+
+/* --- Décor animé de chaque thème (calque fixe derrière l'app, au-dessus des aurores) --- */
+.decor { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.decor::before, .decor::after { content: ""; position: absolute; }
+.decor:not([data-theme]), .decor[data-theme="aurore"] { display: none; }
+
+/* Braise : lueur du foyer en bas, deux nuées de braises qui montent */
+.decor[data-theme="braise"] { background: radial-gradient(120% 45% at 50% 112%, #f0697a2e, #f0a35e10 55%, transparent 75%); }
+.decor[data-theme="braise"]::before, .decor[data-theme="braise"]::after { left: 0; right: 0; top: 0;
+  -webkit-mask: linear-gradient(to top, #000 15%, transparent 90%); mask: linear-gradient(to top, #000 15%, transparent 90%); }
+.decor[data-theme="braise"]::before { bottom: -420px; background-size: 320px 420px; animation: monte-420 15s linear infinite;
+  background-image: radial-gradient(circle 2.2px at 12% 22%, #ffc285, transparent), radial-gradient(circle 1.6px at 38% 64%, #ff8a5c, transparent),
+    radial-gradient(circle 2.6px at 71% 38%, #ffd08a, transparent), radial-gradient(circle 1.8px at 88% 84%, #f0697a, transparent), radial-gradient(circle 1.4px at 55% 92%, #ffb36b, transparent); }
+.decor[data-theme="braise"]::after { bottom: -300px; background-size: 230px 300px; animation: monte-300 23s linear infinite; opacity: .7;
+  background-image: radial-gradient(circle 1.4px at 25% 40%, #ffb36b, transparent), radial-gradient(circle 1.2px at 80% 15%, #ff8a5c, transparent), radial-gradient(circle 1.8px at 60% 75%, #ffd08a, transparent); }
+@keyframes monte-420 { to { transform: translateY(-420px); } }
+@keyframes monte-300 { to { transform: translateY(-300px); } }
+
+/* Océan : reflets de surface en haut, deux houles qui défilent en bas */
+.decor[data-theme="ocean"] { background: linear-gradient(180deg, #5aa9f012, transparent 28%, transparent 62%, #0c6b6b26); }
+.decor[data-theme="ocean"]::before, .decor[data-theme="ocean"]::after { left: 0; right: -600px; bottom: 0; background-repeat: repeat-x; background-size: 600px 100%; }
+.decor[data-theme="ocean"]::before { height: 200px; animation: houle 26s linear infinite;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 200' preserveAspectRatio='none'%3E%3Cpath d='M0 70 Q150 30 300 70 T600 70 V200 H0Z' fill='%233fc9bb' fill-opacity='.09'/%3E%3C/svg%3E"); }
+.decor[data-theme="ocean"]::after { height: 150px; animation: houle 17s linear infinite reverse;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 150' preserveAspectRatio='none'%3E%3Cpath d='M0 60 Q150 95 300 60 T600 60 V150 H0Z' fill='%235aa9f0' fill-opacity='.08'/%3E%3C/svg%3E"); }
+@keyframes houle { to { transform: translateX(-600px); } }
+
+/* Forêt : rayons de soleil entre les arbres, lucioles qui clignotent */
+.decor[data-theme="foret"]::before { left: -30%; right: -30%; top: -20%; height: 110%; transform-origin: 20% 0;
+  background: repeating-linear-gradient(115deg, transparent 0 70px, #b8eb8f12 70px 110px, transparent 110px 190px);
+  -webkit-mask: linear-gradient(175deg, #000 5%, transparent 65%); mask: linear-gradient(175deg, #000 5%, transparent 65%);
+  animation: sous-bois 16s ease-in-out infinite alternate; }
+.decor[data-theme="foret"]::after { inset: 0; background-size: 260px 340px; animation: lucioles 3.2s ease-in-out infinite alternate;
+  background-image: radial-gradient(circle 3px at 18% 30%, #d6ff8acc, transparent), radial-gradient(circle 2.4px at 66% 72%, #b8eb8fbb, transparent),
+    radial-gradient(circle 2px at 84% 18%, #e8ffb0aa, transparent), radial-gradient(circle 2.6px at 40% 88%, #d6ff8a99, transparent); }
+@keyframes sous-bois { from { transform: rotate(-2deg); opacity: .55; } to { transform: rotate(3deg); opacity: 1; } }
+@keyframes lucioles { from { opacity: .15; } to { opacity: .9; } }
+
+/* Sakura : deux pluies de pétales en diagonale */
+.decor[data-theme="sakura"] { background: radial-gradient(90% 40% at 100% 0%, #ff9ecf14, transparent 70%); }
+.decor[data-theme="sakura"]::before, .decor[data-theme="sakura"]::after { right: 0; bottom: 0; }
+.decor[data-theme="sakura"]::before { left: -280px; top: -360px; background-size: 280px 360px; animation: petales-a 19s linear infinite;
+  background-image: radial-gradient(ellipse 6px 3.5px at 14% 20%, #ffc4e1cc, transparent), radial-gradient(ellipse 4px 6px at 58% 46%, #ffb0d6aa, transparent),
+    radial-gradient(ellipse 5px 3px at 82% 80%, #ffd6ebbb, transparent); }
+.decor[data-theme="sakura"]::after { left: -200px; top: -260px; background-size: 200px 260px; animation: petales-b 27s linear infinite; opacity: .6;
+  background-image: radial-gradient(ellipse 4px 2.5px at 30% 60%, #ffc4e1, transparent), radial-gradient(ellipse 3px 4px at 76% 22%, #e7b8ff, transparent); }
+@keyframes petales-a { to { transform: translate(280px, 360px); } }
+@keyframes petales-b { to { transform: translate(200px, 260px); } }
+
+/* Minuit : clair de lune, champ d'étoiles, étoiles qui scintillent */
+.decor[data-theme="minuit"] { background: radial-gradient(circle 120px at 86% 7%, #e9e8f81c, transparent 70%), radial-gradient(circle 22px at 86% 7%, #f4f2ff30, transparent); }
+.decor[data-theme="minuit"]::before { inset: 0; background-size: 240px 240px; opacity: .8;
+  background-image: radial-gradient(circle 1px at 10% 15%, #fff, transparent), radial-gradient(circle 1px at 42% 8%, #ffffffaa, transparent),
+    radial-gradient(circle 1.2px at 77% 33%, #fff, transparent), radial-gradient(circle .8px at 28% 61%, #ffffff99, transparent),
+    radial-gradient(circle 1px at 63% 79%, #ffffffbb, transparent), radial-gradient(circle .8px at 90% 92%, #ffffff88, transparent); }
+.decor[data-theme="minuit"]::after { inset: 0; background-size: 370px 370px; animation: scintille 2.8s ease-in-out infinite alternate;
+  background-image: radial-gradient(circle 1.8px at 20% 40%, #fff, transparent), radial-gradient(circle 1.5px at 70% 12%, #d8d2ff, transparent), radial-gradient(circle 1.6px at 55% 70%, #cfe6ff, transparent); }
+@keyframes scintille { from { opacity: .2; } to { opacity: 1; } }
+
+/* Solaire : un soleil en haut dont les rayons tournent, poussière d'or qui monte */
+.decor[data-theme="solaire"] { background: radial-gradient(circle at 50% -6%, #ffd86b38, #f0a35e10 35%, transparent 55%); }
+.decor[data-theme="solaire"]::before { left: 50%; top: -70vmax; width: 140vmax; height: 140vmax; margin-left: -70vmax;
+  background: repeating-conic-gradient(#ffd86b1a 0deg 5deg, transparent 5deg 15deg);
+  -webkit-mask: radial-gradient(circle, #000 0, transparent 62%); mask: radial-gradient(circle, #000 0, transparent 62%); animation: tourne 80s linear infinite; }
+.decor[data-theme="solaire"]::after { left: 0; right: 0; top: 0; bottom: -360px; background-size: 300px 360px; animation: monte-360 30s linear infinite; opacity: .75;
+  background-image: radial-gradient(circle 1.6px at 15% 30%, #ffe9a8, transparent), radial-gradient(circle 1.2px at 52% 70%, #ffd86b, transparent), radial-gradient(circle 2px at 84% 45%, #fff3c4, transparent); }
+@keyframes monte-360 { to { transform: translateY(-360px); } }
+
+/* Prisme : grille holographique et lumière arc-en-ciel qui tourne */
+.decor[data-theme="prisme"] { background: linear-gradient(#ffffff08 1px, transparent 1px) 0 0 / 30px 30px, linear-gradient(90deg, #ffffff08 1px, transparent 1px) 0 0 / 30px 30px;
+  -webkit-mask: radial-gradient(ellipse 90% 70% at 50% 30%, #000, transparent 80%); mask: radial-gradient(ellipse 90% 70% at 50% 30%, #000, transparent 80%); }
+.decor[data-theme="prisme"]::before { inset: -40%; filter: blur(50px); opacity: .55; animation: tourne 28s linear infinite;
+  background: conic-gradient(from 0deg, #ff7ad955, transparent 20%, #5aa9f055 35%, transparent 50%, #8fdc6a44 65%, transparent 78%, #ffd86b44 90%, #ff7ad955); }
+
+/* --- Aperçu d'un thème dans la boutique Style : une mini-app dans son thème --- */
+.apercu-theme { position: relative; width: 84px; height: 62px; border-radius: 12px; overflow: hidden; background: var(--bg); border: 1px solid var(--line-2); isolation: isolate; }
+.apercu-theme .decor { position: absolute; }
+.apercu-theme .mini-titre { position: absolute; left: 8px; top: 5px; font-size: 15px; line-height: 1.25; }
+.apercu-theme .mini-carte { position: absolute; left: 8px; right: 8px; top: 27px; height: 12px; border-radius: calc(var(--radius) / 3);
+  background: var(--card-fond, var(--card)); border: 1px solid var(--card-bord, var(--line)); }
+.apercu-theme .mini-btn { position: absolute; left: 8px; right: 30px; bottom: 7px; height: 9px; border-radius: calc(var(--radius) / 3);
+  background: var(--btn-fond, linear-gradient(120deg, var(--accent), var(--accent-2))); }
+.apercu-theme .mini-halo { position: absolute; width: 60px; height: 60px; border-radius: 50%; filter: blur(14px); opacity: .7; }
 
 /* Si le téléphone demande moins d'animations : tout devient fixe */
 @media (prefers-reduced-motion: reduce) {

@@ -21,7 +21,7 @@ import { Wrapped } from './components/Wrapped'
 import { EVENEMENT_ROULETTE, Roulette } from './components/Roulette'
 import { EVENEMENT_ARSENAL, EVENEMENT_COFFRES, FicheArsenal, type OngletArsenal } from './components/Arsenal'
 import { OuvertureCoffres } from './components/Coffre'
-import { arsenal, ID_DEPART, ligneDepart, style, type Cosmetique } from './lib/arsenal'
+import { arsenal, ID_DEPART, ligneDepart, nomTheme, style, type Cosmetique } from './lib/arsenal'
 import { choixRoulette, DEBUT_ROULETTE } from './lib/vie'
 import { semaineDuWrapped, wrappedDisponible } from './lib/wrapped'
 import type { VueBilan } from './pages/Bilan'
@@ -34,7 +34,10 @@ const AURORES: Record<Onglet, [string, string]> = {
 // Un thème de l'Arsenal remplace ces teintes par les siennes
 const Aurore = ({ onglet, theme }: { onglet: Onglet; theme?: Cosmetique }) => {
   const [h1, h2] = theme?.halos ?? AURORES[onglet]
-  return <div className={`aurore${theme?.halos ? ' theme' : ''}${theme?.anime ? ' prisme' : ''}`} aria-hidden style={{ '--halo-1': h1, '--halo-2': h2 } as React.CSSProperties} />
+  return <>
+    <div className={`aurore${theme?.halos ? ' theme' : ''}${theme?.anime ? ' prisme' : ''}`} aria-hidden style={{ '--halo-1': h1, '--halo-2': h2 } as React.CSSProperties} />
+    {theme?.halos && <div className="decor" data-theme={nomTheme(theme)} aria-hidden />}
+  </>
 }
 
 export default function App() {
@@ -106,6 +109,11 @@ export default function App() {
     const r = document.documentElement.style
     ;(['--c1', '--c2', '--c3'] as const).forEach((v, i) => (theme?.couronne ? r.setProperty(v, theme.couronne[i]) : r.removeProperty(v)))
     ;(['--accent', '--accent-2'] as const).forEach((v, i) => (theme?.accent ? r.setProperty(v, theme.accent[i]) : r.removeProperty(v)))
+    // Toute l'identité du thème (fond, verre, arrondis, typo…) est dans index.css, sous [data-theme]
+    const racine = document.documentElement
+    if (theme) racine.dataset.theme = nomTheme(theme); else delete racine.dataset.theme
+    // La barre d'état de l'iPhone prend la couleur du fond
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(racine).getPropertyValue('--bg').trim() || '#030405')
   }, [theme])
 
   const recharger = useCallback(async () => {

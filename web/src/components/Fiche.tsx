@@ -70,7 +70,7 @@ export function Fiche({ ouverte, fermer, titre, children, glisser = true }: { ou
             initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
             transition={{ type: 'spring', stiffness: 380, damping: 38 }}
             style={{ y, position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 51, maxHeight: '86dvh', overflowY: 'auto', overscrollBehavior: 'contain',
-              background: 'rgba(11,12,15,.94)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', border: '1px solid var(--line)', borderBottom: 0, borderRadius: '28px 28px 0 0', boxShadow: '0 -20px 60px -20px #000',
+              background: 'var(--feuille, rgba(11,12,15,.94))', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', border: '1px solid var(--line)', borderBottom: 0, borderRadius: '28px 28px 0 0', boxShadow: '0 -20px 60px -20px #000',
               padding: '10px 18px calc(env(safe-area-inset-bottom) + 24px)', maxWidth: 520, margin: '0 auto' }}>
             <div style={{ width: 40, height: 5, borderRadius: 9, background: 'var(--line-2)', margin: '0 auto 14px' }} />
             <div className="row" style={{ marginBottom: 14 }}>

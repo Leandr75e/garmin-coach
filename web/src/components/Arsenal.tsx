@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { AnimatePresence, motion } from 'motion/react'
 import {
   achatsRecompenses, arsenal, BRANCHES, catalogue, COSMETIQUES, GAMMES, ligneAchat, ligneAchatRecompense, ligneStyle, ligneTalent, ligneUsage,
-  nouvelleRecompense, POUVOIRS, prixCosmetique, prixPouvoir, prixRecompense, prixReinitialiser, raisonTalent, recompenses, verrouille,
+  nomTheme, nouvelleRecompense, POUVOIRS, prixCosmetique, prixPouvoir, prixRecompense, prixReinitialiser, raisonTalent, recompenses, verrouille,
   type Cosmetique, type Emplacement, type EtatArsenal, type Gamme, type IdPouvoir,
 } from '../lib/arsenal'
 import { aujourdhui, dateCourte } from '../lib/dates'
@@ -366,13 +366,16 @@ function Talents({ d, a, sauver }: { d: Donnees; a: EtatArsenal; sauver: (s: Sui
 const SLOTS: [Emplacement, string][] = [['theme', 'Thèmes'], ['cadre', 'Cadres'], ['titre', 'Titres']]
 function Apercu({ c }: { c: Cosmetique }) {
   if (c.slot === 'theme') {
-    const [h1, h2] = c.halos ?? ['#3a2f8f', '#0f6b5a'], [c1, c2, c3] = c.couronne ?? ['#e6c178', '#f0a35e', '#9888f0']
+    // Une mini-app dans le thème : son fond, son décor, sa typo de titre, une carte et un bouton
+    const [h1, h2] = c.halos ?? ['#3a2f8f', '#0f6b5a'], t = nomTheme(c)
     return (
-      <div className={c.anime ? 'prisme' : undefined} style={{ width: 46, height: 46, borderRadius: 99, position: 'relative', overflow: 'hidden',
-        background: `radial-gradient(circle at 25% 20%, ${h1}, transparent 70%), radial-gradient(circle at 80% 85%, ${h2}, transparent 70%), #050608` }}>
-        <div style={{ position: 'absolute', inset: 9, borderRadius: 99, background: `conic-gradient(from 200deg, transparent, ${c1}, ${c2} 16%, transparent 42%, transparent 62%, ${c3} 82%, transparent)`, filter: 'blur(3px)' }} />
-        {/* La couleur d'action du thème */}
-        <div style={{ position: 'absolute', left: 13, right: 13, bottom: 7, height: 6, borderRadius: 9, background: `linear-gradient(90deg, ${c.accent?.[0] ?? '#3ddc97'}, ${c.accent?.[1] ?? '#4fc7c0'})` }} />
+      <div className="apercu-theme" data-theme={t}>
+        <div className={`mini-halo${c.anime ? ' prisme' : ''}`} style={{ left: -24, top: -26, background: h1 }} />
+        <div className="mini-halo" style={{ right: -26, bottom: -30, background: h2 }} />
+        <div className="decor" data-theme={t} />
+        <div className="page-title mini-titre">Aa</div>
+        <div className="mini-carte" />
+        <div className="mini-btn" />
       </div>
     )
   }
@@ -399,7 +402,7 @@ function Style({ d, a, sauver }: { d: Donnees; a: EtatArsenal; sauver: (s: Suivi
         {SLOTS.map(([s, nom]) => <button key={s} className={`chip${slot === s ? ' on' : ''}`} onClick={() => { vibrer(6); setSlot(s) }}>{nom}</button>)}
       </div>
       <p className="small muted" style={{ margin: '0 0 12px', fontSize: 12.5 }}>
-        {slot === 'theme' ? 'Change la couleur des boutons, des onglets et de la sélection dans toute l\'app, et l\'ambiance du fond.'
+        {slot === 'theme' ? 'Change toute l\'identité de l\'app : couleurs, fond, verre des cartes, arrondis, typo des titres et un décor animé.'
           : slot === 'cadre' ? 'Entoure ton niveau dans le Profil, avec sa couronne lumineuse.'
           : 'Remplace ton grade sous ton niveau, dans le Profil.'}
       </p>

@@ -78,6 +78,9 @@ export const PRIX_REINITIALISER = 100
 
 // ---------------------------------------------------------------- 🎨 Style
 export type Emplacement = 'theme' | 'cadre' | 'titre'
+/** Le nom court d'un thème (« theme-braise » → « braise »), utilisé par le CSS : [data-theme="braise"] */
+export const nomTheme = (c: Cosmetique) => c.id.replace(/^theme-/, '')
+
 export interface Cosmetique {
   id: string; slot: Emplacement; nom: string; rarete: Rarete
   prix: number | null                       // 0 = offert, null = seulement dans les coffres
