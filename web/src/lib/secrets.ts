@@ -1,32 +1,31 @@
 /**
- * 🕵️ Les succès cachés : invisibles tant que tu ne tombes pas dessus (juste une énigme pour indice).
- * Chacun rapporte des pièces, et certains débloquent un style introuvable ailleurs (thème, cadre, titre).
- * Une fois découvert, un succès reste à toi pour toujours (sa date est gardée dans « deblocages »),
+ * 🕵️ Les badges secrets « à énigme » : invisibles tant que tu ne tombes pas dessus (juste un indice).
+ * Ce sont des badges comme les autres (XP selon la rareté, collection, vitrine), avec un bonus :
+ * des pièces, et pour certains un style introuvable ailleurs (thème, cadre, titre).
+ * Une fois découvert, un badge secret reste à toi pour toujours (sa date est gardée dans « deblocages »),
  * même si la condition n'est plus vraie ensuite (ex. ton indice redescend).
- * Pas d'XP : ça laisse le niveau indépendant de l'Arsenal (pas de boucle de calcul).
+ * (Avant, c'étaient les « succès cachés », rangés à part : leurs dates s:… comptent toujours.)
  */
 import { caracteristiques, rangGlobal } from './caracteristiques'
 import { decaler } from './dates'
-import { RARETES, type Rarete } from './gamification'
+import type { Badge, Rarete } from './badges'
 import { BRANCHES } from './arsenal'
 import type { Donnees } from './types'
-import { parDonnees } from './memo'
 import { rangTalent } from './vie'
 
-export interface Succes {
-  id: string; emoji: string; nom: string; indice: string; desc: string; rarete: Rarete
-  recompense?: string            // id d'un cosmétique débloqué
-  ok: boolean; pieces: number
+interface Modele {
+  id: string; domaine: 'sport' | 'vie'; emoji: string; nom: string; indice: string; desc: string; rarete: Rarete
+  style?: string                 // id d'un cosmétique débloqué
+  test: (d: Donnees, c: Contexte) => boolean
 }
-type Modele = Omit<Succes, 'ok' | 'pieces'> & { test: (d: Donnees, c: Contexte) => boolean }
 
-/** Pièces gagnées en découvrant un succès, selon sa rareté */
-export const PIECES_SUCCES: Record<Rarete, number> = { fer: 20, commun: 40, rare: 80, epique: 150, legendaire: 250, mythique: 400 }
+/** Pièces en bonus d'un badge secret, Légendaire ou Mythique, selon sa rareté */
+export const PIECES_BONUS: Record<Rarete, number> = { fer: 20, commun: 40, rare: 80, epique: 150, legendaire: 250, mythique: 400 }
 
 const REPOS = ['meditation', 'breathwork', 'walking', 'casual_walking']
 const COURSE = ['running', 'treadmill_running', 'trail_running', 'track_running']
 
-/** Ce que plusieurs succès réutilisent (calculé une fois) */
+/** Ce que plusieurs badges secrets réutilisent (calculé une fois) */
 function contexte(d: Donnees) {
   const joursSport = [...new Set([...d.seances.map((s) => s.jour), ...d.activites.filter((a) => !REPOS.includes(a.type)).map((a) => a.jour)])].sort()
   let caracs: ReturnType<typeof caracteristiques> | null = null
@@ -53,73 +52,71 @@ const themesAchetesOuGagnes = (d: Donnees) => {
   return ids.size
 }
 
-const MODELES: Modele[] = [
-  { id: 'loup-garou', emoji: '🐺', nom: 'Loup-garou', rarete: 'rare', recompense: 'titre-loup-garou',
+const SECRETS: Modele[] = [
+  { id: 'loup-garou', domaine: 'sport', emoji: '🐺', nom: 'Loup-garou', rarete: 'rare', style: 'titre-loup-garou',
     indice: 'Certains soirs, la lune est parfaitement ronde…', desc: 'T\'entraîner un jour de pleine lune.',
     test: (_, c) => c.joursSport.some(pleineLune) },
-  { id: 'vendredi13', emoji: '🐈‍⬛', nom: 'Pas superstitieux', rarete: 'rare', recompense: 'cadre-obsidienne',
+  { id: 'vendredi13', domaine: 'sport', emoji: '🐈‍⬛', nom: 'Pas superstitieux', rarete: 'rare', style: 'cadre-obsidienne',
     indice: 'Ce jour-là, certains préfèrent rester couchés.', desc: 'T\'entraîner un vendredi 13.',
     test: (_, c) => c.joursSport.some((j) => j.endsWith('-13') && new Date(j + 'T12:00').getDay() === 5) },
-  { id: 'noel', emoji: '🎄', nom: 'Lutin musclé', rarete: 'rare',
+  { id: 'noel', domaine: 'sport', emoji: '🎄', nom: 'Lutin musclé', rarete: 'rare',
     indice: 'Même le Père Noël garde la forme.', desc: 'T\'entraîner le 24 ou le 25 décembre.',
     test: (_, c) => c.joursSport.some((j) => j.endsWith('-12-24') || j.endsWith('-12-25')) },
-  { id: 'reveillon', emoji: '🎆', nom: 'Bonne résolution', rarete: 'commun',
+  { id: 'reveillon', domaine: 'sport', emoji: '🎆', nom: 'Bonne résolution', rarete: 'commun',
     indice: 'Finir l\'année comme on la commence.', desc: 'T\'entraîner le 31 décembre ou le 1er janvier.',
     test: (_, c) => c.joursSport.some((j) => j.endsWith('-12-31') || j.endsWith('-01-01')) },
-  { id: 'pi', emoji: '🥧', nom: 'Irrationnel', rarete: 'epique', recompense: 'titre-irrationnel',
+  { id: 'pi', domaine: 'sport', emoji: '🥧', nom: 'Irrationnel', rarete: 'epique', style: 'titre-irrationnel',
     indice: 'Une course qui ne tombe jamais juste.', desc: 'Courir 3,14 km (à 40 m près).',
     test: (d) => d.activites.some((a) => COURSE.includes(a.type) && a.distance_km != null && Math.abs(a.distance_km - 3.14) <= 0.04) },
-  { id: 'horloger', emoji: '⏰', nom: 'Horloger', rarete: 'commun',
+  { id: 'horloger', domaine: 'sport', emoji: '⏰', nom: 'Horloger', rarete: 'commun',
     indice: 'Ni une minute de plus, ni une de moins.', desc: 'Une séance ou une activité d\'exactement 60 minutes.',
     test: (d) => d.seances.some((s) => Math.round(s.duree_min) === 60) || d.activites.some((a) => a.duree_min != null && Math.round(a.duree_min) === 60) },
-  { id: 'aube', emoji: '🌄', nom: 'Avant le soleil', rarete: 'rare', recompense: 'theme-aube',
+  { id: 'aube', domaine: 'sport', emoji: '🌄', nom: 'Avant le soleil', rarete: 'rare', style: 'theme-aube',
     indice: 'Le ciel est encore noir quand tu commences.', desc: 'Commencer une activité avant 6 h du matin.',
     test: (d) => d.activites.some((a) => !REPOS.includes(a.type) && a.debut.slice(11, 13) < '06' && a.debut.slice(11, 13) >= '03') },
-  { id: 'semaine-verte', emoji: '🍀', nom: 'Trèfle à quatre feuilles', rarete: 'epique', recompense: 'cadre-trefle',
+  { id: 'semaine-verte', domaine: 'sport', emoji: '🍀', nom: 'Trèfle à quatre feuilles', rarete: 'epique', style: 'cadre-trefle',
     indice: 'Sept fois d\'affilée, la même couleur.', desc: '7 récupérations dans le vert d\'affilée.',
     test: (d) => plusLongueSuite(d.recup.filter((r) => r.score >= 67).map((r) => r.jour).sort()) >= 7 },
-  { id: 'perfection', emoji: '💯', nom: 'Corps parfait', rarete: 'legendaire',
+  { id: 'perfection', domaine: 'sport', emoji: '💯', nom: 'Corps parfait', rarete: 'legendaire',
     indice: 'Plus haut, c\'est presque impossible.', desc: 'Une récupération de 95 % ou plus.',
     test: (d) => d.recup.some((r) => r.score >= 95) },
-  { id: 'rattrapage', emoji: '😴', nom: 'Le grand rattrapage', rarete: 'rare',
+  { id: 'rattrapage', domaine: 'sport', emoji: '😴', nom: 'Le grand rattrapage', rarete: 'rare',
     indice: 'Après la tempête, le grand calme.', desc: 'Une nuit de moins de 5 h, puis une de 9 h ou plus juste après.',
     test: (d) => {
       const nuit = new Map(d.sommeil.map((s) => [s.jour, s.duree_totale_min ?? 0]))
       return d.sommeil.some((s) => (s.duree_totale_min ?? 999) > 0 && (s.duree_totale_min ?? 999) < 300 && (nuit.get(decaler(s.jour, 1)) ?? 0) >= 540)
     } },
-  { id: 'sans-repos', emoji: '📅', nom: 'Sept jours sur sept', rarete: 'epique', recompense: 'titre-sans-repos',
+  { id: 'sans-repos', domaine: 'sport', emoji: '📅', nom: 'Sept jours sur sept', rarete: 'epique', style: 'titre-sans-repos',
     indice: 'Le dimanche ? Connais pas.', desc: 'T\'entraîner 7 jours d\'affilée.',
     test: (_, c) => plusLongueSuite(c.joursSport) >= 7 },
-  { id: 'bonne-etoile', emoji: '🌟', nom: 'Bonne étoile', rarete: 'epique', recompense: 'titre-bonne-etoile',
+  { id: 'bonne-etoile', domaine: 'vie', emoji: '🌟', nom: 'Bonne étoile', rarete: 'epique', style: 'titre-bonne-etoile',
     indice: 'La chance sourit trois fois.', desc: 'Tomber 3 fois sur une mission Légendaire à la roulette.',
     test: (d) => d.vie_suivi.filter((s) => s.id.startsWith('roulette_') && s.valeur === 4).length >= 3 },
-  { id: 'coffre-mythique', emoji: '💎', nom: 'Le trésor des trésors', rarete: 'legendaire', recompense: 'cadre-neant',
+  { id: 'coffre-mythique', domaine: 'vie', emoji: '💎', nom: 'Le trésor des trésors', rarete: 'legendaire', style: 'cadre-neant',
     indice: 'Au fond d\'un coffre, la plus rare des lueurs.', desc: 'Ouvrir un coffre Mythique.',
     test: (d) => d.vie_suivi.some((s) => s.id.startsWith('coffre_') && (s.note ?? '').includes('"r":"mythique"')) },
-  { id: 'cameleon', emoji: '🦎', nom: 'Caméléon', rarete: 'legendaire', recompense: 'theme-neon',
+  { id: 'cameleon', domaine: 'vie', emoji: '🦎', nom: 'Caméléon', rarete: 'legendaire', style: 'theme-neon',
     indice: 'Change de peau, encore et encore.', desc: 'Posséder 5 thèmes achetés ou gagnés dans les coffres.',
     test: (d) => themesAchetesOuGagnes(d) >= 5 },
-  { id: 'specialiste', emoji: '🌳', nom: 'Grand maître', rarete: 'legendaire', recompense: 'titre-grand-maitre',
+  { id: 'specialiste', domaine: 'vie', emoji: '🌳', nom: 'Grand maître', rarete: 'legendaire', style: 'titre-grand-maitre',
     indice: 'Toute une branche, jusqu\'au bout.', desc: 'Apprendre tous les rangs d\'une branche de talents.',
     test: (d) => BRANCHES.some((b) => b.talents.every((t) => rangTalent(d, t.id) >= t.max)) },
-  { id: 'rang-or', emoji: '🥇', nom: 'Fiche dorée', rarete: 'legendaire',
+  { id: 'rang-or', domaine: 'vie', emoji: '🥇', nom: 'Fiche dorée', rarete: 'legendaire',
     indice: 'Un indice qui brille.', desc: 'Atteindre un indice global de 65 (rang Or) sur ta fiche de personnage.',
     test: (_, c) => rangGlobal(c.caracs()).indice >= 65 },
-  { id: 'renaissance', emoji: '🎨', nom: 'Homme de la Renaissance', rarete: 'mythique', recompense: 'theme-eclipse',
+  { id: 'renaissance', domaine: 'vie', emoji: '🎨', nom: 'Homme de la Renaissance', rarete: 'mythique', style: 'theme-eclipse',
     indice: 'Bon en tout, en même temps.', desc: 'Les 6 caractéristiques de ta fiche à 50 ou plus en même temps.',
     test: (_, c) => c.caracs().every((x) => x.valeur >= 50) },
 ]
-export const NB_SUCCES = MODELES.length
+export const NB_SECRETS = SECRETS.length
 
-/** Tous les succès cachés, découverts ou non (calcul gardé en mémoire pour ces données) */
-export const succes = parDonnees(function succes(d: Donnees): Succes[] {
+/** Les badges secrets à énigme, découverts ou non */
+export function badgesSecrets(d: Donnees): Omit<Badge, 'progres'>[] {
   const c = contexte(d)
-  const acquis = new Set((d.deblocages ?? []).filter((x) => x.id.startsWith('s:')).map((x) => x.id.slice(2)))
-  const res = MODELES.map(({ test, ...m }) => {
-    let ok = acquis.has(m.id)
+  const acquis = new Set((d.deblocages ?? []).map((x) => x.id))
+  return SECRETS.map(({ test, indice, style, ...m }) => {
+    let ok = acquis.has(`b:${m.id}`) || acquis.has(`s:${m.id}`)
     if (!ok) { try { ok = test(d, c) } catch { ok = false } }
-    return { ...m, ok, pieces: PIECES_SUCCES[m.rarete] }
+    return { ...m, ok, secret: indice, bonus: { pieces: PIECES_BONUS[m.rarete], style } }
   })
-  return res
-})
-export const couleurSucces = (s: Succes) => RARETES[s.rarete].couleur
+}

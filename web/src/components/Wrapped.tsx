@@ -11,18 +11,16 @@ import { moisAnnee } from '../lib/objectifs'
 import type { Donnees } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 import { wrapped as calculer } from '../lib/wrapped'
-import { succes } from '../lib/succes'
 
 const DUREE = 6500   // ms par écran
 
-/** Badges, paliers de trophées, collections et succès cachés débloqués entre deux dates (dates gardées sur le téléphone et en ligne) */
+/** Badges (secrets compris), paliers de trophées et collections débloqués entre deux dates (dates gardées sur le téléphone et en ligne) */
 export function debloquesEntre(d: Donnees, debut: string, fin: string) {
   const dates = lireDeblocages(d.deblocages) ?? {}
   const noms = new Map<string, string>()
   badges(d).forEach((b) => noms.set(`b:${b.id}`, `${b.emoji} ${b.nom}`))
   trophees(d).forEach((tr) => NIVEAUX_TROPHEE.forEach((nv) => noms.set(`t:${tr.id}:${nv.cle}`, `${tr.emoji} ${tr.nom} ${nv.nom}`)))
   COLLECTIONS.forEach((c) => noms.set(`c:${c.id}`, `${c.emoji} Collection ${c.nom} (titre « ${c.titre} »)`))
-  succes(d).forEach((s) => noms.set(`s:${s.id}`, `${s.emoji} ${s.nom} (succès caché)`))
   return Object.entries(dates).filter(([, j]) => j && j >= debut && j <= fin).map(([id]) => noms.get(id)).filter((x): x is string => !!x)
 }
 

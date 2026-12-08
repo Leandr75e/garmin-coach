@@ -9,10 +9,11 @@ import {
   arsenal, COSMETIQUES, cosmetique, ligneAchat, ligneCoffre, ligneStyle, ligneTalent, prixCosmetique, prixEveil, style, tirerContenu,
   type Contenu,
 } from '../src/lib/arsenal'
-import { profil } from '../src/lib/gamification'
+import { badges, profil, RARETES } from '../src/lib/gamification'
 import { ligneSuivi, nbUsages, parDonnees } from '../src/lib/memo'
 import { moisAvant, nomMois, recapDisponible } from '../src/lib/recap'
-import { NB_SUCCES, PIECES_SUCCES, succes } from '../src/lib/succes'
+import { NB_SECRETS, PIECES_BONUS } from '../src/lib/secrets'
+import { lireDeblocages } from '../src/lib/deblocages'
 import type { Donnees, SuiviVie } from '../src/lib/types'
 import { historiqueJours, statsVie, usagesPouvoir } from '../src/lib/vie'
 import { aujourdhui } from '../src/lib/dates'
@@ -39,7 +40,7 @@ test('le cache rend le même résultat pour les mêmes données, et recalcule po
 
 test('les calculs lourds sont gardés en mémoire (profil, arsenal, style, historique, stats)', () => {
   const d = vide()
-  for (const calcul of [profil, arsenal, style, historiqueJours, statsVie, succes]) assert.equal((calcul as (x: Donnees) => unknown)(d), (calcul as (x: Donnees) => unknown)(d))
+  for (const calcul of [profil, arsenal, style, historiqueJours, statsVie, badges]) assert.equal((calcul as (x: Donnees) => unknown)(d), (calcul as (x: Donnees) => unknown)(d))
 })
 
 test("l'index du suivi retrouve une ligne et compte les usages d'un pouvoir", () => {
@@ -76,18 +77,36 @@ test("les pièces d'un coffre ouvert s'ajoutent", () => {
   assert.equal(arsenal(avec(d, ligneCoffre(a.coffres[0], contenu))).pieces, a.pieces + 65)
 })
 
-test('un succès découvert rapporte les pièces de sa rareté', () => {
-  const d = vide(), a = arsenal(d)
-  const s = succes(d).find((x) => !x.ok)!
-  const d2: Donnees = { ...d, deblocages: [{ id: `s:${s.id}`, jour: aujourdhui() }] }
-  assert.equal(succes(d2).find((x) => x.id === s.id)!.ok, true)
-  assert.equal(arsenal(d2).pieces, a.pieces + PIECES_SUCCES[s.rarete])
+test('un badge secret découvert rapporte son XP, ses pièces en bonus et son style', () => {
+  const d = vide(), a = arsenal(d), p = profil(d)
+  const secret = badges(d).find((b) => !b.ok && b.bonus?.style)!
+  // découvert autrefois comme « succès caché » (s:…) : il compte toujours
+  const d2: Donnees = { ...d, deblocages: [{ id: `s:${secret.id}`, jour: aujourdhui() }] }
+  const b2 = badges(d2).find((b) => b.id === secret.id)!
+  assert.equal(b2.ok, true)
+  assert.equal(profil(d2).xp, p.xp + RARETES[secret.rarete].xp)
+  const gagneesEnPlus = Math.floor(Math.max(0, profil(d2).xp) / 10) - Math.floor(Math.max(0, p.xp) / 10)
+  assert.equal(arsenal(d2).pieces, a.pieces + PIECES_BONUS[secret.rarete] + gagneesEnPlus)
+  assert.ok(style(d2).possedes.has(secret.bonus!.style!))
+  assert.ok(!style(d).possedes.has(secret.bonus!.style!))
 })
 
-test('les pièces des succès montent avec la rareté', () => {
+test('les bonus : badges secrets, Légendaires et Mythiques ; les pièces montent avec la rareté', () => {
   const ordre = ['fer', 'commun', 'rare', 'epique', 'legendaire', 'mythique'] as const
-  for (let i = 1; i < ordre.length; i++) assert.ok(PIECES_SUCCES[ordre[i]] > PIECES_SUCCES[ordre[i - 1]])
-  assert.equal(succes(vide()).length, NB_SUCCES)
+  for (let i = 1; i < ordre.length; i++) assert.ok(PIECES_BONUS[ordre[i]] > PIECES_BONUS[ordre[i - 1]])
+  const liste = badges(vide()).filter((b) => !b.limite)
+  assert.equal(liste.filter((b) => b.bonus?.style).length >= 11, true)
+  for (const b of liste) {
+    const attendu = !!b.secret || b.rarete === 'legendaire' || b.rarete === 'mythique'
+    assert.equal(!!b.bonus?.pieces, attendu, b.id)
+  }
+  assert.equal(liste.filter((b) => b.bonus?.style).length + 6, NB_SECRETS)   // 6 badges à énigme sans style
+  assert.equal(new Set(liste.map((b) => b.id)).size, liste.length)          // pas deux badges avec le même id
+})
+
+test('les dates des anciens succès cachés deviennent des dates de badge', () => {
+  const dates = lireDeblocages([{ id: 's:aube', jour: '2026-12-01' }])!
+  assert.equal(dates['b:aube'], '2026-12-01')
 })
 
 // ------------------------------------------------------------------ Prix

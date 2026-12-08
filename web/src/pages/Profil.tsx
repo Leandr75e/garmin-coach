@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Celebration, Collections, EditionLimitee, GrilleBadges, Presque, SalleTrophees, SuccesCaches } from '../components/Recompenses'
-import { succes } from '../lib/succes'
-import { COSMETIQUES, cosmetique, cosmetiquesDebloques } from '../lib/arsenal'
+import { Celebration, Collections, EditionLimitee, GrilleBadges, Presque, SalleTrophees } from '../components/Recompenses'
+import { COSMETIQUES, cosmetiquesDebloques } from '../lib/arsenal'
 import { CarteNiveau } from '../components/Personnage'
 import { lireDeblocages, noterDeblocages, type Deblocages, type Nouveaute } from '../lib/deblocages'
 import { ReglagesNotifications } from '../components/ReglagesNotifications'
@@ -21,21 +20,15 @@ export function Profil({ d, sauverObjectif, testerNotification, deconnecter }: {
   const listeTrophees = useMemo(() => trophees(d), [d])
   const listeBadges = useMemo(() => badges(d), [d])
   const listeCollections = useMemo(() => collections(listeBadges), [listeBadges])
-  const listeSucces = useMemo(() => succes(d), [d])
-  // Succès cachés et styles débloqués : fêtés eux aussi
+  // Styles débloqués par le niveau ou une collection : fêtés eux aussi (ceux des badges sont annoncés avec leur badge)
   const autres = useMemo(() => {
     const debloques = cosmetiquesDebloques(d)
     return [
-      ...listeSucces.filter((s) => s.ok).map((s) => {
-        const c = s.recompense ? cosmetique(s.recompense) : undefined
-        return { cle: `s:${s.id}`, n: { id: `s-${s.id}`, emoji: s.emoji, titre: s.nom, couleur: RARETES[s.rarete].couleur, rang: 9,
-          sous: `Succès caché découvert · +${s.pieces} 🪙${c ? ` · ${c.slot === 'theme' ? 'thème' : c.slot === 'cadre' ? 'cadre' : 'titre'} « ${c.nom} » débloqué` : ''}` } }
-      }),
-      ...COSMETIQUES.filter((c) => c.deblocage && c.deblocage.type !== 'succes' && debloques.has(c.id)).map((c) => ({ cle: `u:${c.id}`,
+      ...COSMETIQUES.filter((c) => c.deblocage && c.deblocage.type !== 'badge' && debloques.has(c.id)).map((c) => ({ cle: `u:${c.id}`,
         n: { id: `u-${c.id}`, emoji: c.slot === 'theme' ? '🎨' : c.slot === 'cadre' ? '💍' : '🏷️', titre: `${c.slot === 'theme' ? 'Thème' : c.slot === 'cadre' ? 'Cadre' : 'Titre'} « ${c.nom} »`,
           sous: `Débloqué (${c.deblocage!.texte}) · à porter dans l'Arsenal › Style`, couleur: RARETES[c.rarete].couleur, rang: 7 } })),
     ]
-  }, [d, listeSucces])
+  }, [d])
   const [collection, setCollection] = useState<string | null>(null)
   const refBadges = useRef<HTMLDivElement>(null)
   const tr = listeTrophees.filter((x) => x.domaine === domaine)
@@ -86,8 +79,6 @@ export function Profil({ d, sauverObjectif, testerNotification, deconnecter }: {
       {vue === 'badges' && <>
         <div className="section-title">Édition limitée</div>
         <EditionLimitee liste={listeBadges} dates={dates} />
-        <div className="section-title">Succès cachés · {listeSucces.filter((s) => s.ok).length}/{listeSucces.length}</div>
-        <SuccesCaches liste={listeSucces} dates={dates} />
         <div className="section-title">Collections · {cols.filter((c) => c.complete).length}/{cols.length}</div>
         <Collections liste={cols} choisie={collection} choisir={choisirCollection} />
         <div ref={refBadges} className="section-title" style={{ scrollMarginTop: 16 }}>Badges · {ba.filter((b) => b.ok).length}/{ba.length}</div>

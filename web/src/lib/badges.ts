@@ -1,10 +1,15 @@
-/** 🎖️ Les badges : raretés, badges classiques et secrets, collections et éditions limitées (un par mois) */
+/**
+ * 🎖️ Les badges : raretés, badges classiques et secrets (dont ceux à énigme, lib/secrets.ts), collections et éditions limitées.
+ * Chaque badge rapporte de l'XP selon sa rareté. 🎁 Bonus : les badges secrets, Légendaires et Mythiques rapportent
+ * aussi des pièces, et certains débloquent un style (thème, cadre, titre) introuvable ailleurs.
+ */
 import { aujourdhui, decaler, lundi } from './dates'
 import { PLANNING } from './programme'
 import type { Donnees } from './types'
 import { parDonnees } from './memo'
 import { compteHebdo, DEBUT, DEBUT_4_MISSIONS, clePeriodeMois, clePeriodeSaison, defiDuMois, etapesFaites, faite, finMois, missionsDeLaSemaine, missionsDuJour, queteDeSaison, scoreJour, statsVie } from './vie'
 import { comparaisons } from './monde'
+import { badgesSecrets, PIECES_BONUS } from './secrets'
 import { joursRecords, plusLongueSerieQcm, records, seanceFaiteLe, semaineSansFaute, seriesFaites, tempsSousTension } from './compteurs'
 
 // --- Rareté des badges, du plus simple au plus fou : Fer, Commun, Rare, Épique, Légendaire, Mythique
@@ -44,6 +49,7 @@ export interface Badge {
   id: string; emoji: string; nom: string; desc: string; ok: boolean; avance?: string; domaine?: 'sport' | 'vie'
   rarete: Rarete; secret?: string; progres?: number   // progres : 0 à 1 quand on peut le mesurer
   collection?: string; limite?: Limite
+  bonus?: { pieces?: number; style?: string }   // 🎁 en plus de l'XP : des pièces, un style à porter
 }
 /** "3/7", "12/10 s" -> 3/7, 1.2… (null si pas de fraction) */
 function progresDe(avance?: string) {
@@ -231,7 +237,12 @@ export const badges = parDonnees(function badges(d: Donnees): Badge[] {
     { id: 'entrepreneur', domaine: 'vie', emoji: '🚀', nom: 'Entrepreneur', desc: 'Terminer la quête « Lancer un projet perso »', ok: termines.has('side') },
   ]
   const tous: Badge[] = [
-    ...liste.map((b) => ({ ...b, rarete: RARETE[b.id] ?? 'commun', secret: SECRETS[b.id], collection: COLLECTION_DE[b.id] })),
+    ...liste.map((b) => {
+      const rarete = RARETE[b.id] ?? 'commun', secret = SECRETS[b.id]
+      const bonus = secret || rarete === 'legendaire' || rarete === 'mythique' ? { pieces: PIECES_BONUS[rarete] } : undefined
+      return { ...b, rarete, secret, collection: COLLECTION_DE[b.id], bonus }
+    }),
+    ...badgesSecrets(d),
     ...badgesLimites(d),
   ]
   return tous.map((b) => ({ ...b, progres: b.ok ? 1 : progresDe(b.avance) }))

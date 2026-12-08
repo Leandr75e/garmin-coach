@@ -93,7 +93,7 @@ export function Style({ d, a, sauver }: { d: Donnees; a: EtatArsenal; sauver: (s
           )
         })}
       </div>
-      <p className="small muted" style={{ margin: '12px 0 0', fontSize: 12 }}>🎁 Légendaires et Mythiques : seulement dans les coffres. 🔒 À débloquer : succès cachés (Profil › Badges), niveau, collections.</p>
+      <p className="small muted" style={{ margin: '12px 0 0', fontSize: 12 }}>🎁 Légendaires et Mythiques : seulement dans les coffres. 🔒 À débloquer : badges secrets (Profil › Badges), niveau, collections.</p>
     </div>
   )
 }

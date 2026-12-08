@@ -6,6 +6,7 @@
  * tout ce qui est déjà acquis est noté sans fête.
  */
 import { aujourdhui } from './dates'
+import { cosmetique } from './arsenal'
 import { NIVEAUX_TROPHEE, niveauTrophee, ORDRE_RARETES, type Badge, type EtatCollection, type Trophee } from './gamification'
 
 const CLE = 'garmin-coach-deblocages'
@@ -16,7 +17,8 @@ const lireLocal = (): Deblocages | null => {
 }
 /** Avant le palier Fer, les paliers de trophées étaient numérotés : 1 = bronze … 5 = diamant */
 const ANCIENS_PALIERS = ['bronze', 'argent', 'or', 'platine', 'diamant']
-const migrer = (id: string) => id.replace(/^(t:.+):([1-5])$/, (_, t: string, k: string) => `${t}:${ANCIENS_PALIERS[+k - 1]}`)
+/** Les anciens « succès cachés » (s:…) sont devenus des badges secrets (b:…) : on garde leur date */
+const migrer = (id: string) => id.replace(/^(t:.+):([1-5])$/, (_, t: string, k: string) => `${t}:${ANCIENS_PALIERS[+k - 1]}`).replace(/^s:/, 'b:')
 /** Dates connues : celles du téléphone + celles en ligne (une vraie date l'emporte sur « avant le suivi ») */
 export function lireDeblocages(enLigne: { id: string; jour: string }[] = []): Deblocages | null {
   const local = lireLocal()
@@ -25,6 +27,12 @@ export function lireDeblocages(enLigne: { id: string; jour: string }[] = []): De
   for (const [id, jour] of Object.entries(local ?? {})) { const m = migrer(id); if (!(m in tout) || (!tout[m] && jour)) tout[m] = jour }
   for (const { id: brut, jour } of enLigne) { const id = migrer(brut); if (!(id in tout) || (!tout[id] && jour)) tout[id] = jour ?? '' }
   return tout
+}
+
+/** « · +80 🪙 · thème « Aube » débloqué » : le bonus d'un badge, pour la fête */
+export function texteBonus(b: Badge) {
+  const c = b.bonus?.style ? cosmetique(b.bonus.style) : undefined
+  return `${b.bonus?.pieces ? ` · +${b.bonus.pieces} 🪙` : ''}${c ? ` · ${c.slot === 'theme' ? 'thème' : c.slot === 'cadre' ? 'cadre' : 'titre'} « ${c.nom} » débloqué` : ''}`
 }
 
 export interface Nouveaute { id: string; emoji: string; titre: string; sous: string; couleur: string; rang: number }   // rang : plus haut = plus prestigieux
@@ -42,7 +50,7 @@ export function noterDeblocages(badges: Badge[], trophees: Trophee[], couleurBad
     if (avant) nouveautes.push(n)
   }
   for (const b of badges.filter((x) => x.ok))
-    ajouter(`b:${b.id}`, { id: b.id, emoji: b.emoji, titre: b.nom, sous: `Badge ${b.secret ? 'secret ' : ''}débloqué`, couleur: couleurBadge(b), rang: ORDRE_RARETES.indexOf(b.rarete) + 1 })
+    ajouter(`b:${b.id}`, { id: b.id, emoji: b.emoji, titre: b.nom, sous: `Badge ${b.secret ? 'secret ' : ''}débloqué${texteBonus(b)}`, couleur: couleurBadge(b), rang: ORDRE_RARETES.indexOf(b.rarete) + 1 + (b.bonus?.style ? 2 : 0) })
   for (const tr of trophees) {
     for (let k = 1; k <= niveauTrophee(tr); k++) {
       const nv = NIVEAUX_TROPHEE[k - 1]
@@ -51,7 +59,7 @@ export function noterDeblocages(badges: Badge[], trophees: Trophee[], couleurBad
   }
   for (const c of cols.filter((x) => x.complete))
     ajouter(`c:${c.id}`, { id: `col-${c.id}`, emoji: c.emoji, titre: `Collection ${c.nom}`, sous: `Complète · titre « ${c.titre} » débloqué · +${c.xp} XP`, couleur: c.couleur, rang: 8 })
-  // Le reste : succès cachés (s:…), styles débloqués (u:…)
+  // Le reste : styles débloqués par le niveau ou une collection (u:…)
   for (const x of autres) ajouter(x.cle, x.n)
   try { localStorage.setItem(CLE, JSON.stringify(dates)) } catch { /* plein */ }
   // Si un trophée a pris plusieurs paliers d'un coup, on ne fête que le plus haut
