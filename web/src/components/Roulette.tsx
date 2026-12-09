@@ -6,9 +6,7 @@ import type { Donnees, SuiviVie } from '../lib/types'
 import { CATEGORIES, idRoulette, NIVEAUX, niveauDe, optionsRoulette, pouvoirActif, rateMission, TOUTES_MISSIONS, usagesPouvoir, xpMission, type Mission } from '../lib/vie'
 import { vibrer } from '../lib/vibrer'
 
-/** Pour ouvrir la roulette depuis n'importe où (la ligne 🎰 des missions du jour) */
-export const EVENEMENT_ROULETTE = 'garmin-coach-roulette'
-export const ouvrirRoulette = () => window.dispatchEvent(new Event(EVENEMENT_ROULETTE))
+// Pour ouvrir la roulette depuis n'importe où : ouvrirRoulette() dans lib/evenements.ts
 
 const SYMBOLES = [...new Set(TOUTES_MISSIONS.map((m) => m.emoji))]
 const NEUTRE = '#7c828d'

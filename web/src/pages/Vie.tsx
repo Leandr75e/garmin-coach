@@ -4,7 +4,7 @@ import { Anneau } from '../components/Anneau'
 import { MissionsDuJour } from '../components/Habitudes'
 import { BarreAnimee } from '../components/Recompenses'
 import { EpinglerEtape, MaTodo, MesObjectifs, type ActionsVie } from '../components/Todo'
-import { ouvrirArsenal } from '../components/Arsenal'
+import { ouvrirArsenal } from '../lib/evenements'
 import { aujourdhui, dateCourte, decaler, lundi } from '../lib/dates'
 import type { Donnees, ObjectifVie, SuiviVie } from '../lib/types'
 import {

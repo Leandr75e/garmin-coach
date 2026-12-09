@@ -4,18 +4,14 @@ import { arsenal } from '../lib/arsenal'
 import type { Donnees, ObjectifVie, SuiviVie } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 import { Fiche } from './Fiche'
+import { ouvrirArsenal, ouvrirCoffres, type OngletArsenal } from '../lib/evenements'
 import { OR, pieces } from './onglets-arsenal/commun'
 import { Boutique } from './onglets-arsenal/Boutique'
 import { Pouvoirs } from './onglets-arsenal/Pouvoirs'
 import { Talents } from './onglets-arsenal/Talents'
 import { Style } from './onglets-arsenal/Style'
 
-/** Ouvrir l'Arsenal ou les coffres depuis n'importe où */
-export type OngletArsenal = 'boutique' | 'pouvoirs' | 'talents' | 'style'
-export const EVENEMENT_ARSENAL = 'garmin-coach-arsenal'
-export const EVENEMENT_COFFRES = 'garmin-coach-coffres'
-export const ouvrirArsenal = (o: OngletArsenal = 'pouvoirs') => window.dispatchEvent(new CustomEvent(EVENEMENT_ARSENAL, { detail: o }))
-export const ouvrirCoffres = () => window.dispatchEvent(new Event(EVENEMENT_COFFRES))
+// Ouvrir l'Arsenal ou les coffres depuis n'importe où : ouvrirArsenal() et ouvrirCoffres() dans lib/evenements.ts
 
 /** Sur le Profil : un aperçu (pièces, coffres, pouvoirs, points) qui ouvre l'Arsenal */
 export function ArsenalApercu({ d }: { d: Donnees }) {

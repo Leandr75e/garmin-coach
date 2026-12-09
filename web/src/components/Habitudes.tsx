@@ -3,8 +3,7 @@ import { useState } from 'react'
 import { aujourdhui } from '../lib/dates'
 import type { Donnees, SuiviVie } from '../lib/types'
 import { CATEGORIES, faite, geleLe, idJour, missionsDuJour, MONTRE, NIVEAUX, niveauDe, parMontre, pouvoirActif, protegeLe, suivi, xpMission } from '../lib/vie'
-import { ouvrirArsenal } from './Arsenal'
-import { ouvrirRoulette } from './Roulette'
+import { ouvrirArsenal, ouvrirRoulette } from '../lib/evenements'
 import { vibrer } from '../lib/vibrer'
 
 /** Les missions du jour (imposées par l'app), à cocher. Les "auto" se valident toutes seules. */

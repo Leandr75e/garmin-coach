@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type React from 'react'
 import type { Session } from '@supabase/supabase-js'
@@ -10,23 +10,32 @@ import { vibrer } from './lib/vibrer'
 import type { Donnees, Journal, ObjectifVie, Progression, SeanceFaite, SuiviVie } from './lib/types'
 import { apresRecalage, garderRecalage } from './lib/recalage'
 import { Aujourdhui } from './pages/Aujourdhui'
-import { Bilan } from './pages/Bilan'
 import { Connexion } from './pages/Connexion'
-import { Objectifs, type VueObjectifs } from './pages/Objectifs'
-import { Profil } from './pages/Profil'
-import { Qcm } from './pages/Qcm'
-import { Seances, type VueSport } from './pages/Seances'
+import type { VueObjectifs } from './pages/Objectifs'
+import type { VueSport } from './pages/Seances'
 import { Fiche } from './components/Fiche'
-import { Wrapped } from './components/Wrapped'
-import { RecapMois } from './components/RecapMois'
 import { moisDuRecap, recapDisponible } from './lib/recap'
-import { EVENEMENT_ROULETTE, Roulette } from './components/Roulette'
-import { EVENEMENT_ARSENAL, EVENEMENT_COFFRES, FicheArsenal, type OngletArsenal } from './components/Arsenal'
-import { OuvertureCoffres } from './components/Coffre'
+import { EVENEMENT_ARSENAL, EVENEMENT_COFFRES, EVENEMENT_ROULETTE, type OngletArsenal } from './lib/evenements'
+import { paresseux } from './lib/paresseux'
 import { arsenal, ID_DEPART, ligneDepart, nomTheme, style, type Cosmetique } from './lib/arsenal'
 import { choixRoulette, DEBUT_ROULETTE } from './lib/vie'
 import { semaineDuWrapped, wrappedDisponible } from './lib/wrapped'
 import type { VueBilan } from './pages/Bilan'
+
+// ⚡ Ouverture rapide : seul l'écran « Aujourd'hui » est dans le fichier de démarrage. Le reste (dont les graphiques,
+// très lourds) est chargé à part, en arrière-plan juste après l'ouverture : prêt avant que tu touches un onglet.
+const Qcm = paresseux(() => import('./pages/Qcm').then((m) => m.Qcm))
+const Objectifs = paresseux(() => import('./pages/Objectifs').then((m) => m.Objectifs))
+const Seances = paresseux(() => import('./pages/Seances').then((m) => m.Seances))
+const Profil = paresseux(() => import('./pages/Profil').then((m) => m.Profil))
+const Bilan = paresseux(() => import('./pages/Bilan').then((m) => m.Bilan))
+const Roulette = paresseux(() => import('./components/Roulette').then((m) => m.Roulette))
+const FicheArsenal = paresseux(() => import('./components/Arsenal').then((m) => m.FicheArsenal))
+const OuvertureCoffres = paresseux(() => import('./components/Coffre').then((m) => m.OuvertureCoffres))
+const Wrapped = paresseux(() => import('./components/Wrapped').then((m) => m.Wrapped))
+const RecapMois = paresseux(() => import('./components/RecapMois').then((m) => m.RecapMois))
+// Dans l'ordre où tu risques d'en avoir besoin
+const A_PRECHARGER = [Roulette, Qcm, Objectifs, Seances, Profil, FicheArsenal, Bilan, OuvertureCoffres, Wrapped, RecapMois]
 
 // Teinte des deux aurores du fond selon l'onglet (sombres exprès : une ambiance, pas une couleur)
 const AURORES: Record<Onglet, [string, string]> = {
@@ -110,13 +119,29 @@ export default function App() {
   // 🎒 Arsenal (pouvoirs, talents, style) et coffres : ouverts depuis le Profil, la roulette ou les missions
   const [ongletArsenal, setOngletArsenal] = useState<OngletArsenal | null>(null)
   const [coffres, setCoffres] = useState(false)
+  // L'Arsenal n'est monté qu'à sa première ouverture (puis gardé, pour l'animation de fermeture)
+  const [arsenalMonte, setArsenalMonte] = useState(false)
   useEffect(() => {
-    const ouvrirA = (e: Event) => setOngletArsenal((e as CustomEvent<OngletArsenal>).detail ?? 'pouvoirs')
+    const ouvrirA = (e: Event) => { setOngletArsenal((e as CustomEvent<OngletArsenal>).detail ?? 'pouvoirs'); setArsenalMonte(true) }
     const ouvrirC = () => setCoffres(true)
     window.addEventListener(EVENEMENT_ARSENAL, ouvrirA)
     window.addEventListener(EVENEMENT_COFFRES, ouvrirC)
     return () => { window.removeEventListener(EVENEMENT_ARSENAL, ouvrirA); window.removeEventListener(EVENEMENT_COFFRES, ouvrirC) }
   }, [])
+
+  // ⚡ Une fois l'écran affiché, on charge le reste de l'app en arrière-plan, un morceau après l'autre
+  const pret = !!d
+  useEffect(() => {
+    if (!pret) return
+    let fini = false
+    const t = setTimeout(async () => {
+      for (const ecran of A_PRECHARGER) {
+        if (fini) return
+        try { await ecran.precharger() } catch { /* hors ligne : chargé quand tu l'ouvriras */ }
+      }
+    }, 300)
+    return () => { fini = true; clearTimeout(t) }
+  }, [pret])
   const etatArsenal = useMemo(() => (d ? arsenal(d) : null), [d])
   const theme = useMemo(() => (d ? style(d).theme : undefined), [d])
   const eveil = useMemo(() => (d ? style(d).eveil : false), [d])
@@ -278,6 +303,7 @@ export default function App() {
         {MODE_DEMO && <div className="badge" style={{ display: 'block', textAlign: 'center', marginBottom: 10 }}>Mode démo (données locales)</div>}
         <AnimatePresence mode="wait">
           <motion.div key={onglet} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
+            <Suspense fallback={<div style={{ minHeight: '70vh' }} />}>
             {onglet === 'jour' && <Aujourdhui d={d} allerAuQcm={() => { vibrer(); setQcmOuvert(true) }}
               allerVie={() => { setVueObjectifs('jour'); choisir('objectifs') }}
               synchroniser={MODE_DEMO ? undefined : synchroniser} synchro={synchro} />}
@@ -286,18 +312,22 @@ export default function App() {
             {onglet === 'bilan' && <Bilan d={d} vue={vueBilan} setVue={setVueBilan} ouvrirWrapped={setWrapped} ouvrirRecap={setRecapMois} />}
             {onglet === 'profil' && <Profil d={d} sauverObjectif={sauverObjectifVie} testerNotification={MODE_DEMO ? undefined : testerNotification}
               deconnecter={MODE_DEMO ? undefined : () => supabase!.auth.signOut()} />}
+            </Suspense>
           </motion.div>
         </AnimatePresence>
       </div>
       <Navigation actif={onglet} choisir={choisir} pastille={[...(qcmFait ? [] : ['jour' as const]), ...(etatArsenal?.aOuvrir.length ? ['profil' as const] : [])]} />
       <Fiche ouverte={qcmOuvert} fermer={() => setQcmOuvert(false)} titre="📝 Comment tu te sens ?" glisser={false}>
-        <Qcm d={d} enregistrer={sauverJournal} />
+        <Suspense fallback={<div style={{ minHeight: 320 }} />}><Qcm d={d} enregistrer={sauverJournal} /></Suspense>
       </Fiche>
+      {/* Les grands écrans par-dessus l'app : rien ne s'affiche pendant leur (court) chargement */}
+      <Suspense fallback={null}>
       <AnimatePresence>{recapMois && !qcmOuvert && <RecapMois d={d} mois={recapMois} fermer={fermerRecap} adopter={sauverObjectifVie} />}</AnimatePresence>
       <AnimatePresence>{wrapped && !recapMois && !qcmOuvert && <Wrapped d={d} lundi={wrapped} fermer={fermerWrapped} />}</AnimatePresence>
       <AnimatePresence>{roulette && !wrapped && !recapMois && !qcmOuvert && <Roulette d={d} fermer={() => setRoulette(false)} sauverSuivi={sauverSuiviVie} />}</AnimatePresence>
-      <FicheArsenal d={d} onglet={ongletArsenal} setOnglet={setOngletArsenal} fermer={() => setOngletArsenal(null)} sauver={sauverSuiviVie} sauverObjectif={sauverObjectifVie} />
+      {arsenalMonte && <FicheArsenal d={d} onglet={ongletArsenal} setOnglet={setOngletArsenal} fermer={() => setOngletArsenal(null)} sauver={sauverSuiviVie} sauverObjectif={sauverObjectifVie} />}
       <AnimatePresence>{coffres && <OuvertureCoffres d={d} fermer={() => setCoffres(false)} sauver={sauverSuiviVie} />}</AnimatePresence>
+      </Suspense>
       <AnimatePresence>
         {toast && <motion.div className="toast" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}>{toast}</motion.div>}
       </AnimatePresence>
