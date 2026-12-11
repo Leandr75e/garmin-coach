@@ -2,7 +2,7 @@ import { Anneau, COULEURS } from './Anneau'
 import { Fiche } from './Fiche'
 import { Metrique } from './Metrique'
 import { listeDouleurs } from '../lib/conseils'
-import { aujourdhui, dateLongue, duree, nb } from '../lib/dates'
+import { aujourdhui, dateLongue, decaler, duree, nb } from '../lib/dates'
 import { besoinSommeil } from '../lib/sommeil'
 import { SEANCES } from '../lib/programme'
 import type { Donnees } from '../lib/types'
@@ -26,8 +26,12 @@ export function FicheJour({ d, jour, fermer }: { d: Donnees; jour: string | null
     (q.alcool_verres ?? 0) > 0 && `🍸 ${q.alcool_verres} verre${(q.alcool_verres ?? 0) > 1 ? 's' : ''}`,
     q.boisson_energisante && '🥤 boisson énergisante', q.nuit_blanche && '🌃 nuit blanche', q.cafeine_tard && '☕ café tard',
     q.ecran_tard && '📱 écrans au lit', q.repas_tard && '🍔 repas tard', q.malade && '🤒 malade',
-    (q.jeune_heures ?? 0) >= 12 && `⏳ ${q.jeune_heures} h de jeûne`,
+    (q.jeune_heures ?? 0) >= 12 && `⏳ à jeun depuis ${q.jeune_heures} h`,
   ].filter(Boolean) as string[] : []
+  // Ce que le QCM du lendemain matin dit de cette journée-là
+  const lendemain = d.journal.find((x) => x.jour === decaler(j, 1))
+  if (lendemain?.stress_hier) habitudes.push(`${['😌', '🙂', '😐', '😰', '🤯'][lendemain.stress_hier - 1]} stress ${lendemain.stress_hier}/5`)
+  if ((lendemain?.jeune_hier ?? 0) >= 12) habitudes.push(`⏳ ${lendemain!.jeune_hier} h de jeûne`)
   const douleurs = q ? listeDouleurs(q.douleurs) : []
 
   return (
@@ -59,7 +63,9 @@ export function FicheJour({ d, jour, fermer }: { d: Donnees; jour: string | null
           {habitudes.length > 0 && <div className="chips" style={{ marginTop: 10 }}>{habitudes.map((h) => <span key={h} className="badge">{h}</span>)}</div>}
           {q.note && <p className="small muted" style={{ marginBottom: 0 }}>📝 {q.note}</p>}
         </div>
-      ) : <p className="small muted">QCM non rempli ce jour-là.</p>}
+      ) : habitudes.length > 0
+        ? <div className="chips">{habitudes.map((h) => <span key={h} className="badge">{h}</span>)}</div>
+        : <p className="small muted">QCM non rempli ce jour-là.</p>}
 
       <div className="section-title">Entraînement</div>
       {seances.length === 0 && acts.length === 0 && <p className="small muted">Pas de séance ce jour-là.</p>}

@@ -77,7 +77,13 @@ export async function chargerDonnees(): Promise<Donnees> {
 
 export async function enregistrerJournal(ligne: Journal) {
   if (MODE_DEMO) return
-  const { error } = await supabase!.from('journal').upsert(ligne, { onConflict: 'jour' })
+  let { error } = await supabase!.from('journal').upsert(ligne, { onConflict: 'jour' })
+  // Les colonnes « stress_hier » et « jeune_hier » sont créées en ligne par la synchro suivante :
+  // en attendant, on enregistre le reste du QCM plutôt que d'échouer
+  if (error && /stress_hier|jeune_hier/.test(error.message)) {
+    const { stress_hier: _s, jeune_hier: _j, ...sansNouveautes } = ligne
+    ;({ error } = await supabase!.from('journal').upsert(sansNouveautes, { onConflict: 'jour' }))
+  }
   if (error) throw new Error(error.message)
 }
 

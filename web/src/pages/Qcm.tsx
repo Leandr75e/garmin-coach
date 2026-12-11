@@ -6,16 +6,19 @@ import type { Donnees, Journal } from '../lib/types'
 
 const ENERGIE = ['🪫', '😴', '😐', '🙂', '⚡']
 const MORAL = ['😣', '😕', '😐', '😊', '🤩']
+const STRESS = ['😌', '🙂', '😐', '😰', '🤯']
+const NOMS_STRESS = ['zen', 'léger', 'moyen', 'fort', 'énorme']
 const ZONES = ['poignets', 'coudes', 'épaules', 'dos', 'jambes', 'autre']
 const SEANCES = ['aucune', 'planche', 'OAHS / handstand', 'HSPU / push', 'mixte cali', 'course', 'foot', 'autre']
+// Ce qui s'est passé hier soir et cette nuit (ça pèse sur ta récup de ce matin)
 const HABITUDES: [keyof Journal, string][] = [
   ['boisson_energisante', '🥤 Boisson énergisante'], ['nuit_blanche', '🌃 Nuit blanche / très tard'],
   ['cafeine_tard', '☕ Café après 16h'], ['ecran_tard', '📱 Écrans au lit'],
-  ['repas_tard', '🍔 Repas tard / lourd'], ['malade', '🤒 Je me sens malade'],
+  ['repas_tard', '🍔 Repas tard / lourd'],
 ]
 const couleurRpe = (r: number) => (r <= 4 ? 'var(--green)' : r <= 7 ? 'var(--yellow)' : 'var(--red)')
 
-function Echelle({ valeur, emojis, choisir }: { valeur: number; emojis: string[]; choisir: (v: number) => void }) {
+function Echelle({ valeur, emojis, choisir }: { valeur: number | null; emojis: string[]; choisir: (v: number) => void }) {
   return (
     <div className="scale">
       {emojis.map((e, i) => (
@@ -44,8 +47,9 @@ export function Qcm({ d, enregistrer }: { d: Donnees; enregistrer: (j: Journal) 
   const [q, setQ] = useState<Journal>(existant ?? {
     jour, energie: 3, moral: 3, douleurs: '', douleur_intensite: 0, seance_hier: typeHier, rpe_hier: seanceHier?.rpe ?? 6,
     alcool_verres: 0, boisson_energisante: 0, nuit_blanche: 0, cafeine_tard: 0, ecran_tard: 0, repas_tard: 0,
-    jeune_heures: 0, malade: 0, note: '',
+    jeune_heures: 0, malade: 0, note: '', stress_hier: null, jeune_hier: 0,
   })
+  const [aJeun, setAJeun] = useState((existant?.jeune_heures ?? 0) > 0)
   const [envoi, setEnvoi] = useState(false)
   const maj = (champ: Partial<Journal>) => setQ((x) => ({ ...x, ...champ }))
   const douleurs = listeDouleurs(q.douleurs)
@@ -59,6 +63,7 @@ export function Qcm({ d, enregistrer }: { d: Donnees; enregistrer: (j: Journal) 
         ...q,
         douleur_intensite: douleurs.length ? q.douleur_intensite : 0,
         rpe_hier: q.seance_hier !== 'aucune' ? q.rpe_hier : null,
+        jeune_heures: aJeun ? q.jeune_heures : 0,
       })
     } finally {
       setEnvoi(false)
@@ -69,11 +74,24 @@ export function Qcm({ d, enregistrer }: { d: Donnees; enregistrer: (j: Journal) 
     <div>
       <div className="page-sub">{existant ? '✓ Déjà rempli aujourd\'hui — tu peux le modifier' : '30 secondes pour des conseils sur mesure'}</div>
 
+      <div className="section-title" style={{ marginTop: 6 }}>🌅 Ce matin</div>
       <div className="card">
-        <div className="q-label" style={{ marginTop: 0 }}>Énergie ce matin</div>
+        <div className="q-label" style={{ marginTop: 0 }}>Énergie</div>
         <Echelle valeur={q.energie ?? 3} emojis={ENERGIE} choisir={(v) => maj({ energie: v })} />
-        <div className="q-label">Stress / moral</div>
+        <div className="q-label">Moral</div>
         <Echelle valeur={q.moral ?? 3} emojis={MORAL} choisir={(v) => maj({ moral: v })} />
+        <div className="chips" style={{ marginTop: 14 }}>
+          <button className={`chip ${q.malade ? 'on' : ''}`} onClick={() => maj({ malade: q.malade ? 0 : 1 })}>🤒 Je me sens malade</button>
+          <button className={`chip ${aJeun ? 'on' : ''}`} onClick={() => { setAJeun(!aJeun); if (!aJeun && !q.jeune_heures) maj({ jeune_heures: 14 }) }}>⏳ Je suis en plein jeûne</button>
+        </div>
+        {aJeun && (
+          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
+            <div className="row" style={{ marginTop: 14 }}>
+              <span>Heures depuis ton dernier repas</span>
+              <Compteur valeur={q.jeune_heures ?? 0} max={72} changer={(v) => maj({ jeune_heures: v })} />
+            </div>
+          </motion.div>
+        )}
       </div>
 
       <div className="card">
@@ -89,8 +107,11 @@ export function Qcm({ d, enregistrer }: { d: Donnees; enregistrer: (j: Journal) 
         )}
       </div>
 
+      <div className="section-title">🌙 Ta journée d'hier</div>
       <div className="card">
-        <div className="q-label" style={{ marginTop: 0 }}>Séance d'hier</div>
+        <div className="q-label" style={{ marginTop: 0 }}>Stress de la journée {q.stress_hier ? <span>{NOMS_STRESS[q.stress_hier - 1]}</span> : <span>examens, boulot, conflits…</span>}</div>
+        <Echelle valeur={q.stress_hier ?? null} emojis={STRESS} choisir={(v) => maj({ stress_hier: v })} />
+        <div className="q-label">Séance</div>
         <div className="chips">
           {SEANCES.map((s) => <button key={s} className={`chip ${q.seance_hier === s ? 'on' : ''}`} onClick={() => maj({ seance_hier: s })}>{s}</button>)}
         </div>
@@ -102,10 +123,14 @@ export function Qcm({ d, enregistrer }: { d: Donnees; enregistrer: (j: Journal) 
             <div className="row small muted"><span>très facile</span><span>maximal</span></div>
           </motion.div>
         )}
+        <div className="row" style={{ marginTop: 16 }}>
+          <span>⏳ Heures de jeûne dans la journée</span>
+          <Compteur valeur={q.jeune_hier ?? 0} max={48} changer={(v) => maj({ jeune_hier: v })} />
+        </div>
       </div>
 
       <div className="card">
-        <div className="q-label" style={{ marginTop: 0 }}>Hier soir / cette nuit</div>
+        <div className="q-label" style={{ marginTop: 0 }}>Hier soir et cette nuit</div>
         <div className="row" style={{ marginBottom: 14 }}>
           <span>🍸 Verres d'alcool</span>
           <Compteur valeur={q.alcool_verres ?? 0} max={30} changer={(v) => maj({ alcool_verres: v })} />
@@ -114,10 +139,6 @@ export function Qcm({ d, enregistrer }: { d: Donnees; enregistrer: (j: Journal) 
           {HABITUDES.map(([cle, nom]) => (
             <button key={cle} className={`chip ${q[cle] ? 'on' : ''}`} onClick={() => maj({ [cle]: q[cle] ? 0 : 1 })}>{nom}</button>
           ))}
-        </div>
-        <div className="row" style={{ marginTop: 16 }}>
-          <span>⏳ Heures de jeûne</span>
-          <Compteur valeur={q.jeune_heures ?? 0} max={72} changer={(v) => maj({ jeune_heures: v })} />
         </div>
         <input className="field" style={{ marginTop: 16 }} placeholder="Note libre (facultatif)"
           value={q.note ?? ''} onChange={(e) => maj({ note: e.target.value })} />

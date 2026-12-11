@@ -103,10 +103,22 @@ export function genererConseils(recup: Recup | null, qcm: Journal | null, h: His
   if (q.boisson_energisante && (verres > 0 || q.nuit_blanche))
     ajouter('⚠️', 'Alcool + boisson énergisante : un mélange qui fatigue le cœur et masque la fatigue. Évite tout effort intense tant que tu ne te sens pas parfaitement bien.')
 
+  // Jeûne en cours ce matin (heures depuis le dernier repas), puis jeûne de la journée d'hier
   const jeune = q.jeune_heures ?? 0
   if (jeune >= 16) {
     plafonner(13)
-    ajouter('⚠️', `${jeune} h de jeûne : pas d'effort long ou intense à jeun. Mange au moins 2 h avant une grosse séance.`)
+    ajouter('⚠️', `En jeûne depuis ${jeune} h : pas d'effort long ou intense à jeun. Mange au moins 2 h avant une grosse séance.`)
+  } else if ((q.jeune_hier ?? 0) >= 16) {
+    ajouter('💡', `${q.jeune_hier} h de jeûne hier : recharge bien (protéines et glucides) avant de forcer aujourd'hui.`)
+  }
+
+  // Stress de la journée d'hier : il pèse sur la récupération comme une séance (et la montre ne le voit pas toujours)
+  const stress = q.stress_hier ?? 0
+  if (stress >= 5) {
+    plafonner(13)
+    ajouter('⚠️', "Journée de stress énorme hier : ton corps l'encaisse comme une grosse séance. Garde de la marge aujourd'hui, et soigne ta nuit.")
+  } else if (stress >= 4) {
+    ajouter('💡', "Grosse journée de stress hier : si la séance ne vient pas, allège sans culpabiliser. 10 min de marche ou de respiration aident à redescendre.")
   }
 
   const douleurs = new Set(listeDouleurs(q.douleurs))
@@ -130,7 +142,7 @@ export function genererConseils(recup: Recup | null, qcm: Journal | null, h: His
   if (q.energie != null && q.energie <= 2 && couleur === '🟢')
     ajouter('💡', "La montre dit « vert » mais tu te sens à plat : écoute ton ressenti, commence la séance et arrête-toi si ça ne vient pas.")
   if (q.moral != null && q.moral <= 2)
-    ajouter('💡', 'Moral ou stress difficile : une séance courte et agréable peut aider, mais ne te force pas sur les records.')
+    ajouter('💡', 'Moral bas ce matin : une séance courte et agréable peut aider, mais ne te force pas sur les records.')
 
   const rpe = h.rpe.slice(-3).filter((r): r is number => !!r)
   if (rpe.length >= 2 && rpe.slice(-2).every((r) => r >= 8)) {

@@ -127,6 +127,11 @@ def synchroniser(con: sqlite3.Connection) -> None:
             df.to_sql(nom, c, if_exists="replace", index=False)
         # Tableaux remplis par l'app qui doivent exister avant qu'elle écrive dedans
         c.execute(text("CREATE TABLE IF NOT EXISTS deblocages (id TEXT PRIMARY KEY, jour TEXT)"))   # dates des badges / trophées
+        # Questions ajoutées au QCM (11/12/2026) : stress et jeûne de la journée d'hier
+        if inspect(c).has_table("journal"):
+            for colonne in ("stress_hier", "jeune_hier"):
+                c.execute(text(f"ALTER TABLE journal ADD COLUMN IF NOT EXISTS {colonne} INTEGER"))
+            c.execute(text("NOTIFY pgrst, 'reload schema'"))   # l'app voit les nouvelles colonnes tout de suite
         securiser(c, uid)
     print(f"\nEn ligne : {len(TABLEAUX)} tableaux envoyés et verrouillés en une seule transaction ✓")
 

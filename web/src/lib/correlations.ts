@@ -43,7 +43,9 @@ export const FACTEURS: Facteur[] = [
   { id: 'cafe', emoji: '☕', avec: 'Après un café après 16h', sans: 'sans', valeur: (d, j) => { const q = qcm(d, j); return q ? !!q.cafeine_tard : null } },
   { id: 'ecran', emoji: '📱', avec: 'Après des écrans au lit', sans: 'sans', valeur: (d, j) => { const q = qcm(d, j); return q ? !!q.ecran_tard : null } },
   { id: 'repas', emoji: '🍔', avec: 'Après un repas tard ou lourd', sans: 'sans', valeur: (d, j) => { const q = qcm(d, j); return q ? !!q.repas_tard : null } },
-  { id: 'jeune', emoji: '⏳', avec: 'Après un jeûne de 16 h ou plus', sans: 'sans', valeur: (d, j) => { const q = qcm(d, j); return q ? (q.jeune_heures ?? 0) >= 16 : null } },
+  // Jeûne de la veille (depuis le 11/12/2026 ; avant, le QCM ne demandait qu'un seul nombre d'heures)
+  { id: 'jeune', emoji: '⏳', avec: 'Après un jeûne de 16 h ou plus', sans: 'sans', valeur: (d, j) => { const q = qcm(d, j); return q ? (q.jeune_hier ?? q.jeune_heures ?? 0) >= 16 : null } },
+  { id: 'stress', emoji: '😰', avec: 'Après une journée très stressante', sans: 'sans', valeur: (d, j) => { const q = qcm(d, j); return q?.stress_hier == null ? null : q.stress_hier >= 4 } },
   { id: 'coucher', emoji: '🛏️', avec: 'Quand tu te couches après 1h', sans: 'avant minuit', exclus: ['sommeil'],
     valeur: (d, j) => { const m = minutesCoucher(d, j); return m == null ? null : m >= 1500 ? true : m <= 1440 ? false : null } },
   { id: 'nuit-courte', emoji: '⏰', avec: 'Après une nuit de moins de 6h30', sans: '7h30 ou plus', exclus: ['sommeil', 'score-sommeil'],

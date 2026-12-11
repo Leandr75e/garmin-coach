@@ -31,6 +31,10 @@ export interface Journal {
   alcool_verres: number | null; boisson_energisante: number | null; nuit_blanche: number | null
   cafeine_tard: number | null; ecran_tard: number | null; repas_tard: number | null
   jeune_heures: number | null; malade: number | null; note: string | null
+  // Depuis le 11/12/2026 (absents des QCM plus anciens) — le QCM du matin, rangé par moment :
+  //   jeune_heures = jeûne EN COURS ce matin (heures depuis le dernier repas) ;
+  //   stress_hier (1 à 5) et jeune_hier (heures) = ta journée d'HIER
+  stress_hier?: number | null; jeune_hier?: number | null
 }
 export interface Progression { jour: string; exercice: string; valeur: number; unite: string; note: string | null }
 export interface Activite {

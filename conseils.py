@@ -74,11 +74,21 @@ def generer_conseils(recup, qcm, historique):
     if q.get("boisson_energisante") and (verres > 0 or q.get("nuit_blanche")):
         conseils.append((ATTENTION, "Alcool + boisson énergisante : un mélange qui fatigue le cœur et masque la fatigue. Évite tout effort intense tant que tu ne te sens pas parfaitement bien."))
 
-    # --- Jeûne
+    # --- Jeûne en cours ce matin (heures depuis le dernier repas), puis jeûne de la journée d'hier
     jeune = q.get("jeune_heures") or 0
     if jeune >= 16:
         plafonner(13)
-        conseils.append((ATTENTION, f"{jeune} h de jeûne : pas d'effort long ou intense à jeun. Mange au moins 2 h avant une grosse séance."))
+        conseils.append((ATTENTION, f"En jeûne depuis {jeune} h : pas d'effort long ou intense à jeun. Mange au moins 2 h avant une grosse séance."))
+    elif (q.get("jeune_hier") or 0) >= 16:
+        conseils.append((INFO, f"{q.get('jeune_hier')} h de jeûne hier : recharge bien (protéines et glucides) avant de forcer aujourd'hui."))
+
+    # --- Stress de la journée d'hier (1 à 5)
+    stress = q.get("stress_hier") or 0
+    if stress >= 5:
+        plafonner(13)
+        conseils.append((ATTENTION, "Journée de stress énorme hier : ton corps l'encaisse comme une grosse séance. Garde de la marge aujourd'hui, et soigne ta nuit."))
+    elif stress >= 4:
+        conseils.append((INFO, "Grosse journée de stress hier : si la séance ne vient pas, allège sans culpabiliser. 10 min de marche ou de respiration aident à redescendre."))
 
     # --- Douleurs (très important en calisthénie)
     douleurs = set(q.get("douleurs") or [])
@@ -105,7 +115,7 @@ def generer_conseils(recup, qcm, historique):
     if energie is not None and energie <= 2 and couleur == "🟢":
         conseils.append((INFO, "La montre dit « vert » mais tu te sens à plat : écoute ton ressenti, commence la séance et arrête-toi si ça ne vient pas."))
     if q.get("moral") is not None and q["moral"] <= 2:
-        conseils.append((INFO, "Moral ou stress difficile : une séance courte et agréable peut aider, mais ne te force pas sur les records."))
+        conseils.append((INFO, "Moral bas ce matin : une séance courte et agréable peut aider, mais ne te force pas sur les records."))
 
     # --- Charge des derniers jours (effort ressenti des séances)
     rpe = [r for r in historique.get("rpe", [])[-3:] if r]
