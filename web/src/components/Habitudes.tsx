@@ -41,7 +41,7 @@ export function MissionsDuJour({ d, sauver, compact }: { d: Donnees; sauver: (s:
                 <span style={{ display: 'block', fontWeight: 600, fontSize: compact ? 14 : 15, textDecoration: etat ? 'line-through' : 'none', opacity: etat ? 0.6 : 1 }}>{m.titre}</span>
                 <span className="small muted" style={{ fontSize: 11.5 }}>
                   {n && <span style={{ color: n.couleur, fontWeight: 600 }}>🎰 {n.nom} {n.etoiles} · +{xpMission(m, d, jour)} XP · </span>}
-                  <span style={{ color: CATEGORIES[m.categorie] ?? 'var(--muted)' }}>●</span> {m.categorie}{montre ? ' · ⌚ validée par ta montre' : m.auto ? ` · ⚡ ${m.detail ?? 'automatique'}` : m.montre ? ` · ⌚ auto si ${MONTRE[m.montre].texte}` : ''}
+                  <span style={{ color: CATEGORIES[m.categorie] ?? 'var(--muted)' }}>●</span> {m.categorie}{montre ? (MONTRE[m.montre!]?.source === 'carnet' ? ' · 📒 validée par ton carnet' : ' · ⌚ validée par ta montre') : m.auto ? ` · ⚡ ${m.detail ?? 'automatique'}` : m.montre ? ` · ${MONTRE[m.montre].source === 'carnet' ? '📒' : '⌚'} auto si ${MONTRE[m.montre].texte}` : ''}
                 </span>
               </span>
             </div>

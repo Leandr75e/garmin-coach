@@ -35,6 +35,14 @@ export const AUTO: Record<string, Test> = {
   cafeSoir: (d, j) => { const q = qcmLendemain(d, j); return q ? !q.cafeine_tard : null },
   todo: (d, j) => d.vie_suivi.some((s) => s.id.startsWith('t_') && s.jour === j && s.valeur > 0) || (j === aujourdhui() ? null : false),
   roulette: (_d, j) => (j === aujourdhui() ? null : false),   // pas de mission choisie : ratée à minuit
+  // Depuis le 12 décembre 2026
+  nuit8h: (d, j) => { const n = nuitApres(d, j)?.duree_totale_min; return n == null ? null : n >= 480 },
+  coucher23: (d, j) => {
+    const h = nuitApres(d, j)?.coucher
+    if (!h) return null
+    const m = +h.slice(11, 13) * 60 + +h.slice(14, 16)
+    return m >= 18 * 60 && m <= 23 * 60 + 30
+  },
 }
 
 export interface Mission {
@@ -59,10 +67,22 @@ const minutesDe = (d: Donnees, j: string, types: string[]) =>
 const MARCHE = ['walking', 'hiking', 'casual_walking', 'speed_walking']
 const ZEN = ['meditation', 'breathwork']
 const SOUPLESSE = ['yoga', 'pilates', 'stretching', 'mobility']
-export const MONTRE: Record<string, { test: (d: Donnees, j: string) => boolean; texte: string }> = {
+const CARDIO = (t: string) => /running|cycling|biking|swimming|rowing|elliptical|ski|stair/.test(t)
+const jourActivite = (d: Donnees, j: string) => (d.activite_jour ?? []).find((x) => x.jour === j)
+/** Une perf notée ce jour-là qui égale ou bat la précédente sur le même exercice */
+const mieuxQueLaDerniere = (d: Donnees, j: string) => d.progression.filter((p) => p.jour === j).some((p) => {
+  const avant = d.progression.filter((x) => x.exercice === p.exercice && x.jour < j).sort((a, b) => a.jour.localeCompare(b.jour)).at(-1)
+  return !!avant && p.valeur >= avant.valeur
+})
+/** Validée toute seule par ta montre (ou ton carnet : source « carnet »), sinon tu peux la cocher à la main */
+export const MONTRE: Record<string, { test: (d: Donnees, j: string) => boolean; texte: string; source?: 'carnet' }> = {
   marche: { texte: '8 000 pas ou 25 min de marche', test: (d, j) => ((d.activite_jour ?? []).find((x) => x.jour === j)?.pas ?? 0) >= 8000 || minutesDe(d, j, MARCHE) >= 25 },
   zen: { texte: 'une méditation de 10 min', test: (d, j) => minutesDe(d, j, ZEN) >= 9.5 },
   souplesse: { texte: '10 min de yoga ou d\'étirements', test: (d, j) => minutesDe(d, j, SOUPLESSE) >= 9.5 },
+  pas10k: { texte: '10 000 pas', test: (d, j) => (jourActivite(d, j)?.pas ?? 0) >= 10000 },
+  intensite: { texte: '30 minutes d\'intensité (une minute intense compte double)', test: (d, j) => { const a = jourActivite(d, j); return (a?.minutes_moderees ?? 0) + 2 * (a?.minutes_intenses ?? 0) >= 30 } },
+  cardio: { texte: '20 min de course, vélo, natation ou rameur', test: (d, j) => (d.activites ?? []).filter((a) => a.jour === j && CARDIO(a.type)).reduce((t, a) => t + (a.duree_min ?? 0), 0) >= 19.5 },
+  progres: { texte: 'une perf du carnet qui égale ou bat la précédente', source: 'carnet', test: mieuxQueLaDerniere },
 }
 const joursSemaine = (l: string) => Array.from({ length: 7 }, (_, i) => decaler(l, i))
 /** Validée par la montre (sans que tu aies rien coché) ? */
@@ -122,6 +142,44 @@ export const QUOTIDIEN_PROFIL: Mission[] = [
   { id: 'anglais', titre: '15 min d\'anglais (podcast, article, à voix haute)', emoji: '🇬🇧', categorie: 'Carrière' },
   { id: 'ia', titre: 'Apprendre ou tester un outil d\'IA 15 min', emoji: '🤖', categorie: 'Carrière' },
   { id: 'emotion', titre: 'Noter une émotion forte du jour et son déclencheur', emoji: '🧭', categorie: 'Esprit', detail: 'l\'intelligence émotionnelle se muscle aussi' },
+]
+
+// --- Plus de variété à partir du 12 décembre 2026 : défis validés par la montre, missions de progression,
+// micro-habitudes et défis de tête. Chaque jour tire 1 mission « corps » et 1 mission « tête » (jamais deux du même genre).
+// Les jours d'avant gardent leur tirage. « niveau » = leur rareté quand elles tombent à la roulette.
+export const DEBUT_VARIETE = '2026-12-12'
+export const QUOTIDIEN_V3: Mission[] = [
+  // Corps : la montre ou le carnet valident tout seuls
+  { id: 'pas10k', titre: '10 000 pas aujourd\'hui', emoji: '👟', categorie: 'Santé', montre: 'pas10k', niveau: 2 },
+  { id: 'intensite', titre: '30 minutes d\'intensité', emoji: '❤️‍🔥', categorie: 'Sport', montre: 'intensite', detail: 'les minutes d\'intensité de ta montre', niveau: 2 },
+  { id: 'cardio', titre: '20 min de cardio (course, vélo, natation, rameur)', emoji: '🚴', categorie: 'Sport', montre: 'cardio', niveau: 2 },
+  { id: 'progres', titre: 'Faire mieux que la dernière fois sur un exercice', emoji: '📈', categorie: 'Sport', montre: 'progres', detail: 'une rép, une seconde ou un kilo de plus', niveau: 2 },
+  { id: 'nuit8h', titre: 'Dormir 8 h cette nuit', emoji: '😴', categorie: 'Sommeil', auto: 'nuit8h', detail: 'vérifié demain matin par la montre', niveau: 3 },
+  { id: 'coucher23', titre: 'Au lit avant 23h30 ce soir', emoji: '🌛', categorie: 'Sommeil', auto: 'coucher23', detail: 'vérifié demain matin par la montre', niveau: 3 },
+  // Corps : micro-habitudes
+  { id: 'skill', titre: '10 min de skill work en plus (équilibres, OAH, planche)', emoji: '🤸', categorie: 'Sport', niveau: 2 },
+  { id: 'squats', titre: '100 squats répartis dans la journée', emoji: '🦵', categorie: 'Sport', niveau: 2 },
+  { id: 'escaliers', titre: 'Que les escaliers aujourd\'hui, jamais l\'ascenseur', emoji: '🪜', categorie: 'Sport', niveau: 1 },
+  { id: 'mobilite-matin', titre: '5 min de mobilité au réveil', emoji: '🌅', categorie: 'Sport', niveau: 1 },
+  { id: 'verre-reveil', titre: 'Un grand verre d\'eau dès le réveil', emoji: '🥛', categorie: 'Santé', niveau: 1 },
+  { id: 'marche-repas', titre: '10 min de marche après un repas', emoji: '🚶‍♂️', categorie: 'Santé', niveau: 1 },
+  { id: 'posture', titre: 'Te lever et bouger à chaque heure de travail', emoji: '🧍', categorie: 'Santé', niveau: 1 },
+  { id: 'fruits', titre: '2 fruits dans la journée', emoji: '🍎', categorie: 'Nutrition', niveau: 1 },
+  { id: 'repas-lent', titre: 'Un repas sans écran, en prenant ton temps', emoji: '🍽️', categorie: 'Nutrition', niveau: 1 },
+  // Tête : apprendre, réfléchir, les autres
+  { id: 'brainteaser', titre: 'Résoudre un brainteaser d\'entretien quant', emoji: '🧩', categorie: 'Carrière', niveau: 2 },
+  { id: 'calcul', titre: '10 min de calcul mental ou de probas', emoji: '🔢', categorie: 'Carrière', niveau: 1 },
+  { id: 'mots-anglais', titre: 'Apprendre 10 expressions en anglais, et en placer une', emoji: '🗽', categorie: 'Carrière', niveau: 1 },
+  { id: 'feynman', titre: 'Expliquer à voix haute ce que tu as appris aujourd\'hui', emoji: '🎓', categorie: 'Esprit', niveau: 1 },
+  { id: 'journal-soir', titre: '3 lignes de journal ce soir : bien, à revoir, demain', emoji: '✍️', categorie: 'Esprit', niveau: 1 },
+  { id: 'idee', titre: 'Noter une idée (projet, business, contenu)', emoji: '💡', categorie: 'Perso', niveau: 1 },
+  { id: 'repousse', titre: 'Faire en premier la tâche que tu repousses', emoji: '🐸', categorie: 'Perso', niveau: 2 },
+  { id: 'depenses', titre: 'Noter toutes tes dépenses du jour', emoji: '🧾', categorie: 'Finances', niveau: 1 },
+  { id: 'notifs', titre: '2 h de travail, notifications coupées', emoji: '🔕', categorie: 'Mental', niveau: 2 },
+  { id: 'pause-ecran', titre: '15 min de vraie pause sans écran l\'après-midi', emoji: '🍃', categorie: 'Mental', detail: 'idéal les jours de stress', niveau: 1 },
+  { id: 'zero-plainte', titre: 'Zéro plainte de toute la journée', emoji: '🤐', categorie: 'Mental', niveau: 3 },
+  { id: 'service', titre: 'Rendre un service sans qu\'on te le demande', emoji: '🤲', categorie: 'Social', niveau: 1 },
+  { id: 'ecoute', titre: 'Une conversation où tu écoutes plus que tu ne parles', emoji: '👂', categorie: 'Social', niveau: 2 },
 ]
 
 // --- Missions de la roulette du matin (en plus de celles du dessus, rangées par difficulté)

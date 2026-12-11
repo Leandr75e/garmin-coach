@@ -15,7 +15,7 @@
 import { aujourdhui, decaler, lundi } from './dates.js'
 import type { Donnees, ObjectifVie, SuiviVie } from './types.js'
 import { ligneSuivi, nbUsages, parDonnees } from './memo.js'
-import { AUTO, DEBUT, DEBUT_HEBDO_PROFIL, DEBUT_PROFIL, DEBUT_SAISON_V2, HEBDO, HEBDO_FIXE, HEBDO_PROFIL, MISSION_OBJECTIFS, MISSION_TODO, MOIS_PROJETS, NIVEAUX, QUOTIDIEN, QUOTIDIEN_FIXE, QUOTIDIEN_PROFIL, QUOTIDIEN_ROULETTE, SAISON_PROJETS, SAISON_PROJETS_V2, niveauDe, parMontre, type Mission, type MissionHebdo, type Niveau, type Projet } from './missions.js'
+import { AUTO, DEBUT, DEBUT_HEBDO_PROFIL, DEBUT_PROFIL, DEBUT_SAISON_V2, HEBDO, HEBDO_FIXE, HEBDO_PROFIL, MISSION_OBJECTIFS, MISSION_TODO, MOIS_PROJETS, NIVEAUX, QUOTIDIEN, QUOTIDIEN_FIXE, QUOTIDIEN_PROFIL, QUOTIDIEN_ROULETTE, QUOTIDIEN_V3, DEBUT_VARIETE, SAISON_PROJETS, SAISON_PROJETS_V2, niveauDe, parMontre, type Mission, type MissionHebdo, type Niveau, type Projet } from './missions.js'
 
 export * from './missions.js'
 
@@ -45,8 +45,17 @@ export const finSaison = (j: string) => { const m = Math.floor((+j.slice(5, 7) -
 export const DEBUT_4_MISSIONS = '2026-12-03'
 export const DEBUT_ROULETTE = '2026-12-09'
 export const MISSION_ROULETTE: Mission = { id: 'roulette', titre: 'Tourner la roulette et choisir ta mission', emoji: '🎰', categorie: 'Perso', auto: 'roulette', detail: 'ouvre l\'app pour la lancer' }
-const tiresDuJour = (j: string) => tirage([...QUOTIDIEN, ...QUOTIDIEN_PROFIL], indexJour(j), 2, 43)
-const POOL_ROULETTE = [...QUOTIDIEN, ...QUOTIDIEN_PROFIL, ...QUOTIDIEN_ROULETTE].filter((m) => !m.auto)
+// Depuis le 12 décembre 2026 : 1 mission « corps » + 1 mission « tête », chacune faisant le tour de sa liste
+const CORPS = ['Sport', 'Santé', 'Sommeil', 'Nutrition']
+const POOL_V3 = [...QUOTIDIEN, ...QUOTIDIEN_PROFIL, ...QUOTIDIEN_V3]
+const POOL_CORPS = POOL_V3.filter((m) => CORPS.includes(m.categorie)), POOL_TETE = POOL_V3.filter((m) => !CORPS.includes(m.categorie))
+const tiresDuJour = (j: string) => j >= DEBUT_VARIETE
+  ? [...tirage(POOL_CORPS, indexJour(j), 1, 47), ...tirage(POOL_TETE, indexJour(j), 1, 53)]
+  : tirage([...QUOTIDIEN, ...QUOTIDIEN_PROFIL], indexJour(j), 2, 43)
+const ROULETTE_V2 = [...QUOTIDIEN, ...QUOTIDIEN_PROFIL, ...QUOTIDIEN_ROULETTE].filter((m) => !m.auto)
+const ROULETTE_V3 = [...ROULETTE_V2, ...QUOTIDIEN_V3.filter((m) => !m.auto)]
+/** Les missions que la roulette peut proposer ce jour-là */
+const poolRoulette = (j: string) => (j >= DEBUT_VARIETE ? ROULETTE_V3 : ROULETTE_V2)
 // --- Pouvoirs et talents (achetés ou gagnés dans l'Arsenal, voir lib/arsenal.ts) : ce qu'ils changent aux missions.
 // Un pouvoir utilisé = une ligne pv_<jour>_<pouvoir>_<n> ; un talent = une ligne talent_<id> (valeur = rang).
 export const idPouvoir = (j: string, p: string, k: number) => `pv_${j}_${p}_${k}`
@@ -79,7 +88,7 @@ export function optionsRoulette(j: string, d?: Donnees): Mission[] {
     let x = hasard() * total, n = 1
     while (n < 4 && x >= chances[n - 1]) { x -= chances[n - 1]; n++ }
     // Dans sa rareté, chaque carte fait le tour de la liste avant de répéter une mission
-    const pool = POOL_ROULETTE.filter((m) => niveauDe(m) === n)
+    const pool = poolRoulette(j).filter((m) => niveauDe(m) === n)
     const l = melanger(pool, Math.floor(idx / pool.length) * 7919 + 61 + n)
     const depart = idx + c * 5 + relances * 3
     const m = Array.from({ length: l.length }, (_, k) => l[(depart + k) % l.length]).find((y) => !pris.has(y.id)) ?? l[depart % l.length]
@@ -104,9 +113,9 @@ export const missionsDeLaSemaine = (l: string): MissionHebdo[] =>
     ? [MISSION_OBJECTIFS, ...tirage(HEBDO_PROFIL, Math.floor(indexJour(l) / 7), 1, 31), ...tirage(HEBDO, Math.floor(indexJour(l) / 7), 1, 37)]
     : tirage(HEBDO, Math.floor(indexJour(l) / 7), 3, 23))]
 /** Toutes les missions qui peuvent tomber (pour retrouver une mission par son id) */
-export const TOUTES_MISSIONS: Mission[] = [...QUOTIDIEN_FIXE, MISSION_TODO, MISSION_ROULETTE, ...QUOTIDIEN, ...QUOTIDIEN_PROFIL, ...QUOTIDIEN_ROULETTE]
+export const TOUTES_MISSIONS: Mission[] = [...QUOTIDIEN_FIXE, MISSION_TODO, MISSION_ROULETTE, ...QUOTIDIEN, ...QUOTIDIEN_PROFIL, ...QUOTIDIEN_ROULETTE, ...QUOTIDIEN_V3]
 /** Une mission qu'on peut cocher ce jour-là (y compris toutes celles que la roulette peut donner, relances comprises) */
-export const missionCochable = (j: string, id: string) => [...missionsDuJour(j), ...(j >= DEBUT_ROULETTE ? POOL_ROULETTE : [])].find((m) => m.id === id && !m.auto)
+export const missionCochable = (j: string, id: string) => [...missionsDuJour(j), ...(j >= DEBUT_ROULETTE ? poolRoulette(j) : [])].find((m) => m.id === id && !m.auto)
 export const defiDuMois = (j: string): Projet => tirage(MOIS_PROJETS, +j.slice(0, 4) * 12 + +j.slice(5, 7), 1, 37)[0]
 export const queteDeSaison = (j: string): Projet => clePeriodeSaison(j) >= DEBUT_SAISON_V2
   ? tirage(SAISON_PROJETS_V2, +j.slice(0, 4) * 4 + Math.floor((+j.slice(5, 7) - 1) / 3), 1, 59)[0]
