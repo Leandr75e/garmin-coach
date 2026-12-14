@@ -6,10 +6,11 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { decaler } from '../src/lib/dates'
 import type { Donnees } from '../src/lib/types'
-import { DEBUT_VARIETE, missionCochable, missionsDuJour, MONTRE, optionsRoulette, QUOTIDIEN_V3, TOUTES_MISSIONS } from '../src/lib/vie'
+import { DEBUT_SANS_ROUTINE, DEBUT_VARIETE, missionCochable, missionsDuJour, MONTRE, optionsRoulette, QUOTIDIEN_V3, TOUTES_MISSIONS } from '../src/lib/vie'
 
 const CORPS = ['Sport', 'Santé', 'Sommeil', 'Nutrition']
-const tires = (j: string) => missionsDuJour(j).slice(3, 5)   // après QCM, plan, to-do ; avant la roulette
+// Les missions tirées au sort : entre les fixes (QCM, plan, to-do, puis le plan seul) et la roulette
+const tires = (j: string) => missionsDuJour(j).slice(j >= DEBUT_SANS_ROUTINE ? 1 : 3, 5)
 
 test("les tirages d'avant la variété ne bougent pas (les missions cochées gardent leur sens)", () => {
   // Relevé avant le changement : modifier les listes ne doit jamais réécrire le passé
@@ -18,12 +19,24 @@ test("les tirages d'avant la variété ne bougent pas (les missions cochées gar
   assert.deepEqual(optionsRoulette('2026-12-02').map((m) => m.id), ['puzzles', 'etirements', 'sucre'])
 })
 
-test('depuis le 12 décembre : chaque jour 6 missions, dont 1 « corps » et 1 « tête »', () => {
-  for (let j = DEBUT_VARIETE, k = 0; k < 120; j = decaler(j, 1), k++) {
-    const ms = missionsDuJour(j), [a, b] = tires(j)
+test('du 12 au 14 décembre : 1 « corps » et 1 « tête » ; ces jours-là ne bougent plus', () => {
+  assert.deepEqual(missionsDuJour('2026-12-14').map((m) => m.id), ['qcm', 'plan', 'todo', 'poignets', 'repousse', 'roulette'])
+  for (let j = DEBUT_VARIETE; j < DEBUT_SANS_ROUTINE; j = decaler(j, 1)) {
+    const [a, b] = tires(j)
+    assert.ok(CORPS.includes(a.categorie) && !CORPS.includes(b.categorie), j)
+  }
+})
+
+test('depuis le 15 décembre : plus de QCM ni de to-do, 6 missions dont 2 « corps » et 2 « tête »', () => {
+  for (let j = DEBUT_SANS_ROUTINE, k = 0; k < 120; j = decaler(j, 1), k++) {
+    const ms = missionsDuJour(j), t = tires(j)
     assert.equal(ms.length, 6, j)
-    assert.ok(CORPS.includes(a.categorie), `${j} : ${a.id} devrait être « corps »`)
-    assert.ok(!CORPS.includes(b.categorie), `${j} : ${b.id} devrait être « tête »`)
+    assert.equal(new Set(ms.map((m) => m.id)).size, 6, `${j} : mission en double`)
+    assert.ok(!ms.some((m) => m.id === 'qcm' || m.id === 'todo'), j)
+    assert.deepEqual(t.map((m) => CORPS.includes(m.categorie)), [true, true, false, false], j)
+    // Une mission ne revient pas avant 4 jours (même au changement de cycle)
+    const avant = [1, 2, 3].flatMap((n) => tires(decaler(j, -n)).map((m) => m.id))
+    if (decaler(j, -3) >= DEBUT_SANS_ROUTINE) assert.ok(!t.some((m) => avant.includes(m.id)), `${j} : mission déjà tombée ces 3 derniers jours`)
   }
 })
 

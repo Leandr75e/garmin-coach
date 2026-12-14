@@ -1,11 +1,12 @@
 /**
  * La partie "Vie" : c'est l'APP qui choisit tes missions, tu ne choisis pas.
- *  - 6 missions par jour (2 fixes + 4 qui tournent ; 3 avant le 3 décembre 2026), renouvelées à minuit
+ *  - 6 missions par jour, renouvelées à minuit. Depuis le 15 décembre 2026 : le plan d'entraînement,
+ *    2 missions « corps », 2 missions « tête » et la roulette (avant : QCM, plan et to-do étaient fixes)
  *  - 4 missions par semaine (lundi → dimanche)
  *  - 1 défi du mois (4 étapes)
  *  - 1 quête de la saison (3 mois, 6 étapes)
  * Depuis le 9 décembre 2026, tout est relié à TA to-do et à TES objectifs (voir lib/todo.ts) :
- *  - une mission du jour fixe « cocher une tâche de ta to-do »
+ *  - une mission du jour fixe « cocher une tâche de ta to-do » (jusqu'au 14 décembre 2026)
  *  - une mission de la semaine fixe « avancer sur tes objectifs » (tâches liées + étapes)
  *  - moyen et long terme = le défi/la quête générés + tes propres objectifs (ou des idées adoptées)
  * Les tirages sont fixes pour une date donnée (même résultat sur tous tes appareils)
@@ -34,6 +35,24 @@ function tirage<T>(liste: T[], index: number, combien: number, sel: number): T[]
   const cycle = Math.floor(index / parCycle), pos = index % parCycle
   return melanger(liste, cycle * 7919 + sel).slice(pos * combien, pos * combien + combien)
 }
+/** Comme tirage, mais sans reprendre au changement de cycle une mission tombée les 3 derniers jours :
+ *  celles-là sont échangées avec des missions du milieu du cycle (pareil pour tout le cycle, chaque mission y tombe une fois) */
+function tirageSuivi<T>(liste: T[], index: number, combien: number, sel: number, ecart = 3): T[] {
+  const parCycle = Math.floor(liste.length / combien)
+  const cycle = Math.floor(index / parCycle), pos = index % parCycle
+  const l = melanger(liste, cycle * 7919 + sel)
+  if (cycle > 0) {
+    const recentes = new Set(melanger(liste, (cycle - 1) * 7919 + sel).slice((parCycle - ecart) * combien, parCycle * combien))
+    let k = ecart * combien
+    for (let i = 0; i < ecart * combien; i++) {
+      if (!recentes.has(l[i])) continue
+      while (recentes.has(l[k])) k++
+      ;[l[i], l[k]] = [l[k], l[i]]
+      k++
+    }
+  }
+  return l.slice(pos * combien, pos * combien + combien)
+}
 const indexJour = (j: string) => Math.round(new Date(j + 'T12:00').getTime() / 86400000)
 export const clePeriodeMois = (j: string) => j.slice(0, 7)
 export const clePeriodeSaison = (j: string) => `${j.slice(0, 4)}-T${Math.floor((+j.slice(5, 7) - 1) / 3) + 1}`
@@ -44,12 +63,18 @@ export const finSaison = (j: string) => { const m = Math.floor((+j.slice(5, 7) -
 // d'origine (sinon tes missions cochées dans le passé changeraient, et tes XP avec).
 export const DEBUT_4_MISSIONS = '2026-12-03'
 export const DEBUT_ROULETTE = '2026-12-09'
+const MISSION_PLAN = QUOTIDIEN_FIXE.find((m) => m.id === 'plan')!
 export const MISSION_ROULETTE: Mission = { id: 'roulette', titre: 'Tourner la roulette et choisir ta mission', emoji: '🎰', categorie: 'Perso', auto: 'roulette', detail: 'ouvre l\'app pour la lancer' }
 // Depuis le 12 décembre 2026 : 1 mission « corps » + 1 mission « tête », chacune faisant le tour de sa liste
 const CORPS = ['Sport', 'Santé', 'Sommeil', 'Nutrition']
 const POOL_V3 = [...QUOTIDIEN, ...QUOTIDIEN_PROFIL, ...QUOTIDIEN_V3]
 const POOL_CORPS = POOL_V3.filter((m) => CORPS.includes(m.categorie)), POOL_TETE = POOL_V3.filter((m) => !CORPS.includes(m.categorie))
-const tiresDuJour = (j: string) => j >= DEBUT_VARIETE
+// Depuis le 15 décembre 2026 : plus de missions « remplir le QCM » ni « cocher une tâche de ta to-do »
+// (tu les fais de toute façon). À la place, 2 « corps » + 2 « tête » : toujours 6 missions par jour.
+export const DEBUT_SANS_ROUTINE = '2026-12-15'
+const tiresDuJour = (j: string) => j >= DEBUT_SANS_ROUTINE
+  ? [...tirageSuivi(POOL_CORPS, indexJour(j), 2, 59), ...tirageSuivi(POOL_TETE, indexJour(j), 2, 67)]
+  : j >= DEBUT_VARIETE
   ? [...tirage(POOL_CORPS, indexJour(j), 1, 47), ...tirage(POOL_TETE, indexJour(j), 1, 53)]
   : tirage([...QUOTIDIEN, ...QUOTIDIEN_PROFIL], indexJour(j), 2, 43)
 const ROULETTE_V2 = [...QUOTIDIEN, ...QUOTIDIEN_PROFIL, ...QUOTIDIEN_ROULETTE].filter((m) => !m.auto)
@@ -105,7 +130,8 @@ export function choixRoulette(d: Donnees, j: string): Mission | null {
 }
 /** Les missions du jour. Sans tes données (d), la mission de la roulette reste « à tourner » */
 export const missionsDuJour = (j: string, d?: Donnees): Mission[] =>
-  j >= DEBUT_ROULETTE ? [...QUOTIDIEN_FIXE, MISSION_TODO, ...tiresDuJour(j), (d && choixRoulette(d, j)) || MISSION_ROULETTE]
+  j >= DEBUT_SANS_ROUTINE ? [MISSION_PLAN, ...tiresDuJour(j), (d && choixRoulette(d, j)) || MISSION_ROULETTE]
+  : j >= DEBUT_ROULETTE ? [...QUOTIDIEN_FIXE, MISSION_TODO, ...tiresDuJour(j), (d && choixRoulette(d, j)) || MISSION_ROULETTE]
   : [...QUOTIDIEN_FIXE, ...(j >= DEBUT_PROFIL ? tirage([...QUOTIDIEN, ...QUOTIDIEN_PROFIL], indexJour(j), 4, 17)
     : j >= DEBUT_4_MISSIONS ? tirage(QUOTIDIEN, indexJour(j), 4, 13) : tirage(QUOTIDIEN, indexJour(j), 3, 11))]
 export const missionsDeLaSemaine = (l: string): MissionHebdo[] =>

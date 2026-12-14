@@ -113,7 +113,7 @@ export function MaTodo({ d, actions, compact }: { d: Donnees; actions: ActionsVi
           })}
         </div>
       ))}
-      {!compact && !visibles.length && <p className="small muted" style={{ margin: '12px 0 4px' }}>Rien en attente. Ajoute ce que tu as en tête : chaque tâche cochée rapporte {XP_VIE.tache} XP ({PLAFOND_TACHES} par jour au maximum) et valide ta mission 📋 du jour.</p>}
+      {!compact && !visibles.length && <p className="small muted" style={{ margin: '12px 0 4px' }}>Rien en attente. Ajoute ce que tu as en tête : chaque tâche cochée rapporte {XP_VIE.tache} XP ({PLAFOND_TACHES} par jour au maximum).</p>}
       {!compact && faitesSemaine > 0 && <p className="small muted" style={{ margin: '10px 0 2px' }}>✓ {faitesSemaine} tâche{faitesSemaine > 1 ? 's' : ''} faite{faitesSemaine > 1 ? 's' : ''} cette semaine · +{xpSemaine} XP{payees === 0 ? ' · plafond du jour atteint' : ''}</p>}
       {!compact && <button className="small muted" style={{ marginTop: 10, padding: '4px 0' }} onClick={() => { vibrer(6); setImporter(true) }}>📥 Importer une liste (copiée depuis tes notes)</button>}
       <FicheTache t={ouverte} toutes={toutes} fermer={() => setOuverte(null)} actions={actions} />
