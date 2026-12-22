@@ -95,7 +95,7 @@ export function Qcm({ d, enregistrer }: { d: Donnees; enregistrer: (j: Journal) 
     minuteur.current = setTimeout(() => aller(page + 1), 280)
   }
 
-  const MATIN = '🌅 Ce matin', HIER = '🌙 Hier'
+  const MATIN = 'Ce matin', HIER = 'Hier'
   const pages: Page[] = [
     { moment: MATIN, titre: 'Ton énergie ?', contenu: <Echelle valeur={q.energie ?? 3} emojis={ENERGIE} noms={NOMS_ENERGIE} choisir={(v) => repondre({ energie: v })} /> },
     { moment: MATIN, titre: 'Ton moral ?', contenu: <Echelle valeur={q.moral ?? 3} emojis={MORAL} noms={NOMS_MORAL} choisir={(v) => repondre({ moral: v })} /> },
@@ -115,8 +115,8 @@ export function Qcm({ d, enregistrer }: { d: Donnees; enregistrer: (j: Journal) 
     { moment: MATIN, titre: 'Malade ou à jeun ?', aide: "Ni l'un ni l'autre ? Passe à la suite.", contenu: (
       <>
         <div className="chips">
-          <button className={`chip ${q.malade ? 'on' : ''}`} onClick={() => maj({ malade: q.malade ? 0 : 1 })}>🤒 Je me sens malade</button>
-          <button className={`chip ${aJeun ? 'on' : ''}`} onClick={() => { setAJeun(!aJeun); if (!aJeun && !q.jeune_heures) maj({ jeune_heures: 14 }) }}>⏳ Je suis en plein jeûne</button>
+          <button className={`chip ${q.malade ? 'on' : ''}`} onClick={() => maj({ malade: q.malade ? 0 : 1 })}>Je me sens malade</button>
+          <button className={`chip ${aJeun ? 'on' : ''}`} onClick={() => { setAJeun(!aJeun); if (!aJeun && !q.jeune_heures) maj({ jeune_heures: 14 }) }}>Je suis en plein jeûne</button>
         </div>
         {aJeun && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
@@ -152,7 +152,7 @@ export function Qcm({ d, enregistrer }: { d: Donnees; enregistrer: (j: Journal) 
           ))}
         </div>
         <div className="row" style={{ marginTop: 18 }}>
-          <span>🍸 Verres d'alcool</span>
+          <span>Verres d'alcool</span>
           <Compteur valeur={q.alcool_verres ?? 0} max={30} changer={(v) => maj({ alcool_verres: v })} />
         </div>
       </>
@@ -160,7 +160,7 @@ export function Qcm({ d, enregistrer }: { d: Donnees; enregistrer: (j: Journal) 
     { moment: HIER, titre: 'Pour finir', contenu: (
       <>
         <div className="row">
-          <span>⏳ Heures de jeûne hier</span>
+          <span>Heures de jeûne hier</span>
           <Compteur valeur={q.jeune_hier ?? 0} max={48} changer={(v) => maj({ jeune_hier: v })} />
         </div>
         <input className="field" style={{ marginTop: 18 }} placeholder="Note libre (facultatif)"
@@ -188,7 +188,7 @@ export function Qcm({ d, enregistrer }: { d: Donnees; enregistrer: (j: Journal) 
           <motion.div key={page} custom={sens} initial="entre" animate="ici" exit="sort"
             variants={{ entre: (s: number) => ({ opacity: 0, x: 40 * s }), ici: { opacity: 1, x: 0 }, sort: (s: number) => ({ opacity: 0, x: -40 * s }) }}
             transition={{ duration: 0.16, ease: 'easeOut' }}>
-            <h3 style={{ fontSize: 25, margin: '20px 2px 4px' }}>{titre}</h3>
+            <h3 style={{ fontSize: 27, fontWeight: 250, letterSpacing: '-.02em', margin: '20px 2px 4px' }}>{titre}</h3>
             <p className="small muted" style={{ margin: '0 2px 18px', minHeight: 18 }}>{aide}</p>
             {contenu}
           </motion.div>
@@ -203,7 +203,7 @@ export function Qcm({ d, enregistrer }: { d: Donnees; enregistrer: (j: Journal) 
       </div>
       {existant && !derniere && (
         <button className="small muted" style={{ display: 'block', margin: '14px auto 0' }} disabled={envoi} onClick={valider}>
-          Déjà rempli aujourd'hui · enregistrer mes changements
+          Déjà rempli aujourd'hui : enregistrer mes changements
         </button>
       )}
     </div>

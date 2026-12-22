@@ -9,6 +9,7 @@ import { BarreAnimee } from '../components/Recompenses'
 import { dansCombien, etatObjectif, moisAnnee, OBJECTIFS, predictionMarathon, type EtatObjectif } from '../lib/objectifs'
 import type { Donnees, Progression } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
+import { Glyphe, Monture } from '../components/Glyphe'
 import { NIVEAU_REEL, NOTE_RECALAGE } from '../lib/recalage'
 import { EXERCICES } from '../components/Perfs'
 
@@ -80,7 +81,7 @@ function Chemin({ e }: { e: EtatObjectif }) {
               <div style={{ position: 'absolute', inset: 0, borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 15, fontWeight: 600,
                 background: p.atteint ? coul : courant ? 'var(--card-2)' : 'var(--card)', color: p.atteint ? '#03140d' : 'var(--muted)',
                 border: `2px solid ${p.atteint || courant ? coul : 'var(--line)'}`, boxShadow: p.atteint ? `0 0 14px ${coul}66` : 'none' }}>
-                {p.atteint ? '✓' : final ? '🏆' : courant ? i + 1 : '🔒'}
+                {p.atteint ? '✓' : final ? <Glyphe nom="trophee" taille={14} /> : i + 1}
               </div>
             </div>
             <div style={{ flex: 1, minWidth: 0, paddingTop: 4, opacity: !p.atteint && !courant ? 0.5 : 1 }}>
@@ -89,7 +90,7 @@ function Chemin({ e }: { e: EtatObjectif }) {
                 <span className="small muted">{p.atteint ? (p.le ? `le ${dateCourte(p.le)}` : 'acquis') : `${nb(p.actuel, p.palier.unite === 'km' ? 1 : 0)} / ${nb(p.palier.seuil, p.palier.unite === 'km' ? 1 : 0)} ${p.palier.unite}`}</span>
               </div>
               {courant && <div style={{ marginTop: 8 }}><BarreAnimee part={p.part} couleur={coul} delai={0.4} /></div>}
-              {courant && e.etaCourant && <div className="small muted" style={{ marginTop: 6 }}>⏳ estimé dans {dansCombien(e.etaCourant)}</div>}
+              {courant && e.etaCourant && <div className="small muted" style={{ marginTop: 6 }}>Estimé dans {dansCombien(e.etaCourant)}</div>}
             </div>
           </motion.div>
         )
@@ -129,7 +130,7 @@ function PointDeDepart({ enregistrer }: { enregistrer: (p: Progression[]) => Pro
   const [envoi, setEnvoi] = useState(false)
   return (
     <motion.div className="card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} style={{ borderColor: '#4d4214', marginTop: 12 }}>
-      <strong>📍 Ton point de départ</strong>
+      <strong>Ton point de départ</strong>
       <p className="small muted" style={{ margin: '4px 0 12px' }}>Indique ton niveau actuel (meilleur temps propre) pour lancer tes objectifs. J'ai pré-rempli avec ce que tu m'as dit.</p>
       {Object.keys(v).map((k) => (
         <div key={k} className="row" style={{ padding: '6px 0' }}>
@@ -146,7 +147,7 @@ function PointDeDepart({ enregistrer }: { enregistrer: (p: Progression[]) => Pro
         try {
           await enregistrer(Object.entries(v).filter(([, x]) => x > 0).map(([exercice, valeur]) => ({ jour: aujourdhui(), exercice, valeur, unite: 's', note: 'point de départ' })))
         } finally { setEnvoi(false) }
-      }}>{envoi ? 'Enregistrement…' : 'Lancer mes objectifs 🚀'}</button>
+      }}>{envoi ? 'Enregistrement…' : 'Lancer mes objectifs'}</button>
     </motion.div>
   )
 }
@@ -158,7 +159,7 @@ function Recalage({ d, enregistrer, fermer }: { d: Donnees; enregistrer: (p: Pro
   const actuel = (ex: string) => Math.max(0, ...d.progression.filter((p) => p.exercice === ex).map((p) => p.valeur))
   return (
     <motion.div className="card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} style={{ borderColor: '#5aa9f055', marginTop: 12 }}>
-      <strong>🎯 Recaler mon niveau</strong>
+      <strong>Recaler mon niveau</strong>
       <p className="small muted" style={{ margin: '4px 0 12px' }}>
         Ton carnet repart de ton vrai niveau d'aujourd'hui : chaque progrès comptera comme un record dès qu'il arrive, au lieu de rattraper un départ trop haut.
         Rien n'est effacé (l'historique reste dans ta base). Pré-rempli avec ce que tu m'as dit.
@@ -185,7 +186,7 @@ function Recalage({ d, enregistrer, fermer }: { d: Donnees; enregistrer: (p: Pro
               .map(([exercice, valeur]) => ({ jour: aujourdhui(), exercice, valeur, unite: EXERCICES[exercice] ?? 's', note: NOTE_RECALAGE })))
             fermer()
           } finally { setEnvoi(false) }
-        }}>{envoi ? 'Enregistrement…' : 'Repartir de là ✓'}</button>
+        }}>{envoi ? 'Enregistrement…' : 'Repartir de là'}</button>
         <button className="btn ghost" style={{ flex: 1 }} onClick={fermer}>Plus tard</button>
       </div>
     </motion.div>
@@ -235,7 +236,7 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
 
   return (
     <div>
-      <AnimatePresence>{fete && <><Confettis /><motion.div className="toast" style={{ zIndex: 71, bottom: 'calc(env(safe-area-inset-bottom) + 146px)' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>🏆 {fete}</motion.div></>}</AnimatePresence>
+      <AnimatePresence>{fete && <><Confettis /><motion.div className="toast" style={{ zIndex: 71, bottom: 'calc(env(safe-area-inset-bottom) + 146px)' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{fete}</motion.div></>}</AnimatePresence>
       {sansDepart && <PointDeDepart enregistrer={enregistrerPlusieurs} />}
       {voirRecalage && <Recalage d={d} enregistrer={enregistrerPlusieurs} fermer={() => setRecalage(false)} />}
 
@@ -245,9 +246,9 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
         {etats.map((x, i) => (
           <motion.button key={x.objectif.id} whileTap={{ scale: 0.95 }} onClick={() => { vibrer(); setChoix(i) }}
             style={{ padding: '12px 6px 10px', borderRadius: 18, textAlign: 'center', background: choix === i ? `color-mix(in srgb, ${x.objectif.couleur} 14%, var(--card))` : 'var(--card)',
-              border: `1.5px solid ${choix === i ? x.objectif.couleur : 'var(--line)'}` }}>
-            <div style={{ fontSize: 24 }}>{x.objectif.emoji}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, margin: '4px 0 6px', lineHeight: 1.2 }}>{x.objectif.nom}</div>
+              border: `1px solid ${choix === i ? `color-mix(in srgb, ${x.objectif.couleur} 60%, transparent)` : 'var(--line)'}` }}>
+            <Monture couleur={x.objectif.couleur} taille={46}>{x.objectif.emoji}</Monture>
+            <div style={{ fontSize: 12.5, fontWeight: 500, margin: '6px 0 7px', lineHeight: 1.2 }}>{x.objectif.nom}</div>
             <BarreAnimee part={x.progression} couleur={x.objectif.couleur} hauteur={5} />
             <div className="small muted" style={{ marginTop: 4 }}>{Math.round(x.progression * 100)} %</div>
           </motion.button>
@@ -258,22 +259,22 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
         <motion.div key={o.id} className="card" style={{ marginTop: 10, background: `linear-gradient(170deg, color-mix(in srgb, ${o.couleur} 10%, var(--card)), var(--card) 55%)` }}
           initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
           <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-            <Anneau valeur={Math.round(e.progression * 100)} couleur={o.couleur} taille={104} titre="OBJECTIF" />
+            <Anneau valeur={Math.round(e.progression * 100)} couleur={o.couleur} taille={104} titre="Objectif" />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 22, fontWeight: 250 }}>{o.emoji} {o.nom}</div>
+              <div style={{ fontSize: 22, fontWeight: 250 }}>{o.nom}</div>
               <div className="small muted">{e.atteints}/{e.paliers.length} paliers franchis</div>
               {e.eta ? (
                 <div style={{ marginTop: 8 }}>
-                  <div className="small">🎯 Estimé <strong>vers {moisAnnee(e.eta)}</strong></div>
+                  <div className="small">Estimé <strong>vers {moisAnnee(e.eta)}</strong></div>
                   <div className="small muted">dans {dansCombien(e.eta)} · {e.fiable ? 'd\'après ta progression' : 'estimation indicative'}</div>
                 </div>
-              ) : <div className="small" style={{ marginTop: 8, color: o.couleur, fontWeight: 600 }}>🏆 Objectif atteint !</div>}
+              ) : <div className="small" style={{ marginTop: 8, color: o.couleur, fontWeight: 600 }}>Objectif atteint !</div>}
             </div>
           </div>
 
           {prediction && (
             <div className="advice" style={{ marginTop: 14, padding: 12 }}>
-              <span className="icon">⏱️</span>
+              <Glyphe nom="sablier" couleur={o.couleur} taille={20} />
               <span className="small">Temps marathon estimé aujourd'hui : <strong>{Math.floor(prediction.minutes / 60)}h{String(Math.round(prediction.minutes % 60)).padStart(2, '0')}</strong> (d'après tes {prediction.depuis}).</span>
             </div>
           )}
@@ -286,8 +287,8 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
 
           <div className="section-title" style={{ marginTop: 18 }}>Le chemin</div>
           <Chemin e={e} />
-          <p className="small muted" style={{ marginBottom: 0, marginTop: 16 }}>💡 {o.conseil}</p>
-          {o.id === 'marathon' && <p className="small muted" style={{ marginBottom: 0 }}>🧭 Pendant ton cycle Full Planche, garde tes sorties autour de 10-12 km : l'estimation repart dès que tu allonges.</p>}
+          <p className="small muted" style={{ marginBottom: 0, marginTop: 16 }}>{o.conseil}</p>
+          {o.id === 'marathon' && <p className="small muted" style={{ marginBottom: 0 }}>Pendant ton cycle Full Planche, garde tes sorties autour de 10-12 km : l'estimation repart dès que tu allonges.</p>}
         </motion.div>
       </AnimatePresence>
 
@@ -299,7 +300,7 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
           return (
             <div key={q.nom} style={{ padding: '8px 0', borderTop: i ? '1px solid var(--line)' : 'none' }}>
               <div className="row small" style={{ marginBottom: 6 }}>
-                <span style={{ fontWeight: 600 }}>{ok ? '✅' : q.emoji} {q.nom}</span>
+                <span style={{ fontWeight: 500 }}>{ok && <><Glyphe nom="coche" couleur="var(--green)" taille={15} trait={2.4} /> </>}{q.nom}</span>
                 <span className={ok ? 'good' : 'muted'}>{Math.min(q.fait, q.but)}/{q.but} · +{q.xp} XP</span>
               </div>
               <BarreAnimee part={q.fait / q.but} couleur={ok ? '#3ddc97' : '#9888f0'} hauteur={6} delai={0.1 * i} />
@@ -312,7 +313,7 @@ export function Progres({ d, enregistrer }: { d: Donnees; enregistrer: (p: Progr
       <Perfs d={d} enregistrer={enregistrerSeanceCarnet} />
       {!voirRecalage && !sansDepart && (
         <button className="btn ghost" style={{ marginTop: 16 }} onClick={() => { vibrer(6); setRecalage(true); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
-          🎯 Recaler mon niveau{dejaRecale ? ' (à nouveau)' : ''}
+          Recaler mon niveau{dejaRecale ? ' (à nouveau)' : ''}
         </button>
       )}
     </div>

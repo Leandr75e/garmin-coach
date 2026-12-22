@@ -1,6 +1,6 @@
 /**
  * 📆 Le récap du mois : ton mois résumé en quelques écrans (comme le Wrapped de la semaine, en plus large),
- * avec l'évolution de ta fiche de personnage et un objectif pour le mois suivant.
+ * avec l'évolution de ta pierre et un objectif pour le mois suivant.
  */
 import { caracteristiques, objectifsRadar, rangGlobal, type Carac, type ObjectifRadar } from './caracteristiques'
 import { aujourdhui, decaler } from './dates'
@@ -99,7 +99,7 @@ function titreDuMois(c: ReturnType<typeof chiffres>, progresIndice: number): Rec
     [c.records.length * 2, { emoji: '🏆', nom: 'Le mois des records', phrase: `${c.records.length} record${c.records.length > 1 ? 's' : ''} sur le mois. Ta courbe ne regarde que vers le haut.` }],
     [c.km >= 60 ? c.km / 8 : 0, { emoji: '🛣️', nom: 'Le mois du bitume', phrase: `${Math.round(c.km)} km avalés. Tes chaussures ont mérité des vacances.` }],
     [c.parfaites >= 10 ? c.parfaites / 1.5 : 0, { emoji: '✨', nom: 'Le mois parfait', phrase: `${c.parfaites} journées parfaites. La discipline, c'est toi.` }],
-    [progresIndice >= 5 ? progresIndice : 0, { emoji: '📈', nom: 'Le mois de la montée', phrase: `+${progresIndice} d'indice sur ta fiche. Tu n'es plus le même qu'il y a un mois.` }],
+    [progresIndice >= 5 ? progresIndice : 0, { emoji: '📈', nom: 'Le mois de la montée', phrase: `+${progresIndice} points pour ta pierre. Tu n'es plus le même qu'il y a un mois.` }],
     [(c.recupMoy ?? 0) >= 65 ? 6 : 0, { emoji: '💚', nom: 'Le mois serein', phrase: 'Récup au vert, corps reposé : la base de tout le reste.' }],
   ]
   const t = candidats.sort((a, b) => b[0] - a[0])[0]

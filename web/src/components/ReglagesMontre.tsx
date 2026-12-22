@@ -49,8 +49,8 @@ export function ReglagesMontre() {
   return (
     <div className="card">
       <div className="row">
-        <strong>⌚ Ma montre</strong>
-        {!!montres?.length && <span className="badge" style={{ color: 'var(--green)' }}>● {montres.length} associée{montres.length > 1 ? 's' : ''}</span>}
+        <strong>Appli et cadran</strong>
+        {!!montres?.length && <span className="badge" style={{ color: 'var(--green)' }}>{montres.length} associée{montres.length > 1 ? 's' : ''}</span>}
       </div>
       <p className="small muted" style={{ margin: '6px 0 12px' }}>
         L'appli et le cadran Garmin Coach affichent un code à 6 caractères tant qu'ils ne sont pas associés. Tape-le ici.
@@ -65,7 +65,7 @@ export function ReglagesMontre() {
           </div>
           {montres?.map((m) => (
             <div key={m.id} className="row" style={{ padding: '10px 0 0', marginTop: 10, borderTop: '1px solid var(--line)' }}>
-              <span><span style={{ fontWeight: 600 }}>{m.nom === 'Cadran' ? '🕐 Cadran' : '📱 Appli'} Garmin Coach</span><br /><span className="small muted">{ilYa(m.vu)}</span></span>
+              <span><span style={{ fontWeight: 600 }}>{m.nom === 'Cadran' ? 'Cadran' : 'Appli'} Garmin Coach</span><br /><span className="small muted">{ilYa(m.vu)}</span></span>
               <button className="badge" disabled={occupe} onClick={() => retirer(m)}>Retirer</button>
             </div>
           ))}

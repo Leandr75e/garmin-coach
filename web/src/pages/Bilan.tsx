@@ -6,6 +6,7 @@ import { Decouvertes } from '../components/Decouvertes'
 import { Monde } from '../components/Monde'
 import { AnneauxMissions, Calendrier, GraphiquesXp } from '../components/GraphiquesVie'
 import { vibrer } from '../lib/vibrer'
+import { Glyphe, Monture } from '../components/Glyphe'
 import { aujourdhui, dateCourte, decaler, duree, lundi, nb } from '../lib/dates'
 import type { Donnees } from '../lib/types'
 
@@ -57,8 +58,8 @@ export function Bilan({ d, vue, setVue, ouvrirWrapped, ouvrirRecap }: { d: Donne
     return { ex, v, ancien, unite: d.progression.find((p) => p.exercice === ex)!.unite }
   })
 
-  const habitudes = ([['alcool_verres', '🍸 alcool'], ['nuit_blanche', '🌃 nuit blanche'], ['ecran_tard', '📱 écrans'],
-    ['repas_tard', '🍔 repas tard'], ['cafeine_tard', '☕ café tard'], ['malade', '🤒 malade']] as const)
+  const habitudes = ([['alcool_verres', 'alcool'], ['nuit_blanche', 'nuit blanche'], ['ecran_tard', 'écrans'],
+    ['repas_tard', 'repas tard'], ['cafeine_tard', 'café tard'], ['malade', 'malade']] as const)
     .map(([c, n]) => [n, qcm.filter((q) => (q[c] ?? 0) > 0).length] as const).filter(([, k]) => k > 0)
 
   const depuis = decaler(aujourdhui(), -periode)
@@ -72,7 +73,7 @@ export function Bilan({ d, vue, setVue, ouvrirWrapped, ouvrirRecap }: { d: Donne
     <div>
       <h1 className="page-title">Bilan</h1>
       <div className="seg" style={{ display: 'flex', margin: '10px 0 14px' }}>
-        {([['semaine', '📅 Semaine'], ['decouvertes', '🔍 Découvertes'], ['tendances', '📈 Tendances'], ['monde', '🌍 Monde']] as const).map(([v, nom]) => (
+        {([['semaine', 'Semaine'], ['decouvertes', 'Découvertes'], ['tendances', 'Tendances'], ['monde', 'Monde']] as const).map(([v, nom]) => (
           <button key={v} className={vue === v ? 'on' : ''} style={{ flex: 1, padding: '9px 2px', fontSize: 12.5, whiteSpace: 'nowrap' }}
             onClick={() => { vibrer(6); setVue(v); window.scrollTo({ top: 0 }) }}>{nom}</button>
         ))}
@@ -92,21 +93,21 @@ export function Bilan({ d, vue, setVue, ouvrirWrapped, ouvrirRecap }: { d: Donne
       <motion.div key={decalage} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
         {ouvrirWrapped && (
           <motion.button whileTap={{ scale: 0.97 }} onClick={() => { vibrer(); ouvrirWrapped(d1) }}
-            style={{ width: '100%', marginTop: 10, padding: '14px 16px', borderRadius: 18, color: '#fff', fontWeight: 600, fontSize: 15, textAlign: 'left',
-              background: 'linear-gradient(120deg, #e6c17818, #9888f014 60%, transparent), var(--card)', border: '1px solid #e6c17833', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>🎬 Voir cette semaine en Wrapped</span><span>›</span>
+            style={{ width: '100%', marginTop: 10, padding: '12px 16px', borderRadius: 18, color: 'var(--text)', fontWeight: 500, fontSize: 15, textAlign: 'left',
+              background: 'var(--card-fond, var(--card))', border: '1px solid var(--line)', display: 'flex', gap: 13, alignItems: 'center' }}>
+            <Monture nom="film" taille={38} /><span style={{ flex: 1 }}>Voir cette semaine en Wrapped</span><Glyphe nom="chevron" couleur="var(--muted)" />
           </motion.button>
         )}
         {ouvrirRecap && (
           <motion.button whileTap={{ scale: 0.97 }} onClick={() => { vibrer(); ouvrirRecap(moisRecap) }}
-            style={{ width: '100%', marginTop: 8, padding: '14px 16px', borderRadius: 18, color: '#fff', fontWeight: 600, fontSize: 15, textAlign: 'left',
-              background: 'linear-gradient(120deg, #ff7ad914, #f0a35e14 60%, transparent), var(--card)', border: '1px solid #f0a35e33', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>📆 Le récap de {nomMois(moisRecap)}</span><span>›</span>
+            style={{ width: '100%', marginTop: 8, padding: '12px 16px', borderRadius: 18, color: 'var(--text)', fontWeight: 500, fontSize: 15, textAlign: 'left',
+              background: 'var(--card-fond, var(--card))', border: '1px solid var(--line)', display: 'flex', gap: 13, alignItems: 'center' }}>
+            <Monture nom="calendrier" couleur="#f0a35e" taille={38} /><span style={{ flex: 1 }}>Le récap de {nomMois(moisRecap)}</span><Glyphe nom="chevron" couleur="var(--muted)" />
           </motion.button>
         )}
         <div className="section-title">Récupération</div>
         <div className="grid3">
-          <Metrique label="Récup." valeur={nb(moyenne(rec.map((r) => r.score)))} unite="%" delta={ecart(moyenne(rec.map((r) => r.score)), moyenne(recP.map((r) => r.score)))} />
+          <Metrique label="Récup" valeur={nb(moyenne(rec.map((r) => r.score)))} unite="%" delta={ecart(moyenne(rec.map((r) => r.score)), moyenne(recP.map((r) => r.score)))} />
           <Metrique i={1} label="VFC" valeur={nb(moyenne(rec.map((r) => r.vfc_ms)))} unite="ms" delta={ecart(moyenne(rec.map((r) => r.vfc_ms)), moyenne(recP.map((r) => r.vfc_ms)))} />
           <Metrique i={2} label="FC repos" valeur={nb(moyenne(rec.map((r) => r.fc_repos_bpm)))} unite="bpm" delta={ecart(moyenne(rec.map((r) => r.fc_repos_bpm)), moyenne(recP.map((r) => r.fc_repos_bpm)))} />
         </div>
@@ -133,7 +134,7 @@ export function Bilan({ d, vue, setVue, ouvrirWrapped, ouvrirRecap }: { d: Donne
             {records.map((r) => (
               <div key={r.ex} className="row" style={{ padding: '6px 0' }}>
                 <span>{r.ex}</span>
-                <span><strong>{r.v} {r.unite}</strong> {r.ancien == null ? '' : r.v > r.ancien ? '🏆' : <span className="small muted">(record {r.ancien})</span>}</span>
+                <span><strong>{r.v} {r.unite}</strong> {r.ancien == null ? '' : r.v > r.ancien ? <Glyphe nom="trophee" couleur="var(--yellow)" taille={16} /> : <span className="small muted">(record {r.ancien})</span>}</span>
               </div>
             ))}
           </div>

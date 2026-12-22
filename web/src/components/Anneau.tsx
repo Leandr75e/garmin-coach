@@ -13,7 +13,7 @@ export function Anneau({ valeur, max = 100, couleur, taille = 190, epaisseur, ti
   approx?: boolean            // valeur estimée : affiche « ≈ »
   couronne?: [string, string, string] | true   // halo d'éclipse qui tourne derrière (couleurs, ou celles par défaut)
 }) {
-  const ep = epaisseur ?? Math.max(5, taille * 0.05)
+  const ep = epaisseur ?? Math.max(4.5, taille * 0.044)
   const r = (taille - ep) / 2
   const circonference = 2 * Math.PI * r
   const part = valeur == null ? 0 : Math.min(1, Math.max(0, valeur / max))
@@ -49,11 +49,11 @@ export function Anneau({ valeur, max = 100, couleur, taille = 190, epaisseur, ti
           <div style={{ fontSize: taille * 0.26, fontWeight: 200, letterSpacing: '-0.03em', lineHeight: 1 }}>
             {approx && valeur != null && <span style={{ fontSize: taille * 0.12, color: 'var(--muted)', marginRight: 1 }}>≈</span>}
             {valeur != null
-              ? <><Nombre valeur={valeur} decimales={decimales} /><span style={{ fontSize: taille * 0.1, color: 'var(--muted)' }}>{suffixe}</span></>
+              ? <><Nombre valeur={valeur} decimales={decimales} /><span style={{ fontSize: Math.max(10, taille * 0.1), color: 'var(--muted)' }}>{suffixe}</span></>
               : '–'}
           </div>
-          <div style={{ fontSize: Math.max(8.5, taille * 0.055), letterSpacing: '.2em', color: 'var(--muted)', marginTop: taille * 0.04 }}>{titre}</div>
-          {sous && <div style={{ fontSize: Math.max(9, taille * 0.07), color: couleurSous, marginTop: 3, fontWeight: 500 }}>{sous}</div>}
+          {titre && <div style={{ fontSize: Math.max(10.5, taille * 0.085), color: 'var(--muted)', marginTop: taille * 0.04, lineHeight: 1.15 }}>{titre}</div>}
+          {sous && <div style={{ fontSize: Math.max(9.5, taille * 0.078), color: couleurSous, marginTop: 2, fontWeight: 500 }}>{sous}</div>}
         </div>
       </div>
     </div>

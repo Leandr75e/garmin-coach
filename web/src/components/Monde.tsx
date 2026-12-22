@@ -3,6 +3,7 @@ import { motion } from 'motion/react'
 import { comparaisons, type Comparaison } from '../lib/monde'
 import type { Donnees } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
+import { Monture } from './Glyphe'
 
 const OR = '#e6c178', MENTHE = '#3ddc97'
 const elite = (c: Comparaison) => (c.percentile != null && c.percentile >= 90) || /athlète|×/.test(c.rang)
@@ -18,7 +19,7 @@ function Carte({ c, i, compact }: { c: Comparaison; i: number; compact?: boolean
         ...(elite(c) ? { background: `linear-gradient(150deg, ${OR}12, transparent 65%), var(--card)`, borderColor: `${OR}38` } : {}) }}>
       <div className="row" style={{ alignItems: 'flex-start' }}>
         <div style={{ minWidth: 0 }}>
-          <div className="small muted" style={{ letterSpacing: '.06em' }}>{c.emoji} {c.titre}{c.estime ? ' · estimé' : ''}</div>
+          <div className="small muted">{c.titre}{c.estime ? ' (estimé)' : ''}</div>
           <div style={{ fontSize: 30, fontWeight: 200, lineHeight: 1.15, marginTop: 2 }}>{c.toi}</div>
         </div>
         <span style={{ flex: 'none', padding: '5px 10px', borderRadius: 99, fontSize: 12.5, fontWeight: 600, color: couleur,
@@ -36,9 +37,9 @@ function Carte({ c, i, compact }: { c: Comparaison; i: number; compact?: boolean
       {!compact && <p className="small" style={{ margin: '10px 0 0', lineHeight: 1.5, color: '#d4d7dd' }}>{c.verdict}</p>}
       {ouvert && (
         <div className="small muted" style={{ marginTop: 10, lineHeight: 1.55, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
-          <div>👥 Comparé à : {c.groupe}</div>
-          <div>📏 Repère : {c.repere}</div>
-          <div>📚 Source : <a href={c.source.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ color: 'var(--text)' }}>{c.source.nom}</a></div>
+          <div>Comparé à : {c.groupe}</div>
+          <div>Repère : {c.repere}</div>
+          <div>Source : <a href={c.source.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ color: 'var(--text)' }}>{c.source.nom}</a></div>
           <div style={{ marginTop: 4, fontSize: 11 }}>Ordre de grandeur calculé entre les repères publiés, pas un classement officiel.</div>
         </div>
       )}
@@ -54,12 +55,9 @@ export function Monde({ d }: { d: Donnees }) {
   return (
     <div>
       <div className="card" style={{ textAlign: 'center', padding: '22px 16px', position: 'relative', overflow: 'hidden', background: `linear-gradient(160deg, ${OR}10, transparent 60%), var(--card)`, borderColor: `${OR}30` }}>
-        <div style={{ position: 'relative', width: 74, height: 74, margin: '0 auto 12px' }}>
-          <div className="couronne" style={{ inset: -12 }} />
-          <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'var(--bg)', display: 'grid', placeItems: 'center', fontSize: 30 }}>🌍</div>
-        </div>
+        <div style={{ width: 'fit-content', margin: '0 auto 12px' }}><Monture nom="monde" couleur={OR} taille={78} /></div>
         <div style={{ fontSize: 22, fontWeight: 250 }}>
-          {top10.length ? <>Top 10 % sur <strong style={{ fontWeight: 500, color: OR }}>{top10.length} indicateur{top10.length > 1 ? 's' : ''}</strong></> : 'Toi vs le monde'}
+          {top10.length ? <>Top 10 % sur <strong style={{ fontWeight: 500, color: OR }}>{top10.length} indicateur{top10.length > 1 ? 's' : ''}</strong></> : 'Toi face au monde'}
         </div>
         <div className="small muted" style={{ marginTop: 6 }}>Touche une carte pour voir à qui tu es comparé et la source.</div>
       </div>

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { decouvertes, phrase, tendances, type Confiance, type Decouverte } from '../lib/correlations'
 import type { Donnees } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
+import { Glyphe, Monture } from './Glyphe'
 
 const COULEUR_CONFIANCE: Record<Confiance, string> = { forte: '#3ddc97', probable: '#e6c178', 'à confirmer': '#7c828d' }
 
@@ -28,16 +29,16 @@ function Carte({ dec, i }: { dec: Decouverte; i: number }) {
   const coul = principal.bon ? '#3ddc97' : '#f0697a'
   return (
     <motion.div className="card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 6) * 0.05 }}
-      style={{ borderColor: `color-mix(in srgb, ${coul} 35%, var(--line))` }}>
+      style={{ borderColor: 'var(--line)' }}>
       <button style={{ display: 'flex', gap: 12, width: '100%', textAlign: 'left', alignItems: 'flex-start' }} onClick={() => { vibrer(); setOuvert((x) => !x) }}>
-        <span style={{ fontSize: 26 }}>{dec.facteur.emoji}</span>
+        <Monture couleur={coul} taille={42}>{dec.facteur.emoji}</Monture>
         <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'block', fontWeight: 600, lineHeight: 1.35 }}>{dec.facteur.avec}, <span style={{ color: coul }}>{phrase(principal)}</span>.</span>
+          <span style={{ display: 'block', fontWeight: 500, lineHeight: 1.4 }}>{dec.facteur.avec}, <span style={{ color: coul }}>{phrase(principal)}</span>.</span>
           <span className="small muted">
             <span style={{ color: COULEUR_CONFIANCE[principal.confiance] }}>● {principal.confiance}</span> · {dec.nAvec} jours avec, {dec.nSans} {dec.facteur.sans === 'sans' ? 'sans' : `(${dec.facteur.sans})`}
           </span>
         </span>
-        <span className="muted">{ouvert ? '▴' : '▾'}</span>
+        <motion.span className="muted" animate={{ rotate: ouvert ? 90 : 0 }}><Glyphe nom="chevron" taille={16} /></motion.span>
       </button>
       <AnimatePresence>
         {ouvert && (
@@ -80,11 +81,11 @@ export function Decouvertes({ d }: { d: Donnees }) {
       {liste.map((dec, i) => <Carte key={dec.facteur.id} dec={dec} i={i} />)}
 
       {tend.length > 0 && <>
-        <div className="small muted" style={{ margin: '16px 4px 8px', fontWeight: 500, letterSpacing: '.06em' }}>EN CHIFFRES</div>
+        <div className="section-title">En chiffres</div>
         <div className="card">
           {tend.map((t, i) => (
             <div key={t.id} style={{ display: 'flex', gap: 10, padding: '8px 0', borderTop: i ? '1px solid var(--line)' : 'none' }}>
-              <span style={{ fontSize: 20 }}>{t.emoji}</span>
+              <Monture couleur={t.id.startsWith('effort') ? '#5aa9f0' : t.bon ? '#3ddc97' : '#f0697a'} taille={36}>{t.emoji}</Monture>
               <span style={{ flex: 1 }}>
                 <span style={{ fontWeight: 600, color: t.id.startsWith('effort') ? 'var(--text)' : t.bon ? '#3ddc97' : '#f0697a' }}>{t.texte}</span><br />
                 <span className="small muted">corrélation {Math.abs(t.r) >= 0.5 ? 'forte' : 'modérée'} (r = {t.r.toFixed(2).replace('.', ',')}) · {t.n} jours</span>
@@ -96,7 +97,7 @@ export function Decouvertes({ d }: { d: Donnees }) {
 
       {enAttente.length > 0 && (
         <button className="small muted" style={{ margin: '12px 4px 0' }} onClick={() => setVoirAttente((x) => !x)}>
-          {voirAttente ? '▴' : '▾'} {enAttente.length} habitude{enAttente.length > 1 ? 's' : ''} en attente de données
+          {enAttente.length} habitude{enAttente.length > 1 ? 's' : ''} en attente de données
         </button>
       )}
       {voirAttente && (
@@ -125,7 +126,7 @@ export function DecouverteDuJour({ d, voir }: { d: Donnees; voir: () => void }) 
   return (
     <motion.button className="advice" onClick={voir} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
       style={{ width: '100%', textAlign: 'left', background: 'linear-gradient(150deg, #5aa9f012, transparent 70%), var(--card)', borderColor: '#5aa9f030', marginTop: 8 }}>
-      <span className="icon">🔍</span>
+      <Glyphe nom="loupe" couleur="var(--blue)" taille={20} />
       <span><strong>Découverte :</strong> {dec.facteur.avec.toLowerCase()}, {phrase(e)}. <span className="muted small">Voir tout ›</span></span>
     </motion.button>
   )

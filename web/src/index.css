@@ -1,8 +1,13 @@
 /* ==========================================================================
-   Garmin Coach · « Aurore boréale » (version sobre)
-   Noir profond, verre fumé, typo fine, une couronne lumineuse en signature.
-   Code couleur : menthe = récup et action · violet = sommeil · bleu = effort · or = progression
+   Garmin Coach · « La pierre »
+   Noir profond, verre fumé, typo fine. La signature : une pierre vivante, taillée par tes 28 derniers jours.
+   Toute l'app prend sa couleur (--accent), et tout ce qui se gagne est serti dans le même hexagone.
+   Code couleur : menthe = récup · violet = sommeil · bleu = effort · or = progression
    ========================================================================== */
+/* Inter est servie par l'app elle-même (plus de détour par Google) : elle s'ouvre plus vite, et garde sa typo sans réseau.
+   L'axe « opsz » dessine les grands chiffres plus finement que le petit texte. */
+@font-face { font-family: Inter; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url("@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2") format("woff2"); }
 :root {
   --bg: #030405;
   --card: rgba(255, 255, 255, .028);
@@ -80,26 +85,86 @@ input, select, textarea { font: inherit; color: inherit; }
   -webkit-background-clip: text; background-clip: text; color: transparent !important; animation: irise 3s linear infinite; }
 @keyframes irise { to { background-position: 200% center; } }
 
+/* ==========================================================================
+   💎 La pierre et ses dérivés
+   ========================================================================== */
+/* Le fond « vu de l'intérieur de la pierre » : de grandes facettes à peine visibles (fixes, donc gratuites pour le téléphone) */
+.facettes { position: fixed; inset: 0; z-index: -1; pointer-events: none; color: var(--accent); transition: color 1.2s ease;
+  -webkit-mask: linear-gradient(#000 20%, transparent 88%); mask: linear-gradient(#000 20%, transparent 88%); }
+.facettes svg { width: 100%; height: 100%; display: block; }
+.pierre { position: relative; display: grid; place-items: center; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.pierre canvas { position: relative; display: block; border-radius: 50%; outline: none; transition: opacity .5s ease; }
+.pierre canvas[role="button"] { cursor: pointer; }
+.pierre canvas:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
+.pierre .lueur { position: absolute; inset: -12%; border-radius: 50%; pointer-events: none; transition: opacity .8s ease; }
+.pierre .couronne { opacity: .5; }
+.bulle { position: absolute; z-index: 2; bottom: calc(100% - 26px); margin: 0; width: max-content; max-width: min(270px, 78vw); padding: 10px 15px; text-align: center; font-size: 14px; line-height: 1.4;
+  background: #15171d; border: 1px solid var(--line-2); border-radius: 18px; box-shadow: 0 14px 34px -14px #000; pointer-events: none; transform-origin: 50% 100%; }
+.bulle::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; margin-left: -5px; background: inherit; border: solid var(--line-2); border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.nom-pierre { text-align: center; max-width: 280px; margin: 0 auto; }
+.nom-pierre h2 { margin: 0 auto; width: fit-content; padding: 0 .06em; font-family: var(--police-titre); font-weight: var(--titre-poids, 250); letter-spacing: -0.02em; line-height: 1.2;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--g1) 45%, #fff), var(--g1) 45%, var(--g2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nom-pierre p { margin: 0; }
+.jauge { height: 4px; border-radius: 9px; background: var(--card-2); overflow: hidden; margin: 10px auto 8px; max-width: 200px; }
+.jauge i { display: block; height: 100%; border-radius: 9px; }
+
+/* Le chemin des huit grades */
+.echelle { display: flex; gap: 4px; overflow-x: auto; margin: 0 -16px; padding: 4px 16px 8px; scrollbar-width: none; scroll-snap-type: x proximity; }
+.echelle::-webkit-scrollbar { display: none; }
+.echelle > div { flex: none; width: 78px; padding: 12px 4px 10px; border-radius: 16px; display: grid; justify-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); scroll-snap-align: center; border: 1px solid transparent; }
+.echelle > div small { font-size: 11px; opacity: .8; }
+.echelle > .ici { color: var(--text); background: color-mix(in srgb, var(--c) 9%, transparent); border-color: color-mix(in srgb, var(--c) 34%, transparent); }
+
+/* Monture : un picto serti dans un hexagone de verre teinté */
+.monture { position: relative; display: inline-grid; place-items: center; flex: none; }
+.monture > * { grid-area: 1 / 1; }
+.monture > :last-child { position: relative; }
+.monture .fond { fill: color-mix(in srgb, var(--c) 13%, transparent); stroke: color-mix(in srgb, var(--c) 42%, transparent); stroke-width: 1; stroke-linejoin: round; }
+
+/* Gemme : un badge ou un trophée gagné est une pierre taillée ; à gagner, elle reste brute */
+.gemme { position: relative; display: inline-grid; place-items: center; flex: none; --c: #8d929c; }
+.gemme > * { grid-area: 1 / 1; }
+.gemme::before { content: ""; position: absolute; inset: -26%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 34%, transparent) 30%, transparent 68%); }
+.gemme .pans, .gemme .pans::after { clip-path: polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%); }
+.gemme .pans { position: relative; width: 100%; height: 100%; background: conic-gradient(
+  color-mix(in srgb, var(--c) 78%, #fff) 0 60deg, color-mix(in srgb, var(--c) 74%, #06070b) 60deg 120deg, color-mix(in srgb, var(--c) 48%, #06070b) 120deg 180deg,
+  color-mix(in srgb, var(--c) 58%, #06070b) 180deg 240deg, color-mix(in srgb, var(--c) 92%, #06070b) 240deg 300deg, color-mix(in srgb, var(--c) 52%, #fff) 300deg); }
+.gemme .pans::after { content: ""; position: absolute; inset: 17%;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--c) 62%, #fff), color-mix(in srgb, var(--c) 82%, #06070b) 52%, color-mix(in srgb, var(--c) 56%, #06070b)); }
+.gemme .coeur { position: relative; line-height: 1; filter: drop-shadow(0 1px 3px #0009); }
+.gemme.brute { --c: #4b505a !important; }
+.gemme.brute::before { display: none; }
+.gemme.brute .pans { opacity: .5; }
+.gemme.brute .coeur { filter: grayscale(1); opacity: .45; }
+.gemme.vive .pans::before { content: ""; position: absolute; z-index: 1; inset: 0; background: linear-gradient(105deg, transparent 38%, #fff8 50%, transparent 62%); transform: translateX(-120%); animation: reflet-btn 3.8s ease-in-out infinite; }
+
+/* L'hexagone de tes caractéristiques */
+.hexagone { width: 100%; display: block; overflow: visible; font-family: inherit; }
+.hexagone g[role="button"] { cursor: pointer; outline: none; }
+.lecteur { display: flex; align-items: center; gap: 12px; }
+.lecteur .rond { width: 42px; height: 42px; flex: none; border-radius: 99px; display: grid; place-items: center; color: var(--btn-texte, #05100c); background: linear-gradient(120deg, var(--accent), var(--accent-2)); }
+
 .app { max-width: 520px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 104px); }
 .page-title { font-size: 30px; font-weight: var(--titre-poids, 200); letter-spacing: var(--titre-espace, -0.02em); margin: 4px 0 2px;
   font-family: var(--police-titre); font-style: var(--titre-style, normal); text-transform: var(--titre-casse, none); width: fit-content; max-width: 100%; padding-right: .08em;
   background: var(--titre-fond, none) 0 0 / var(--titre-fond-taille, 100% 100%); -webkit-background-clip: text; background-clip: text; color: var(--titre-couleur); animation: var(--titre-anim, none); text-shadow: var(--titre-ombre, none); }
 .page-sub { color: var(--muted); font-size: 14px; margin-bottom: 18px; }
 .page-sub::first-letter, .cap::first-letter { text-transform: uppercase; }
-.section-title { font-size: 11px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--section-couleur, var(--muted)); margin: 28px 4px 10px; }
+.section-title { font-size: 17px; font-weight: 400; letter-spacing: -0.01em; color: var(--section-couleur, var(--text)); margin: 32px 4px 12px; }
+.sous-titre { font-size: 14px; font-weight: 500; color: var(--text); margin: 26px 0 10px; }
 .section-title::before { content: var(--section-glyphe, none); color: var(--accent); }
 h1, h2, h3 { font-weight: 300; letter-spacing: -0.01em; }
 
 /* --- Verre fumé --- */
 .card, .metric, .advice { background: var(--card-fond, var(--card)); border: 1px solid var(--card-bord, var(--line)); box-shadow: var(--card-ombre, none);
-  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+  -webkit-backdrop-filter: var(--card-flou, none); backdrop-filter: var(--card-flou, none); }
 .card { border-radius: var(--radius); padding: 16px; }
 .card + .card { margin-top: 10px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 
 .metric { border-radius: calc(var(--radius) - 2px); padding: 14px; min-width: 0; }
-.metric .label { font-size: 11px; letter-spacing: .06em; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.metric .label { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .metric .value { font-family: var(--police-chiffres); font-size: 26px; font-weight: 250; margin-top: 4px; letter-spacing: -0.02em; white-space: nowrap; }
 .metric .value small { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 3px; }
 .metric .delta { font-size: 12px; margin-top: 2px; color: var(--muted); }
@@ -128,7 +193,7 @@ h1, h2, h3 { font-weight: 300; letter-spacing: -0.01em; }
 .nav button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 5px; font-size: 10px; letter-spacing: .02em; color: var(--dim, #5d636d); white-space: nowrap; }
 .nav button.active { color: var(--accent); }
 .nav svg { width: 22px; height: 22px; stroke-width: 1.6; }
-.nav .pill { position: absolute; inset: 0 6px; border-radius: calc(var(--radius) - 4px); background: color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, .03)); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); z-index: -1; }
+.nav .pill { position: absolute; inset: 0 3px; border-radius: calc(var(--radius) - 4px); background: color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, .03)); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); z-index: -1; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { padding: 8px 14px; border-radius: 999px; background: var(--card-2); border: 1px solid var(--line); font-size: 13.5px; transition: background .2s, border-color .2s, color .2s; }
@@ -177,9 +242,12 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
 [data-theme] { --card-fond: initial; --card-bord: initial; --card-ombre: initial; --btn-fond: initial; --btn-texte: initial; --btn-reflet: initial;
   --police-titre: initial; --police-chiffres: initial; --titre-poids: initial; --titre-casse: initial; --titre-espace: initial; --titre-style: initial;
   --titre-fond: initial; --titre-fond-taille: initial; --titre-couleur: initial; --titre-anim: initial; --titre-ombre: initial;
-  --section-couleur: initial; --section-glyphe: initial; --nav-fond: initial; --feuille: initial; --dim: initial; }
+  --section-couleur: initial; --section-glyphe: initial; --nav-fond: initial; --feuille: initial; --dim: initial;
+  --card-flou: blur(16px); }   /* le flou du verre ne sert qu'aux thèmes qui ont un décor derrière les cartes */
 [data-theme="aurore"] { --bg: #030405; --card: rgba(255, 255, 255, .028); --card-2: rgba(255, 255, 255, .05); --line: rgba(255, 255, 255, .07);
-  --line-2: rgba(255, 255, 255, .12); --text: #e9ebef; --muted: #7c828d; --accent: #3ddc97; --accent-2: #4fc7c0; --radius: 20px; }
+  --line-2: rgba(255, 255, 255, .12); --text: #e9ebef; --muted: #7c828d; --accent: #3ddc97; --accent-2: #4fc7c0; --radius: 20px;
+  --card-flou: none; --card-fond: linear-gradient(158deg, rgba(255, 255, 255, .052), rgba(255, 255, 255, .02) 46%, rgba(255, 255, 255, .03));
+  --card-ombre: inset 0 1px 0 rgba(255, 255, 255, .05); --btn-texte: var(--texte-pierre, #05100c); }
 
 /* 🔥 Braise : forge, angles vifs, titres condensés en capitales, braises qui montent */
 [data-theme="braise"] { --bg: #0a0403; --card: rgba(255, 140, 90, .035); --card-2: rgba(255, 150, 100, .06); --line: rgba(255, 150, 100, .09);
@@ -463,3 +531,6 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+/* Au clavier, on voit toujours où on est */
+:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; }
+.field:focus-visible { outline: none; }

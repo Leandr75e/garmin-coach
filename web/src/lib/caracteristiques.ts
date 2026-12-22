@@ -5,7 +5,7 @@
  */
 import { recupsDuJeu } from './recup'
 import { aujourdhui, decaler, lundi } from './dates'
-import { NIVEAUX_TROPHEE } from './gamification'
+import { GRADES, stadeDe } from './grades'
 import type { Donnees } from './types'
 import { compteHebdo, etapesFaitesPerso, historiqueJours, missionsDeLaSemaine } from './vie'
 
@@ -117,13 +117,11 @@ function calculer(d: Donnees, fin: string, jours: ReturnType<typeof historiqueJo
   ]
 }
 
-/** Ton indice global (moyenne des 6) et le rang qui va avec, de Fer à Mythique */
+/** Ton indice global (moyenne des 6) et le grade de ta pierre, de Brut à Éclipse */
 export function rangGlobal(l: Carac[]) {
   const indice = Math.round(moyenne(l.map((c) => c.valeur)))
-  const seuils = [0, 20, 35, 50, 65, 80, 92]
-  const i = seuils.filter((s) => indice >= s).length - 1
-  const prochain = seuils[i + 1] ?? null
-  return { indice, rang: NIVEAUX_TROPHEE[i], prochain, suivant: NIVEAUX_TROPHEE[i + 1] ?? null }
+  const stade = stadeDe(indice), suivant = GRADES[stade + 1] ?? null
+  return { indice, stade, rang: GRADES[stade], prochain: suivant?.min ?? null, suivant }
 }
 
 /* =========================================================================== */
@@ -188,6 +186,6 @@ export function objectifsRadar(d: Donnees, actuel = caracteristiques(d), fin = a
     const m = modeles(c, d, fin).find((x) => !pris.some((t) => t.includes(x.cle)))
     if (!m) return []
     const vise = Math.min(100, c.valeur + (c.valeur < 40 ? 25 : 15))
-    return [{ ...m, carac: c, pourquoi: `${c.emoji} ${c.nom} à ${c.valeur}/100 : de quoi viser ${vise}` }]
+    return [{ ...m, carac: c, pourquoi: `${c.nom} à ${c.valeur}/100 : de quoi viser ${vise}` }]
   })
 }

@@ -6,6 +6,7 @@
 import { aujourdhui, decaler, lundi } from './dates'
 import { etatObjectif, OBJECTIFS } from './objectifs'
 import { PLANNING } from './programme'
+import { GRADES } from './grades'
 import { recupsDuJeu } from './recup'
 import type { Donnees } from './types'
 import { parDonnees } from './memo'
@@ -62,12 +63,10 @@ export const quetes = parDonnees(function quetes(d: Donnees): Quete[] {
   ]
 })
 
-// --- Trophées à paliers : Fer (facile, juste au-dessus de ton niveau), Bronze, Argent, Or, Platine, Diamant, Mythique
-export const NIVEAUX_TROPHEE = [
-  { cle: 'fer', nom: 'Fer', couleur: '#9c8578' }, { cle: 'bronze', nom: 'Bronze', couleur: '#cd7f32' }, { cle: 'argent', nom: 'Argent', couleur: '#c0c7d1' },
-  { cle: 'or', nom: 'Or', couleur: '#e6c178' }, { cle: 'platine', nom: 'Platine', couleur: '#7fe7ff' }, { cle: 'diamant', nom: 'Diamant', couleur: '#ff7ad9' },
-  { cle: 'mythique', nom: 'Mythique', couleur: '#ff4d6d' },
-]
+// --- Trophées à paliers : un grade par discipline, les mêmes que ta pierre (de Quartz, juste au-dessus de ton niveau, à Éclipse).
+// « cle » ne change jamais : c'est elle qui est gardée en ligne avec la date de déblocage.
+export const NIVEAUX_TROPHEE = (['fer', 'bronze', 'argent', 'or', 'platine', 'diamant', 'mythique'] as const)
+  .map((cle, i) => ({ cle, nom: GRADES[i + 1].nom, couleur: GRADES[i + 1].couleur }))
 export const XP_TROPHEE = [25, 50, 100, 200, 400, 800, 1600]
 export type Seuils = [number, number, number, number, number, number, number]
 export interface Trophee { id: string; emoji: string; nom: string; desc: string; unite: string; valeur: number; seuils: Seuils; domaine: 'sport' | 'vie' }

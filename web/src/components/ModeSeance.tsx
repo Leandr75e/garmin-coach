@@ -4,6 +4,7 @@ import { etapes, minSec, texteCible, type Seance } from '../lib/programme'
 import { aujourdhui, nb } from '../lib/dates'
 import type { Donnees, Progression, SeanceFaite, SerieFaite } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
+import { Gemme, Glyphe } from './Glyphe'
 
 export const EN_COURS = 'garmin-coach-seance-en-cours'
 export interface SeanceEnCours { seance: Seance; plan: string; debut: string; idx: number; resultats: SerieFaite[] }
@@ -108,14 +109,14 @@ export function ModeSeance({ depart, d, fermer, enregistrer }: {
   return (
     <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 300, damping: 34 }}
       style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'var(--bg)', overflowY: 'auto' }}>
-      <div className="aurore" aria-hidden style={{ '--halo-1': '#0c5545', '--halo-2': '#123d66' } as React.CSSProperties} />
+      <div className="aurore" aria-hidden />
       <div className="app" style={{ paddingBottom: 40 }}>
         <div className="row" style={{ marginBottom: 10 }}>
-          <span className="small muted">{etat.seance.emoji} {etat.seance.nom}</span>
+          <span className="small muted">{etat.seance.nom}</span>
           {!fini && <button className="chip" onClick={quitter}>✕</button>}
         </div>
         <div style={{ height: 3, borderRadius: 9, background: 'var(--card-2)', overflow: 'hidden', marginBottom: 20 }}>
-          <motion.div animate={{ width: `${progression * 100}%` }} style={{ height: '100%', background: 'linear-gradient(90deg, #3ddc97, #5aa9f0)', borderRadius: 9, boxShadow: '0 0 10px #3ddc9780' }} />
+          <motion.div animate={{ width: `${progression * 100}%` }} style={{ height: '100%', background: 'var(--accent)', borderRadius: 9 }} />
         </div>
 
         {fini ? (
@@ -148,9 +149,9 @@ export function ModeSeance({ depart, d, fermer, enregistrer }: {
             <h2 style={{ fontSize: 28, fontWeight: 200, margin: '0 0 6px', letterSpacing: '-0.02em' }}>{etape.exo.nom}</h2>
             <div className="chips" style={{ marginBottom: 14 }}>
               <span className="badge">Série {etape.serie}/{etape.exo.series}</span>
-              {etape.bras && <span className="badge" style={{ color: 'var(--text)' }}>{etape.bras === 'gauche' ? '🫲 Bras gauche' : '🫱 Bras droit'}</span>}
-              <span className="badge">🎯 {texteCible(etape.exo)}</span>
-              <span className="badge">⏸ {minSec(etape.exo.repos)}</span>
+              {etape.bras && <span className="badge" style={{ color: 'var(--text)' }}>{etape.bras === 'gauche' ? 'Bras gauche' : 'Bras droit'}</span>}
+              <span className="badge">{texteCible(etape.exo)}</span>
+              <span className="badge">repos {minSec(etape.exo.repos)}</span>
             </div>
             <p className="small muted" style={{ lineHeight: 1.5, marginTop: 0 }}>{etape.exo.consigne}</p>
 
@@ -184,7 +185,7 @@ export function ModeSeance({ depart, d, fermer, enregistrer }: {
               </div>
             )}
             {(etape.exo.unite !== 's' || !chrono) && (
-              <motion.button className="btn" style={{ marginTop: 18 }} whileTap={{ scale: 0.97 }} onClick={valider}>✓ Série faite</motion.button>
+              <motion.button className="btn" style={{ marginTop: 18 }} whileTap={{ scale: 0.97 }} onClick={valider}>Série faite</motion.button>
             )}
             <button className="small muted" style={{ display: 'block', margin: '16px auto 0' }} onClick={passerExercice}>Passer cet exercice</button>
           </motion.div>
@@ -236,23 +237,23 @@ function Recap({ etat, d, enregistrer, fermer }: { etat: SeanceEnCours; d: Donne
   return (
     <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}>
       <div style={{ textAlign: 'center', marginBottom: 18 }}>
-        <motion.div initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', delay: 0.1 }} style={{ fontSize: 64 }}>
-          {records.length ? '🏆' : '💪'}
+        <motion.div initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', delay: 0.1 }} style={{ width: 'fit-content', margin: '0 auto' }}>
+          <Gemme couleur={records.length ? '#e6c178' : 'var(--accent)'} taille={116} anime>{records.length ? '🏆' : '💪'}</Gemme>
         </motion.div>
-        <h2 style={{ fontSize: 28, margin: '6px 0 2px' }}>Séance terminée !</h2>
+        <h2 style={{ fontSize: 30, fontWeight: 200, letterSpacing: '-.02em', margin: '10px 0 2px' }}>Séance terminée</h2>
         <div className="muted">{etat.seance.nom}</div>
       </div>
       <div className="grid2">
-        <div className="metric"><div className="label">⏱ Durée</div><div className="value">{duree}<small>min</small></div></div>
-        <div className="metric"><div className="label">✅ Séries</div><div className="value">{etat.resultats.length}<small>/ {prevues}</small></div></div>
-        <div className="metric"><div className="label">🧘 Temps en maintien</div><div className="value">{minSec(tempsMaintien)}</div></div>
-        <div className="metric"><div className="label">🔁 Reps & essais</div><div className="value">{reps}</div></div>
+        <div className="metric"><div className="label">Durée</div><div className="value">{duree}<small>min</small></div></div>
+        <div className="metric"><div className="label">Séries</div><div className="value">{etat.resultats.length}<small>/ {prevues}</small></div></div>
+        <div className="metric"><div className="label">Temps en maintien</div><div className="value">{minSec(tempsMaintien)}</div></div>
+        <div className="metric"><div className="label">Reps & essais</div><div className="value">{reps}</div></div>
       </div>
 
       {records.map((r) => (
         <motion.div key={r.exercice} className="advice" style={{ marginTop: 10, borderColor: '#e6c17840', background: 'linear-gradient(150deg, #e6c17814, transparent 70%), var(--card)' }}
           initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}>
-          <span className="icon">🏆</span><span>Nouveau record en <strong>{r.exercice}</strong> : {nb(r.valeur)} {r.unite} (ancien : {nb(r.record)})</span>
+          <Glyphe nom="trophee" couleur="var(--yellow)" taille={20} /><span>Nouveau record en <strong>{r.exercice}</strong> : {nb(r.valeur)} {r.unite} (ancien : {nb(r.record)})</span>
         </motion.div>
       ))}
 
@@ -274,7 +275,7 @@ function Recap({ etat, d, enregistrer, fermer }: { etat: SeanceEnCours; d: Donne
         <div className="q-label" style={{ marginTop: 0 }}>Effort ressenti <span style={{ fontWeight: 600, color: rpe <= 4 ? 'var(--green)' : rpe <= 7 ? 'var(--yellow)' : 'var(--red)' }}>{rpe}/10</span></div>
         <input type="range" min={1} max={10} value={rpe} onChange={(e) => setRpe(+e.target.value)} />
         <input className="field" style={{ marginTop: 12 }} placeholder="Sensations, douleurs, notes…" value={note} onChange={(e) => setNote(e.target.value)} />
-        {carnet.length > 0 && <p className="small muted" style={{ marginBottom: 0 }}>📒 {carnet.length} résultat{carnet.length > 1 ? 's' : ''} ajouté{carnet.length > 1 ? 's' : ''} au carnet automatiquement.</p>}
+        {carnet.length > 0 && <p className="small muted" style={{ marginBottom: 0 }}>{carnet.length} résultat{carnet.length > 1 ? 's' : ''} ajouté{carnet.length > 1 ? 's' : ''} au carnet automatiquement.</p>}
       </div>
       <motion.button className="btn" style={{ marginTop: 14 }} whileTap={{ scale: 0.97 }} disabled={envoi} onClick={terminer}>
         {envoi ? 'Enregistrement…' : 'Enregistrer la séance'}

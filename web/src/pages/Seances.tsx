@@ -8,6 +8,7 @@ import { analyseDuJour } from '../lib/jour'
 import { adapter, etapes, HORAIRES, minSec, NOTE_JOUR, PLANNING, SEANCES, texteCible } from '../lib/programme'
 import type { Donnees, Progression, SeanceFaite, SerieFaite } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
+import { Glyphe, Monture } from '../components/Glyphe'
 import { Progres } from './Progres'
 
 const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
@@ -31,7 +32,7 @@ export function Seances({ d, vue, setVue, sauverSeance, sauverProgression }: {
     <div>
       <h1 className="page-title">Sport</h1>
       <div className="seg" style={{ display: 'flex', margin: '10px 0 14px' }}>
-        {([['entrainement', '🏋️ Entraînement'], ['progres', '🏆 Progrès']] as const).map(([v, nom]) => (
+        {([['entrainement', 'Entraînement'], ['progres', 'Progrès']] as const).map(([v, nom]) => (
           <button key={v} className={vue === v ? 'on' : ''} style={{ flex: 1, padding: '9px 6px', fontSize: 14 }}
             onClick={() => { vibrer(6); setVue(v); window.scrollTo({ top: 0 }) }}>{nom}</button>
         ))}
@@ -92,7 +93,7 @@ function Entrainement({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: Seanc
 
       {aReprendre && !enCours && (
         <motion.div className="advice warn" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ marginBottom: 12 }}>
-          <span className="icon">⏯️</span>
+          <Glyphe nom="pause" couleur="var(--yellow)" taille={20} />
           <div style={{ flex: 1 }}>
             Séance en cours : <strong>{aReprendre.seance.nom}</strong> ({aReprendre.idx}/{etapes(aReprendre.seance).length} séries)
             <div className="row" style={{ marginTop: 10, gap: 8 }}>
@@ -107,13 +108,14 @@ function Entrainement({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: Seanc
       {adaptation ? (
         <motion.div className="card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}
           style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${NIVEAU[adaptation.niveau].c} 14%, var(--card)), var(--card) 60%)`, padding: 18 }}>
-          <div className="small muted" style={{ letterSpacing: '.08em' }}>AUJOURD'HUI · {HORAIRES[jsem] || 'quand tu veux'}</div>
+          <div className="small muted">Aujourd'hui, {HORAIRES[jsem] || 'quand tu veux'}</div>
           <div className="row" style={{ alignItems: 'flex-start', marginTop: 6 }}>
-            <h2 style={{ margin: 0, fontSize: 24, letterSpacing: '-0.02em' }}>{adaptation.seance.emoji} {adaptation.seance.nom}</h2>
+            <h2 style={{ margin: 0, fontSize: 25, fontWeight: 250, letterSpacing: '-0.02em', lineHeight: 1.2 }}>{adaptation.seance.nom}</h2>
+            <Monture couleur={NIVEAU[adaptation.niveau].c} taille={52}>{adaptation.seance.emoji}</Monture>
           </div>
           <div className="chips" style={{ margin: '10px 0' }}>
-            <span className="badge" style={{ color: NIVEAU[adaptation.niveau].c }}>● {NIVEAU[adaptation.niveau].txt}</span>
-            <span className="badge">⏱ ~{adaptation.seance.duree} min</span>
+            <span className="badge" style={{ color: NIVEAU[adaptation.niveau].c }}>{NIVEAU[adaptation.niveau].txt}</span>
+            <span className="badge">~{adaptation.seance.duree} min</span>
             <span className="badge">{etapes(adaptation.seance).length} séries</span>
             {a.recup && <span className="badge" style={{ color: COULEURS[a.recup.couleur] }}>récup {a.recup.score} %</span>}
           </div>
@@ -124,7 +126,7 @@ function Entrainement({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: Seanc
             <motion.div key={e.id} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.05 }}
               onClick={() => setOuvert(ouvert === e.id ? null : e.id)} style={{ padding: '10px 0', borderTop: '1px solid var(--line)', cursor: 'pointer' }}>
               <div className="row">
-                <span style={{ fontWeight: 600 }}>{e.nom}</span>
+                <span style={{ fontWeight: 500 }}>{e.nom}</span>
                 <span className="small muted" style={{ whiteSpace: 'nowrap' }}>{e.series} × {texteCible(e)}{e.parBras ? ' /bras' : ''}</span>
               </div>
               <AnimatePresence>
@@ -138,24 +140,24 @@ function Entrainement({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: Seanc
           ))}
 
           {faiteAujourdhui.length > 0 ? (
-            <div className="advice" style={{ marginTop: 12 }}><span className="icon">✅</span><span>Séance faite aujourd'hui. Bien joué ! Pense à t'étirer et à manger des protéines.</span></div>
+            <div className="advice" style={{ marginTop: 12 }}><Glyphe nom="coche" couleur="var(--green)" taille={20} /><span>Séance faite aujourd'hui. Bien joué ! Pense à t'étirer et à manger des protéines.</span></div>
           ) : (
-            <motion.button className="btn" style={{ marginTop: 14 }} whileTap={{ scale: 0.97 }} onClick={commencer}>▶ Commencer la séance</motion.button>
+            <motion.button className="btn" style={{ marginTop: 14 }} whileTap={{ scale: 0.97 }} onClick={commencer}>Commencer la séance</motion.button>
           )}
         </motion.div>
       ) : (
         <motion.div className="card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} style={{ padding: 18 }}>
-          <div className="small muted" style={{ letterSpacing: '.08em' }}>AUJOURD'HUI</div>
-          <h2 style={{ margin: '6px 0', fontSize: 24 }}>😴 Repos</h2>
+          <div className="small muted">Aujourd'hui</div>
+          <h2 style={{ margin: '6px 0', fontSize: 24 }}>Repos</h2>
           <p className="small muted" style={{ margin: 0 }}>{NOTE_JOUR[plan][jsem] || 'Repos complet.'} Le repos fait partie du programme : c'est là que tes tendons s'adaptent.</p>
           <button className="btn ghost" style={{ marginTop: 14 }} onClick={() => { vibrer(); setEnCours({ seance: SEANCES.recup, plan, debut: new Date().toISOString(), idx: 0, resultats: [] }) }}>
-            🧘 Faire 20 min de récup active (facultatif)
+            Faire 20 min de récup active (facultatif)
           </button>
         </motion.div>
       )}
 
       {/* --- La semaine --- */}
-      <div className="section-title">Ma semaine · plan {plan}</div>
+      <div className="section-title">Ma semaine</div>
       <div className="card" style={{ padding: '6px 16px' }}>
         {semaine.map((j) => {
           const js = new Date(j + 'T12:00').getDay()
@@ -164,9 +166,9 @@ function Entrainement({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: Seanc
           const passe = j < jour
           return (
             <div key={j} className="row" style={{ padding: '10px 0', borderBottom: js === 0 ? 'none' : '1px solid var(--line)', opacity: passe && !faite ? 0.45 : 1 }}>
-              <span style={{ width: 82, fontWeight: j === jour ? 800 : 500, color: j === jour ? 'var(--green)' : undefined }}>{JOURS[js]}</span>
-              <span className="small" style={{ flex: 1 }}>{cle ? `${SEANCES[cle].emoji} ${SEANCES[cle].nom.split(' · ')[0]}` : <span className="muted">{js === 6 && plan === 'B' ? '🌃 Soirée + run' : 'Repos'}</span>}</span>
-              <span className="small muted">{faite ? '✅' : cle ? HORAIRES[js] : ''}</span>
+              <span style={{ width: 82, fontWeight: j === jour ? 600 : 400, color: j === jour ? 'var(--accent)' : undefined }}>{JOURS[js]}</span>
+              <span className="small" style={{ flex: 1 }}>{cle ? SEANCES[cle].nom.split(' · ')[0] : <span className="muted">{js === 6 && plan === 'B' ? 'Soirée + run' : 'Repos'}</span>}</span>
+              <span className="small muted">{faite ? <Glyphe nom="coche" couleur="var(--green)" taille={17} trait={2.2} /> : cle ? HORAIRES[js] : ''}</span>
             </div>
           )
         })}
@@ -179,15 +181,15 @@ function Entrainement({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: Seanc
           const garmin = d.activites.find((x) => x.jour === s.jour && x.type === 'strength_training')
           return (
             <div key={s.id} className="card">
-              <div className="row"><strong>{SEANCES[s.cle]?.emoji ?? '💪'} {s.nom}</strong><span className="small muted">{s.debut.slice(11, 16)}</span></div>
+              <div className="row"><strong style={{ fontWeight: 500 }}>{s.nom}</strong><span className="small muted">{s.debut.slice(11, 16)}</span></div>
               <div className="small muted cap">{dateLongue(s.jour)}</div>
               <div className="chips" style={{ marginTop: 10 }}>
-                <span className="badge">⏱ {nb(s.duree_min)} min</span>
-                <span className="badge">✅ {series.length} séries</span>
-                {s.rpe && <span className="badge">💪 ressenti {s.rpe}/10</span>}
-                {garmin?.fc_moy && <span className="badge">❤️ {garmin.fc_moy} bpm moy</span>}
+                <span className="badge">{nb(s.duree_min)} min</span>
+                <span className="badge">{series.length} séries</span>
+                {s.rpe && <span className="badge">ressenti {s.rpe}/10</span>}
+                {garmin?.fc_moy && <span className="badge">{garmin.fc_moy} bpm moy</span>}
               </div>
-              {s.note && <p className="small muted" style={{ marginBottom: 0 }}>📝 {s.note}</p>}
+              {s.note && <p className="small muted" style={{ marginBottom: 0 }}>{s.note}</p>}
             </div>
           )
         })}
@@ -199,7 +201,7 @@ function Entrainement({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: Seanc
             <div className="card" style={{ padding: '4px 14px' }}>
               {(tout ? activites : activites.slice(0, APERCU)).map((x, i) => (
                 <div key={x.id} className="list-item" style={{ padding: '10px 0', borderTop: i ? '1px solid var(--line)' : 'none' }}>
-                  <div className="ico">{ICONE[x.type] ?? '🏅'}</div>
+                  <Monture couleur="#5aa9f0" taille={42}>{ICONE[x.type] ?? '🏅'}</Monture>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div className="row"><strong>{x.type === 'strength_training' ? 'Calisthénie' : x.type === 'running' ? 'Course' : x.nom}</strong><span className="small muted">{x.debut.slice(11, 16)}</span></div>
                     <div className="small muted"><span className="cap" style={{ display: 'inline-block' }}>{dateLongue(x.jour)}</span> · {nb(x.duree_min)} min{x.distance_km ? ` · ${nb(x.distance_km, 1)} km` : ''}{x.fc_moy ? ` · ${x.fc_moy} bpm` : ''}</div>
@@ -225,8 +227,8 @@ function Deroulable({ titre, total, children }: { titre: string; total: number; 
       <div className="row" style={{ alignItems: 'baseline' }}>
         <div className="section-title">{titre}</div>
         {repliable && (
-          <button className="small" style={{ color: 'var(--green)', fontWeight: 600, padding: '4px 0' }}
-            onClick={() => { vibrer(6); setTout(!tout) }}>{tout ? 'Réduire ▴' : `Tout voir · ${total} ▾`}</button>
+          <button className="small" style={{ color: 'var(--accent)', padding: '4px 0' }}
+            onClick={() => { vibrer(6); setTout(!tout) }}>{tout ? 'Réduire' : `Tout voir (${total})`}</button>
         )}
       </div>
       <motion.div layout transition={{ duration: 0.25 }}>

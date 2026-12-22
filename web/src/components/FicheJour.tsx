@@ -33,37 +33,37 @@ export function FicheJour({ d, jour, fermer }: { d: Donnees; jour: string | null
   // Ce que le QCM du lendemain matin dit de cette journée-là
   const lendemain = d.journal.find((x) => x.jour === decaler(j, 1))
   if (lendemain?.stress_hier) habitudes.push(`${['😌', '🙂', '😐', '😰', '🤯'][lendemain.stress_hier - 1]} stress ${lendemain.stress_hier}/5`)
-  if ((lendemain?.jeune_hier ?? 0) >= 12) habitudes.push(`⏳ ${lendemain!.jeune_hier} h de jeûne`)
+  if ((lendemain?.jeune_hier ?? 0) >= 12) habitudes.push(`${lendemain!.jeune_hier} h de jeûne`)
   const douleurs = q ? listeDouleurs(q.douleurs) : []
 
   return (
     <Fiche ouverte={jour != null} fermer={fermer} titre={dateLongue(j).replace(/^./, (c) => c.toUpperCase())}>
       <div style={{ display: 'flex', justifyContent: 'space-around', marginBottom: 18 }}>
-        <Anneau valeur={perf} couleur="#9888f0" taille={88} titre="SOMMEIL" />
-        <Anneau valeur={scoreRecup} couleur={scoreRecup != null ? COULEURS[recup?.couleur ?? couleurRecup(scoreRecup)] : 'var(--muted)'} taille={88} titre="RÉCUP." delai={0.1} />
-        <Anneau valeur={effort?.score ?? null} max={21} couleur="#5aa9f0" taille={88} titre="EFFORT" suffixe="" decimales={1} delai={0.2} />
+        <Anneau valeur={perf} couleur="#9888f0" taille={88} titre="Sommeil" />
+        <Anneau valeur={scoreRecup} couleur={scoreRecup != null ? COULEURS[recup?.couleur ?? couleurRecup(scoreRecup)] : 'var(--muted)'} taille={88} titre="Récup" delai={0.1} />
+        <Anneau valeur={effort?.score ?? null} max={21} couleur="#5aa9f0" taille={88} titre="Effort" suffixe="" decimales={1} delai={0.2} />
       </div>
 
       <div className="grid2">
-        <Metrique icone="🌙" label="Sommeil" valeur={duree(nuit?.duree_totale_min)}
+        <Metrique icone="recup" label="Sommeil" valeur={duree(nuit?.duree_totale_min)}
           delta={nuit?.coucher ? `${nuit.coucher.slice(11, 16)} → ${nuit.lever?.slice(11, 16)}` : null} />
-        <Metrique i={1} icone="💓" label="VFC" valeur={nb(recup?.vfc_ms)} unite="ms"
+        <Metrique i={1} icone="pouls" label="VFC" valeur={nb(recup?.vfc_ms)} unite="ms"
           delta={recup ? `habitude ${nb(recup.vfc_reference_ms)}` : null} sens={recup ? (recup.vfc_ms >= recup.vfc_reference_ms ? 'bien' : 'mal') : null} />
-        <Metrique i={2} icone="❤️" label="FC au repos" valeur={nb(recup?.fc_repos_bpm)} unite="bpm"
+        <Metrique i={2} icone="coeur" label="FC au repos" valeur={nb(recup?.fc_repos_bpm)} unite="bpm"
           delta={recup ? `habitude ${nb(recup.fc_reference_bpm)}` : null} sens={recup ? (recup.fc_repos_bpm <= recup.fc_reference_bpm ? 'bien' : 'mal') : null} />
-        <Metrique i={3} icone="🫁" label="Respiration" valeur={nb(corps?.respiration_nuit)} unite="/min" />
-        <Metrique i={4} icone="🔋" label="Body Battery" valeur={nb(corps?.bb_reveil)} delta={corps?.bb_recharge != null ? `+${corps.bb_recharge} la nuit` : null} />
-        <Metrique i={5} icone="🔥" label="Effort" valeur={nb(effort?.score, 1)} unite="/21" delta={effort?.niveau} />
+        <Metrique i={3} icone="poumons" label="Respiration" valeur={nb(corps?.respiration_nuit)} unite="/min" />
+        <Metrique i={4} icone="pile" label="Body Battery" valeur={nb(corps?.bb_reveil)} delta={corps?.bb_recharge != null ? `+${corps.bb_recharge} la nuit` : null} />
+        <Metrique i={5} icone="vitalite" label="Effort" valeur={nb(effort?.score, 1)} unite="/21" delta={effort?.niveau} />
       </div>
 
       <div className="section-title">Ton ressenti (QCM)</div>
       {q ? (
         <div className="card">
           <div className="row"><span>Énergie {ENERGIE[(q.energie ?? 3) - 1]}</span><span>Moral {MORAL[(q.moral ?? 3) - 1]}</span></div>
-          {douleurs.length > 0 && (q.douleur_intensite ?? 0) > 0 && <div className="small" style={{ marginTop: 8 }}>🤕 {douleurs.join(', ')} · {q.douleur_intensite}/10</div>}
+          {douleurs.length > 0 && (q.douleur_intensite ?? 0) > 0 && <div className="small" style={{ marginTop: 8 }}>Douleurs : {douleurs.join(', ')} · {q.douleur_intensite}/10</div>}
           {q.seance_hier && q.seance_hier !== 'aucune' && <div className="small muted" style={{ marginTop: 6 }}>Séance de la veille : {q.seance_hier}{q.rpe_hier ? ` · ressenti ${q.rpe_hier}/10` : ''}</div>}
           {habitudes.length > 0 && <div className="chips" style={{ marginTop: 10 }}>{habitudes.map((h) => <span key={h} className="badge">{h}</span>)}</div>}
-          {q.note && <p className="small muted" style={{ marginBottom: 0 }}>📝 {q.note}</p>}
+          {q.note && <p className="small muted" style={{ marginBottom: 0 }}>{q.note}</p>}
         </div>
       ) : habitudes.length > 0
         ? <div className="chips">{habitudes.map((h) => <span key={h} className="badge">{h}</span>)}</div>
@@ -79,13 +79,13 @@ export function FicheJour({ d, jour, fermer }: { d: Donnees; jour: string | null
       ))}
       {acts.map((a) => (
         <div key={a.id} className="card" style={{ padding: 12 }}>
-          <div className="row"><strong>{a.type === 'strength_training' ? '🤸 Calisthénie' : a.type === 'running' ? '🏃 Course' : a.nom}</strong><span className="small muted">{a.debut.slice(11, 16)}</span></div>
+          <div className="row"><strong>{a.type === 'strength_training' ? 'Calisthénie' : a.type === 'running' ? 'Course' : a.nom}</strong><span className="small muted">{a.debut.slice(11, 16)}</span></div>
           <div className="small muted">{nb(a.duree_min)} min{a.distance_km ? ` · ${nb(a.distance_km, 1)} km` : ''}{a.fc_moy ? ` · ${a.fc_moy} bpm moy · ${a.fc_max} max` : ''}</div>
         </div>
       ))}
       {carnet.length > 0 && (
         <div className="chips" style={{ marginTop: 10 }}>
-          {carnet.map((p) => <span key={p.exercice} className="badge">📒 {p.exercice} : {p.valeur} {p.unite}</span>)}
+          {carnet.map((p) => <span key={p.exercice} className="badge">{p.exercice} : {p.valeur} {p.unite}</span>)}
         </div>
       )}
     </Fiche>

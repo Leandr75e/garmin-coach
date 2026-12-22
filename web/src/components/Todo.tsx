@@ -20,7 +20,7 @@ export interface ActionsVie {
 const jusqua = (fin: string) => Math.max(0, Math.round((new Date(fin + 'T23:59').getTime() - new Date(aujourdhui() + 'T12:00').getTime()) / 86400000))
 
 /** Une case à cocher ronde */
-function Case({ ok, couleur = 'var(--green)', onClick }: { ok: boolean; couleur?: string; onClick: () => void }) {
+function Case({ ok, couleur = 'var(--accent)', onClick }: { ok: boolean; couleur?: string; onClick: () => void }) {
   return (
     <motion.button whileTap={{ scale: 0.8 }} onClick={onClick} aria-label={ok ? 'Décocher' : 'Cocher'}
       style={{ width: 28, height: 28, flex: 'none', borderRadius: 99, display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 14,
@@ -63,7 +63,7 @@ export function MaTodo({ d, actions, compact }: { d: Donnees; actions: ActionsVi
     vibrer(fait ? [10, 30, 10] : 6)
     if (fait && payees > 0) { setBonus(t.o.id); setTimeout(() => setBonus(null), 900) }
     for (const s of cocherTache(t, jour, fait)) await actions.sauverSuivi(s)
-    if (fait && !liste.some((x) => x.o.id !== t.o.id && x.horizon === 'jour' && !x.fait) && t.horizon === 'jour') actions.celebrer('To-do du jour terminée ✨')
+    if (fait && !liste.some((x) => x.o.id !== t.o.id && x.horizon === 'jour' && !x.fait) && t.horizon === 'jour') actions.celebrer('To-do du jour terminée')
   }
 
   if (compact && !groupes[0].l.length) return null
@@ -89,7 +89,7 @@ export function MaTodo({ d, actions, compact }: { d: Donnees; actions: ActionsVi
       )}
       {groupes.map((g) => g.l.length > 0 && (
         <div key={g.id} style={{ marginTop: compact ? 0 : 12 }}>
-          {!compact && <div className="small muted" style={{ fontSize: 10.5, letterSpacing: '.14em', textTransform: 'uppercase', margin: '0 0 2px' }}>{g.nom} · {g.l.filter((t) => !t.fait).length}</div>}
+          {!compact && <div className="small muted" style={{ margin: '0 0 3px' }}>{g.nom} ({g.l.filter((t) => !t.fait).length})</div>}
           {g.l.map((t, i) => {
             const c = cible(t.lien)
             return (
@@ -115,7 +115,7 @@ export function MaTodo({ d, actions, compact }: { d: Donnees; actions: ActionsVi
       ))}
       {!compact && !visibles.length && <p className="small muted" style={{ margin: '12px 0 4px' }}>Rien en attente. Ajoute ce que tu as en tête : chaque tâche cochée rapporte {XP_VIE.tache} XP ({PLAFOND_TACHES} par jour au maximum).</p>}
       {!compact && faitesSemaine > 0 && <p className="small muted" style={{ margin: '10px 0 2px' }}>✓ {faitesSemaine} tâche{faitesSemaine > 1 ? 's' : ''} faite{faitesSemaine > 1 ? 's' : ''} cette semaine · +{xpSemaine} XP{payees === 0 ? ' · plafond du jour atteint' : ''}</p>}
-      {!compact && <button className="small muted" style={{ marginTop: 10, padding: '4px 0' }} onClick={() => { vibrer(6); setImporter(true) }}>📥 Importer une liste (copiée depuis tes notes)</button>}
+      {!compact && <button className="small muted" style={{ marginTop: 10, padding: '4px 0' }} onClick={() => { vibrer(6); setImporter(true) }}>Importer une liste (copiée depuis tes notes)</button>}
       <FicheTache t={ouverte} toutes={toutes} fermer={() => setOuverte(null)} actions={actions} />
       {!compact && <FicheImport ouverte={importer} fermer={() => setImporter(false)} actions={actions} />}
     </div>
@@ -131,7 +131,7 @@ function FicheImport({ ouverte, fermer, actions }: { ouverte: boolean; fermer: (
   const nb = props?.filter((p) => p.garder).length ?? 0
   const QUAND: Record<string, string> = { jour: 'aujourd\'hui', semaine: 'cette semaine', mois: 'ce mois', unjour: 'un jour' }
   return (
-    <Fiche ouverte={ouverte} fermer={fermer} titre="📥 Importer une liste" glisser={!props}>
+    <Fiche ouverte={ouverte} fermer={fermer} titre="Importer une liste" glisser={!props}>
       {!props ? (
         <div>
           <p className="small muted" style={{ marginTop: 0 }}>Colle ta liste telle quelle. Les titres « Court terme », « Moyen terme », « Long terme » sont compris, et une ligne qui finit par « : » regroupe les suivantes. Les projets reconnus (échecs, Python, site web…) deviennent des objectifs avec leurs étapes.</p>
@@ -145,11 +145,11 @@ function FicheImport({ ouverte, fermer, actions }: { ouverte: boolean; fermer: (
             <button key={i} onClick={() => setProps(props.map((x, k) => (k === i ? { ...x, garder: !x.garder } : x)))}
               style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', textAlign: 'left', padding: '9px 0', borderTop: '1px solid var(--line)', opacity: p.garder ? 1 : 0.4 }}>
               <span style={{ width: 22, height: 22, flex: 'none', borderRadius: 7, display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700,
-                border: `2px solid ${p.garder ? 'var(--green)' : 'var(--line)'}`, background: p.garder ? 'var(--green)' : 'transparent', color: '#03140d' }}>{p.garder ? '✓' : ''}</span>
+                border: `2px solid ${p.garder ? 'var(--accent)' : 'var(--line)'}`, background: p.garder ? 'var(--accent)' : 'transparent', color: '#03140d' }}>{p.garder ? '✓' : ''}</span>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: 'block', fontSize: 14.5 }}>{p.emoji} {p.titre}</span>
                 <span className="small muted" style={{ fontSize: 11.5 }}>
-                  {p.type === 'tache' ? `Tâche · ${p.echeance ? `avant le ${dateCourte(p.echeance)}` : QUAND[p.horizon]}` : `🎯 Objectif ${p.type === 'moyen' ? 'à moyen' : 'à long'} terme · ${p.etapes?.length ?? 0} étapes`} · {p.categorie}
+                  {p.type === 'tache' ? `Tâche · ${p.echeance ? `avant le ${dateCourte(p.echeance)}` : QUAND[p.horizon]}` : `Objectif ${p.type === 'moyen' ? 'à moyen' : 'à long'} terme · ${p.etapes?.length ?? 0} étapes`} · {p.categorie}
                 </span>
               </span>
             </button>
@@ -192,7 +192,7 @@ function FicheTache({ t, toutes, fermer, actions }: { t: Tache | null; toutes: C
   if (t && pour !== t.o.id) { setPour(t.o.id); setTitre(t.o.titre); setLien(t.lien ? lienTexte(t.lien) : '') }
   const maj = async (o: Partial<ObjectifVie>) => { if (t) { await actions.sauverObjectif({ ...t.o, ...o }); fermer() } }
   return (
-    <Fiche ouverte={!!t} fermer={fermer} titre="📋 Tâche">
+    <Fiche ouverte={!!t} fermer={fermer} titre="Tâche">
       {t && (
         <div>
           <input className="field" value={titre} onChange={(e) => setTitre(e.target.value)} />
@@ -220,10 +220,10 @@ function FicheTache({ t, toutes, fermer, actions }: { t: Tache | null; toutes: C
 export function EpinglerEtape({ d, cle, i, titre, categorie, actions }: { d: Donnees; cle: string; i: number; titre: string; categorie: string; actions: ActionsVie }) {
   const jour = aujourdhui()
   const deja = taches(d, jour).find((t) => t.lien?.cle === cle && t.lien.etape === i && !t.fait)
-  if (deja) return <span className="small muted" style={{ fontSize: 11, flex: 'none' }}>📋 {deja.horizon === 'jour' ? 'aujourd\'hui' : 'en to-do'}</span>
+  if (deja) return <span className="small muted" style={{ fontSize: 11, flex: 'none' }}>{deja.horizon === 'jour' ? 'aujourd\'hui' : 'en to-do'}</span>
   return (
     <motion.button whileTap={{ scale: 0.85 }} className="chip" style={{ padding: '4px 9px', fontSize: 12, flex: 'none' }}
-      onClick={(e) => { e.stopPropagation(); vibrer(8); actions.sauverObjectif(nouvelleTache(titre, 'semaine', jour, { cle, etape: i }, categorie)) }}>📌 to-do</motion.button>
+      onClick={(e) => { e.stopPropagation(); vibrer(8); actions.sauverObjectif(nouvelleTache(titre, 'semaine', jour, { cle, etape: i }, categorie)) }}>+ to-do</motion.button>
   )
 }
 
@@ -268,11 +268,11 @@ function CarteObjectif({ d, c, actions }: { d: Donnees; c: Cible; actions: Actio
       <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginBottom: etapes.length ? 10 : 0 }}>
         <Anneau valeur={total ? Math.round((n / total) * 100) : 0} couleur={coul} taille={70} titre="" />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="small muted" style={{ letterSpacing: '.06em' }}>TON OBJECTIF</div>
-          <div style={{ fontWeight: 600, fontSize: 17 }}>{o.emoji} {o.titre}</div>
+          <div className="small" style={{ color: coul }}>Ton objectif</div>
+          <div style={{ fontWeight: 500, fontSize: 17, lineHeight: 1.3 }}>{o.emoji} {o.titre}</div>
           <div className="small muted">
             {etapes.length ? `${n}/${etapes.length} étapes · +${x.etape} XP / étape · +${x.fin} à la fin` : `${n}/${liees.length} tâches faites`}
-            {o.echeance ? ` · ⏳ ${jusqua(o.echeance)} j` : ''}{enCours ? ` · 📋 ${enCours} en to-do` : ''}
+            {o.echeance ? ` · ${jusqua(o.echeance)} j` : ''}{enCours ? ` · ${enCours} en to-do` : ''}
           </div>
         </div>
         <button className="chip" style={{ padding: '6px 10px' }} onClick={() => setMenu(true)} aria-label="Options">⋯</button>
@@ -307,7 +307,7 @@ function FicheNouvelObjectif({ d, type, ouverte, fermer, actions }: { d: Donnees
   return (
     <Fiche ouverte={ouverte} fermer={fermer} titre={type === 'moyen' ? 'Objectif à moyen terme' : 'Objectif à long terme'}>
       <div className="seg" style={{ display: 'flex', marginBottom: 14 }}>
-        {([['idees', '💡 Idées'], ['mien', '✍️ Le mien']] as const).map(([v, nom]) => (
+        {([['idees', 'Idées'], ['mien', 'Le mien']] as const).map(([v, nom]) => (
           <button key={v} className={onglet === v ? 'on' : ''} style={{ flex: 1, padding: '8px 6px' }} onClick={() => { vibrer(6); setOnglet(v) }}>{nom}</button>
         ))}
       </div>
@@ -315,9 +315,9 @@ function FicheNouvelObjectif({ d, type, ouverte, fermer, actions }: { d: Donnees
         <div>
           <p className="small muted" style={{ marginTop: 0 }}>Des objectifs proposés par l'app (dont certains taillés pour ton profil). Adopte-en un : ses étapes arrivent prêtes, et tu peux les envoyer dans ta to-do.</p>
           {radar.length > 0 && <>
-            <div className="small" style={{ fontWeight: 600, margin: '4px 0 2px', color: 'var(--accent)' }}>🕸️ Pour tes points faibles (ta fiche de personnage)</div>
+            <div className="small" style={{ fontWeight: 600, margin: '4px 0 2px', color: 'var(--accent)' }}>Pour les côtés ternes de ta pierre</div>
             <div style={{ marginBottom: 10 }}><ObjectifsRadar liste={radar} adopter={creer} /></div>
-            <div className="small" style={{ fontWeight: 600, margin: '4px 0 2px' }}>💡 Autres idées</div>
+            <div className="small" style={{ fontWeight: 600, margin: '4px 0 2px' }}>Autres idées</div>
           </>}
           {idees(d, jour, type).map((p) => (
             <div key={p.id} className="row" style={{ padding: '10px 0', borderTop: '1px solid var(--line)', gap: 10 }}>

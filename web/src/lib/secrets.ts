@@ -103,10 +103,10 @@ const SECRETS: Modele[] = [
     indice: 'Toute une branche, jusqu\'au bout.', desc: 'Apprendre tous les rangs d\'une branche de talents.',
     test: (d) => BRANCHES.some((b) => b.talents.every((t) => rangTalent(d, t.id) >= t.max)) },
   { id: 'rang-or', domaine: 'vie', emoji: '🥇', nom: 'Fiche dorée', rarete: 'legendaire',
-    indice: 'Un indice qui brille.', desc: 'Atteindre un indice global de 65 (rang Or) sur ta fiche de personnage.',
+    indice: 'Un indice qui brille.', desc: 'Amener ta pierre à 65 points.',
     test: (_, c) => rangGlobal(c.caracs()).indice >= 65 },
   { id: 'renaissance', domaine: 'vie', emoji: '🎨', nom: 'Homme de la Renaissance', rarete: 'mythique', style: 'theme-eclipse',
-    indice: 'Bon en tout, en même temps.', desc: 'Les 6 caractéristiques de ta fiche à 50 ou plus en même temps.',
+    indice: 'Bon en tout, en même temps.', desc: 'Les 6 facettes de ta pierre à 50 ou plus en même temps.',
     test: (_, c) => c.caracs().every((x) => x.valeur >= 50) },
 ]
 export const NB_SECRETS = SECRETS.length

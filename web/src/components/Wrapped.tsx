@@ -10,6 +10,9 @@ import { badges, COLLECTIONS, trophees, NIVEAUX_TROPHEE } from '../lib/gamificat
 import { moisAnnee } from '../lib/objectifs'
 import type { Donnees } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
+import { maPierre } from '../lib/pierre'
+import { Gemme } from './Glyphe'
+import { Pierre } from './Pierre'
 import { wrapped as calculer } from '../lib/wrapped'
 
 const DUREE = 6500   // ms par écran
@@ -34,14 +37,14 @@ export function Ecart({ val, avant, unite = '', inverse = false, fmt = (x: numbe
 
 export const Gros = ({ children, delai = 0.15 }: { children: ReactNode; delai?: number }) => (
   <motion.div initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: delai, type: 'spring', stiffness: 180, damping: 13 }}
-    style={{ fontSize: 80, fontWeight: 200, lineHeight: 1, letterSpacing: '-0.03em', margin: '8px 0 10px' }}>{children}</motion.div>
+    style={{ fontSize: 88, fontWeight: 150, lineHeight: 1, letterSpacing: '-0.04em', margin: '8px 0 10px' }}>{children}</motion.div>
 )
 export const Ligne = ({ children, i }: { children: ReactNode; i: number }) => (
   <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 + i * 0.25 }}
     style={{ fontSize: 17, margin: '10px 0', lineHeight: 1.35 }}>{children}</motion.div>
 )
 export const Surtitre = ({ children }: { children: ReactNode }) => (
-  <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 0.85, y: 0 }} style={{ fontSize: 11, letterSpacing: '.22em', fontWeight: 500, textTransform: 'uppercase' }}>{children}</motion.div>
+  <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 0.85, y: 0 }} style={{ fontSize: 16 }}>{children}</motion.div>
 )
 
 export function Wrapped({ d, lundi, fermer }: { d: Donnees; lundi: string; fermer: () => void }) {
@@ -52,19 +55,19 @@ export function Wrapped({ d, lundi, fermer }: { d: Donnees; lundi: string; ferme
   const ecrans: Ecran[] = [
     { fond: '#6a4cc4', contenu: <>
       <Surtitre>Ton Wrapped</Surtitre>
-      <Gros>🎬</Gros>
+      <div style={{ margin: '6px 0 10px -34px', width: 'fit-content' }}><Pierre stade={maPierre(d).stade} taille={230} humeur="joie" eclat={1} /></div>
       <div style={{ fontSize: 30, fontWeight: 300, lineHeight: 1.1 }}>La semaine du {dateCourte(w.lundi)} au {dateCourte(w.dimanche)}</div>
       <Ligne i={0}>{w.enCours ? 'Elle n\'est pas finie, mais voilà déjà le bilan.' : 'Installe-toi. On fait le bilan.'}</Ligne>
     </> },
     { fond: '#3ddc97', contenu: <>
-      <Surtitre>💚 Récupération</Surtitre>
+      <Surtitre>Récupération</Surtitre>
       <Gros>{w.recup.moy != null ? `${Math.round(w.recup.moy)} %` : '–'}</Gros>
       <Ecart val={w.recup.moy} avant={w.recup.avant} unite=" pts" />
       <Ligne i={0}>{w.recup.verts} jour{w.recup.verts > 1 ? 's' : ''} dans le vert sur {w.recup.jours}</Ligne>
       {w.recup.meilleur && <Ligne i={1}>Ton meilleur réveil : <strong>{w.recup.meilleur.score} %</strong> le {dateCourte(w.recup.meilleur.jour)}</Ligne>}
     </> },
     { fond: '#9888f0', contenu: <>
-      <Surtitre>🌙 Sommeil</Surtitre>
+      <Surtitre>Sommeil</Surtitre>
       <Gros>{duree(w.sommeil.moy)}</Gros>
       <Ecart val={w.sommeil.moy} avant={w.sommeil.avant} fmt={(x) => `${Math.round(x)} min`} />
       <Ligne i={0}>par nuit en moyenne (ton besoin : {duree(w.sommeil.besoin)})</Ligne>
@@ -72,15 +75,15 @@ export function Wrapped({ d, lundi, fermer }: { d: Donnees; lundi: string; ferme
       {w.sommeil.coucher && <Ligne i={2}>Au lit vers <strong>{w.sommeil.coucher}</strong> en moyenne{w.sommeil.dette > 60 ? ` · dette de ${duree(w.sommeil.dette)}` : ''}</Ligne>}
     </> },
     { fond: '#5aa9f0', contenu: <>
-      <Surtitre>🔥 Entraînement</Surtitre>
+      <Surtitre>Entraînement</Surtitre>
       <Gros>{w.sport.seances + w.sport.courses}</Gros>
       <Ligne i={-1}>séance{w.sport.seances + w.sport.courses > 1 ? 's' : ''} cette semaine</Ligne>
-      <Ligne i={0}>🤸 {w.sport.seances} de calisthénie <span style={{ opacity: 0.7 }}>(semaine d'avant : {w.sport.seancesAvant})</span></Ligne>
-      {w.sport.courses > 0 && <Ligne i={1}>🏃 {w.sport.courses} course{w.sport.courses > 1 ? 's' : ''}, <strong>{nb(w.sport.km, 1)} km</strong> <span style={{ opacity: 0.7 }}>(avant : {nb(w.sport.kmAvant, 1)})</span></Ligne>}
+      <Ligne i={0}>{w.sport.seances} de calisthénie <span style={{ opacity: 0.7 }}>(semaine d'avant : {w.sport.seancesAvant})</span></Ligne>
+      {w.sport.courses > 0 && <Ligne i={1}>{w.sport.courses} course{w.sport.courses > 1 ? 's' : ''}, <strong>{nb(w.sport.km, 1)} km</strong> <span style={{ opacity: 0.7 }}>(avant : {nb(w.sport.kmAvant, 1)})</span></Ligne>}
       <Ligne i={2}>Charge totale : <strong>{Math.round(w.sport.effort)} pts</strong>{w.sport.effortAvant ? ` (${w.sport.effort >= w.sport.effortAvant ? '+' : '−'}${Math.round(Math.abs(w.sport.effort / w.sport.effortAvant - 1) * 100)} %)` : ''}</Ligne>
     </> },
     { fond: '#e6c178', contenu: <>
-      <Surtitre>🏆 Tes perfs</Surtitre>
+      <Surtitre>Tes perfs</Surtitre>
       {w.records.length ? <>
         <Gros>{w.records.length}</Gros>
         <Ligne i={-1}>record{w.records.length > 1 ? 's' : ''} battu{w.records.length > 1 ? 's' : ''}</Ligne>
@@ -89,18 +92,18 @@ export function Wrapped({ d, lundi, fermer }: { d: Donnees; lundi: string; ferme
         <Gros>0</Gros>
         <Ligne i={0}>record cette semaine. Ça arrive : les records se préparent pendant les semaines calmes.</Ligne>
       </>}
-      {w.prevision && <Ligne i={3}>🔮 À ce rythme : <strong>{w.prevision.exercice} {w.prevision.cap} {w.prevision.unite}</strong> vers {moisAnnee(w.prevision.date)}</Ligne>}
+      {w.prevision && <Ligne i={3}>À ce rythme : <strong>{w.prevision.exercice} {w.prevision.cap} {w.prevision.unite}</strong> vers {moisAnnee(w.prevision.date)}</Ligne>}
     </> },
     ...(w.missions.score == null ? [] : [{ fond: '#9888f0', contenu: <>
-      <Surtitre>🎯 Missions</Surtitre>
+      <Surtitre>Missions</Surtitre>
       <Gros>{Math.round(w.missions.score! * 100)} %</Gros>
       <Ligne i={-1}>de tes missions du jour accomplies</Ligne>
-      <Ligne i={0}>✨ {w.missions.parfaites} journée{w.missions.parfaites > 1 ? 's' : ''} parfaite{w.missions.parfaites > 1 ? 's' : ''}</Ligne>
-      <Ligne i={1}>📆 {w.missions.hebdosOk}/{w.missions.hebdos} missions de la semaine</Ligne>
+      <Ligne i={0}>{w.missions.parfaites} journée{w.missions.parfaites > 1 ? 's' : ''} parfaite{w.missions.parfaites > 1 ? 's' : ''}</Ligne>
+      <Ligne i={1}>{w.missions.hebdosOk}/{w.missions.hebdos} missions de la semaine</Ligne>
       <Ligne i={2}><strong>{w.missions.xp >= 0 ? '+' : ''}{w.missions.xp} XP</strong> gagnés</Ligne>
     </> }]),
     ...(debloques.length ? [{ fond: '#e07ab8', contenu: <>
-      <Surtitre>🎖️ Débloqué cette semaine</Surtitre>
+      <Surtitre>Débloqué cette semaine</Surtitre>
       <Gros>{debloques.length}</Gros>
       {debloques.slice(0, 5).map((n, i) => <Ligne key={n} i={i}>{n}</Ligne>)}
       {debloques.length > 5 && <Ligne i={5}>… et {debloques.length - 5} autre{debloques.length > 6 ? 's' : ''}</Ligne>}
@@ -108,10 +111,7 @@ export function Wrapped({ d, lundi, fermer }: { d: Donnees; lundi: string; ferme
     { fond: '#e6c178', contenu: <>
       <Surtitre>Ton titre de la semaine</Surtitre>
       <motion.div initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ delay: 0.2, type: 'spring', stiffness: 160, damping: 10 }}
-        style={{ position: 'relative', width: 120, height: 120, margin: '26px 0 22px', display: 'grid', placeItems: 'center', fontSize: 56 }}>
-        <div className="couronne" style={{ inset: -24, filter: 'blur(18px)' }} />
-        <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: '#030405' }} />
-        <span style={{ position: 'relative' }}>{w.titre.emoji}</span></motion.div>
+        style={{ margin: '34px 0 34px 14px', width: 'fit-content' }}><Gemme couleur="#e6c178" taille={132} anime>{w.titre.emoji}</Gemme></motion.div>
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }} style={{ fontSize: 36, fontWeight: 200, lineHeight: 1.1 }}>{w.titre.nom}</motion.div>
       <Ligne i={1}>{w.titre.phrase}</Ligne>
     </> },
@@ -122,7 +122,7 @@ export function Wrapped({ d, lundi, fermer }: { d: Donnees; lundi: string; ferme
 
 export interface Ecran { fond: string; contenu: ReactNode }
 /** Le lecteur façon « stories » : défilement automatique, barres de progression, boutons à la fin */
-export function Histoires({ ecrans, fermer, fin = "C'est parti 💪" }: { ecrans: Ecran[]; fermer: () => void; fin?: string }) {
+export function Histoires({ ecrans, fermer, fin = "C'est parti" }: { ecrans: Ecran[]; fermer: () => void; fin?: string }) {
   const [i, setI] = useState(0)
   const dernier = i === ecrans.length - 1
   useEffect(() => {
@@ -164,7 +164,7 @@ export function Histoires({ ecrans, fermer, fin = "C'est parti 💪" }: { ecrans
       {dernier && (
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1 }}
           style={{ position: 'absolute', left: 24, right: 24, bottom: 'calc(env(safe-area-inset-bottom) + 28px)', display: 'flex', gap: 10, maxWidth: 460, margin: '0 auto' }}>
-          <button className="btn ghost" style={{ flex: 1 }} onClick={() => setI(0)}>↺ Revoir</button>
+          <button className="btn ghost" style={{ flex: 1 }} onClick={() => setI(0)}>Revoir</button>
           <button className="btn" style={{ flex: 1 }} onClick={fermer}>{fin}</button>
         </motion.div>
       )}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Celebration, Collections, EditionLimitee, GrilleBadges, Presque, SalleTrophees } from '../components/Recompenses'
 import { COSMETIQUES, cosmetiquesDebloques } from '../lib/arsenal'
 import { CarteNiveau } from '../components/Personnage'
+import { VuePierre } from '../components/VuePierre'
 import { lireDeblocages, noterDeblocages, type Deblocages, type Nouveaute } from '../lib/deblocages'
 import { ReglagesNotifications } from '../components/ReglagesNotifications'
 import { ReglagesMontre } from '../components/ReglagesMontre'
@@ -11,11 +12,11 @@ import { enregistrerDeblocages } from '../lib/data'
 import type { Donnees, ObjectifVie } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 
-/** Onglet Profil : ton niveau, tes trophées et badges (sport + vie), tes réglages */
-type VueProfil = 'trophees' | 'badges' | 'reglages'
+/** Onglet Profil : ta pierre et ton niveau, tes trophées et badges (sport + vie), tes réglages */
+type VueProfil = 'pierre' | 'trophees' | 'badges' | 'reglages'
 
 export function Profil({ d, sauverObjectif, testerNotification, deconnecter }: { d: Donnees; sauverObjectif?: (o: ObjectifVie) => Promise<void>; testerNotification?: () => Promise<void>; deconnecter?: () => void }) {
-  const [vue, setVue] = useState<VueProfil>('trophees')
+  const [vue, setVue] = useState<VueProfil>('pierre')
   const [domaine, setDomaine] = useState<'sport' | 'vie'>('sport')
   const listeTrophees = useMemo(() => trophees(d), [d])
   const listeBadges = useMemo(() => badges(d), [d])
@@ -52,25 +53,30 @@ export function Profil({ d, sauverObjectif, testerNotification, deconnecter }: {
   return (
     <div>
       <h1 className="page-title">Profil</h1>
-      <div className="page-sub">{obtenus} badge{obtenus > 1 ? 's' : ''} sur {listeBadges.length} · {listeTrophees.filter((x) => x.valeur >= x.seuils[0]).length} trophées · {listeCollections.filter((c) => c.complete).length}/{listeCollections.length} collections</div>
-      <CarteNiveau d={d} liste={listeBadges} adopter={sauverObjectif} />
-      <ArsenalApercu d={d} />
-
-      <div className="seg" style={{ display: 'flex', margin: '22px 0 6px' }}>
-        {([['trophees', '🏆 Trophées'], ['badges', '🎖️ Badges'], ['reglages', '⚙️ Réglages']] as const).map(([v, nom]) => (
+      <div className="page-sub" style={{ marginBottom: 14 }}>{obtenus} badge{obtenus > 1 ? 's' : ''} sur {listeBadges.length} · {listeTrophees.filter((x) => x.valeur >= x.seuils[0]).length} trophées · {listeCollections.filter((c) => c.complete).length}/{listeCollections.length} collections</div>
+      <div className="seg" style={{ display: 'flex', margin: '0 0 6px' }}>
+        {([['pierre', 'Pierre'], ['trophees', 'Trophées'], ['badges', 'Badges'], ['reglages', 'Réglages']] as const).map(([v, nom]) => (
           <button key={v} className={vue === v ? 'on' : ''} style={{ flex: 1, padding: '9px 4px', fontSize: 13.5 }} onClick={() => { vibrer(6); setVue(v) }}>{nom}</button>
         ))}
       </div>
-      {vue !== 'reglages' && (
+      {(vue === 'trophees' || vue === 'badges') && (
         <div className="chips" style={{ margin: '10px 0 0' }}>
-          {([['sport', '🏋️ Sport'], ['vie', '🌱 Vie']] as const).map(([v, nom]) => (
+          {([['sport', 'Sport'], ['vie', 'Vie']] as const).map(([v, nom]) => (
             <button key={v} className={`chip${domaine === v ? ' on' : ''}`} onClick={() => { vibrer(6); setDomaine(v); setCollection(null) }}>{nom}</button>
           ))}
         </div>
       )}
 
+      {vue === 'pierre' && <>
+        <VuePierre d={d} adopter={sauverObjectif} />
+        <div className="section-title">Ton niveau et ton arsenal</div>
+        <CarteNiveau d={d} liste={listeBadges} />
+        <ArsenalApercu d={d} />
+      </>}
+
       {vue === 'trophees' && <>
         <div className="section-title">Salle des trophées</div>
+        <p className="small muted" style={{ margin: '-6px 4px 12px', lineHeight: 1.5 }}>Un grade par discipline, sur la même échelle que ta pierre : de Quartz à Éclipse.</p>
         <SalleTrophees liste={tr} dates={dates} />
         <div className="section-title">Presque !</div>
         <Presque badges={listeBadges} trophees={listeTrophees} />

@@ -4,6 +4,7 @@ import { arsenal, ligneCoffre, lignesContenu, tirerContenu, type Coffre as TypeC
 import { RARETES } from '../lib/gamification'
 import type { Donnees, SuiviVie } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
+import { Gemme, Monture } from './Glyphe'
 
 const COUPS = 3   // il faut taper 3 fois sur le coffre pour l'ouvrir
 
@@ -39,14 +40,14 @@ export function OuvertureCoffres({ d, fermer, sauver }: { d: Donnees; fermer: ()
         padding: 'calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px)', overflowX: 'hidden', overflowY: 'auto' }}>
       {!enCours ? (
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 44 }}>✨</div>
+          <Monture nom="coche" taille={60} />
           <div style={{ fontSize: 20, fontWeight: 300, margin: '8px 0 18px' }}>Plus de coffre pour l'instant</div>
           <button className="btn ghost" onClick={fermer}>Fermer</button>
         </div>
       ) : (
         <div style={{ width: '100%', maxWidth: 380, textAlign: 'center' }}>
-          <div style={{ fontSize: 12, letterSpacing: '.3em', fontWeight: 600, color: ouvert ? couleur : 'var(--muted)' }}>
-            {ouvert ? `COFFRE ${RARETES[ouvert.contenu.r].nom.toUpperCase()}` : `COFFRE · ${enCours.c.source.toUpperCase()}`}
+          <div style={{ fontSize: 15, color: ouvert ? couleur : 'var(--muted)' }}>
+            {enCours.c.source}
           </div>
           <motion.div animate={{ height: ouvert ? 150 : 230 }} style={{ position: 'relative', display: 'grid', placeItems: 'center', margin: '8px 0' }}>
             {/* Rayons de lumière derrière le coffre */}
@@ -63,12 +64,12 @@ export function OuvertureCoffres({ d, fermer, sauver }: { d: Donnees; fermer: ()
                   animate={coups ? { rotate: [0, -6 * coups, 6 * coups, -4 * coups, 0], scale: [1, 1.08, 1] } : { y: 0, rotate: 0 }}
                   exit={{ scale: 1.6, opacity: 0, transition: { duration: 0.25 } }}
                   transition={coups ? { duration: 0.35 } : { type: 'spring', stiffness: 260, damping: 14 }}
-                  style={{ fontSize: 120, lineHeight: 1, filter: `drop-shadow(0 0 ${10 + coups * 10}px ${indice})`, position: 'relative' }}>🎁</motion.button>
+                  style={{ position: 'relative' }}><Gemme couleur={indice} taille={158} anime>🎁</Gemme></motion.button>
               ) : (
                 <motion.div key="ouvert" initial={{ scale: 0.2, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 12 }}
                   style={{ position: 'relative' }}>
                   <div className={ouvert.contenu.r === 'mythique' ? 'mythique-texte' : undefined}
-                    style={{ fontSize: 40, fontWeight: 300, letterSpacing: '.06em', color: couleur, textShadow: `0 2px 14px #000, 0 0 34px ${couleur}` }}>{RARETES[ouvert.contenu.r].nom}</div>
+                    style={{ fontSize: 40, fontWeight: 250, letterSpacing: '-.02em', color: `color-mix(in srgb, ${couleur} 35%, #fff)`, textShadow: `0 2px 14px #000, 0 0 34px ${couleur}` }}>Coffre {RARETES[ouvert.contenu.r].nom.toLowerCase()}</div>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -88,8 +89,7 @@ export function OuvertureCoffres({ d, fermer, sauver }: { d: Donnees; fermer: ()
                   transition={{ delay: 0.35 + i * 0.28, type: 'spring', stiffness: 260, damping: 16 }}
                   style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', marginBottom: 8, borderRadius: 16, textAlign: 'left',
                     background: `linear-gradient(120deg, color-mix(in srgb, ${l.couleur} 16%, #0b0c0f), #08090bcc)`, border: `1px solid color-mix(in srgb, ${l.couleur} 50%, transparent)` }}>
-                  <span style={{ width: 40, height: 40, flex: 'none', borderRadius: 12, display: 'grid', placeItems: 'center', fontSize: 22,
-                    background: `radial-gradient(circle at 35% 30%, #fff4, color-mix(in srgb, ${l.couleur} 60%, transparent))` }}>{l.emoji}</span>
+                  <Gemme couleur={l.couleur} taille={44}>{l.emoji}</Gemme>
                   <span><span style={{ display: 'block', fontWeight: 600 }}>{l.texte}</span><span className="small muted">{l.sous}</span></span>
                 </motion.div>
               ))}

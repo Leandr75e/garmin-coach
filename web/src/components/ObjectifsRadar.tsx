@@ -5,6 +5,7 @@ import type { ObjectifRadar } from '../lib/caracteristiques'
 import { objectifDuRadar } from '../lib/todo'
 import type { ObjectifVie } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
+import { Monture } from './Glyphe'
 
 export function ObjectifsRadar({ liste, adopter }: { liste: ObjectifRadar[]; adopter?: (o: ObjectifVie) => Promise<void> }) {
   const [adopte, setAdopte] = useState<string | null>(null)
@@ -22,11 +23,10 @@ export function ObjectifsRadar({ liste, adopter }: { liste: ObjectifRadar[]; ado
       {liste.map((o, i) => (
         <motion.div key={o.titre} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * i }}
           style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '10px 0', borderTop: i ? '1px solid var(--line)' : 'none' }}>
-          <span style={{ width: 40, height: 40, flex: 'none', borderRadius: 12, display: 'grid', placeItems: 'center', fontSize: 20,
-            background: `color-mix(in srgb, ${o.carac.couleur} 16%, transparent)`, border: `1px solid color-mix(in srgb, ${o.carac.couleur} 40%, transparent)` }}>{o.emoji}</span>
+          <Monture nom={o.carac.id} couleur={o.carac.couleur} taille={42} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 14.5, lineHeight: 1.25 }}>{o.titre}</div>
-            <div className="small muted" style={{ fontSize: 11.5, marginTop: 2 }}>{o.pourquoi} · {o.etapes.length} étapes</div>
+            <div style={{ fontWeight: 500, fontSize: 14.5, lineHeight: 1.3 }}>{o.titre}</div>
+            <div className="small muted" style={{ fontSize: 11.5, marginTop: 2 }}>{o.pourquoi}, en {o.etapes.length} étapes</div>
           </div>
           {adopter && (
             <button className="chip on" style={{ flex: 'none', fontSize: 12.5 }}

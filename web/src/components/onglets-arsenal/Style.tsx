@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { motion } from 'motion/react'
 import { COSMETIQUES, ligneAchat, ligneStyle, nomTheme, prixCosmetique, prixEveil, type Cosmetique, type Emplacement, type EtatArsenal } from '../../lib/arsenal'
 import { RARETES } from '../../lib/gamification'
@@ -12,9 +12,9 @@ function Apercu({ c }: { c: Cosmetique }) {
   if (c.slot === 'theme') {
     // Une mini-app dans le thème : son fond, son décor, sa typo de titre, une carte et un bouton.
     // Image fixe (pas d'animation ni de flou) : 17 aperçus animés en même temps faisaient saccader l'onglet
-    const [h1, h2] = c.halos ?? ['#3a2f8f', '#0f6b5a'], t = nomTheme(c)
+    const [h1, h2] = c.halos ?? ['color-mix(in srgb, var(--pierre-1) 45%, #000)', 'color-mix(in srgb, var(--pierre-2) 40%, #000)'], t = nomTheme(c)
     return (
-      <div className="apercu-theme" data-theme={t}>
+      <div className="apercu-theme" data-theme={t} style={c.halos ? undefined : { '--accent': 'var(--pierre-1)', '--accent-2': 'var(--pierre-2)' } as CSSProperties}>
         <div className="mini-halo" style={{ left: -34, top: -36, background: `radial-gradient(circle, ${h1}, transparent 68%)` }} />
         <div className="mini-halo" style={{ right: -36, bottom: -40, background: `radial-gradient(circle, ${h2}, transparent 68%)` }} />
         <div className="decor" data-theme={t} />
@@ -47,20 +47,20 @@ export function Style({ d, a, sauver }: { d: Donnees; a: EtatArsenal; sauver: (s
         {SLOTS.map(([s, nom]) => <button key={s} className={`chip${slot === s ? ' on' : ''}`} onClick={() => { vibrer(6); setSlot(s) }}>{nom}</button>)}
       </div>
       <p className="small muted" style={{ margin: '0 0 12px', fontSize: 12.5 }}>
-        {slot === 'theme' ? 'Change toute l\'identité de l\'app : couleurs, fond, verre des cartes, arrondis, typo des titres et un décor animé.'
+        {slot === 'theme' ? 'Change toute l\'identité de l\'app : couleurs, fond, verre des cartes, arrondis, typo des titres et un décor animé. Aurore, le thème de départ, prend la couleur de ta pierre.'
           : slot === 'cadre' ? 'Entoure ton niveau dans le Profil, avec sa couronne lumineuse.'
           : 'Remplace ton grade sous ton niveau, dans le Profil.'}
       </p>
       {slot === 'theme' && (() => {
         // ✦ Éveil du thème porté : des effets en plus, pour toujours (un achat par thème)
-        const t = a.style.theme, ev = a.style.eveilles.has(t.id), prix = prixEveil(d, t), coul = t.accent?.[0] ?? '#3ddc97'
+        const t = a.style.theme, ev = a.style.eveilles.has(t.id), prix = prixEveil(d, t), coul = t.accent?.[0] ?? 'var(--accent)'
         return (
           <div className="card" style={{ marginBottom: 12, padding: 14, position: 'relative', overflow: 'hidden',
             background: `linear-gradient(135deg, color-mix(in srgb, ${coul} ${ev ? 20 : 10}%, transparent), transparent 60%), var(--card)`,
             borderColor: `color-mix(in srgb, ${coul} ${ev ? 60 : 30}%, transparent)` }}>
             <div className="row" style={{ alignItems: 'center' }}>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 700, color: coul }}>✦ Éveil · {t.nom}</div>
+                <div style={{ fontSize: 16, color: coul }}>Éveil du thème {t.nom}</div>
                 <div className="small muted" style={{ fontSize: 12, marginTop: 2, lineHeight: 1.35 }}>
                   {ev ? 'Ton thème est éveillé : titres lumineux, décor plus intense, étincelles et onglets qui brillent.'
                     : 'Pour le thème que tu portes : titres lumineux, décor plus intense, étincelles et onglets qui brillent. Pour toujours.'}
@@ -82,18 +82,18 @@ export function Style({ d, a, sauver }: { d: Donnees; a: EtatArsenal; sauver: (s
                 background: sur ? `linear-gradient(165deg, color-mix(in srgb, ${r.couleur} 18%, var(--card)), var(--card) 75%)` : 'var(--card)',
                 border: `1px solid ${sur ? r.couleur : a_ ? `color-mix(in srgb, ${r.couleur} 35%, transparent)` : 'var(--line)'}` }}>
               <div style={{ filter: a_ || prix != null ? 'none' : 'grayscale(.6) opacity(.6)' }}><Apercu c={c} /></div>
-              <div style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.2 }}>{c.slot === 'titre' && c.id !== 'titre-niveau' ? r.nom : c.nom}{a.style.eveilles.has(c.id) && <span style={{ color: c.accent?.[0] }}> ✦</span>}</div>
-              {c.slot !== 'titre' && <div style={{ fontSize: 10, color: r.couleur, fontWeight: 600, marginTop: -4 }}>{r.nom}</div>}
+              <div style={{ fontSize: 12.5, fontWeight: 500, lineHeight: 1.2 }}>{c.slot === 'titre' && c.id !== 'titre-niveau' ? r.nom : c.nom}{a.style.eveilles.has(c.id) && <span style={{ color: c.accent?.[0] }}> ✦</span>}</div>
+              {c.slot !== 'titre' && <div style={{ fontSize: 11, color: r.couleur, marginTop: -4 }}>{r.nom}</div>}
               {sur ? <span style={{ fontSize: 11.5, fontWeight: 700, color: r.couleur }}>✓ Porté</span>
                 : a_ ? <span className="small muted" style={{ fontSize: 11.5 }}>Porter</span>
-                : c.deblocage ? <span className="small muted" style={{ fontSize: 11 }}>🔒 {c.deblocage.texte}</span>
-                : prix == null ? <span className="small muted" style={{ fontSize: 11 }}>🎁 Coffres</span>
+                : c.deblocage ? <span className="small muted" style={{ fontSize: 11 }}>{c.deblocage.texte}</span>
+                : prix == null ? <span className="small muted" style={{ fontSize: 11 }}>Dans les coffres</span>
                 : <Confirmer texte={`🪙 ${prix}`} confirmer="Acheter ?" desactive={a.pieces < prix} faire={() => acheter(c, prix)} />}
             </motion.div>
           )
         })}
       </div>
-      <p className="small muted" style={{ margin: '12px 0 0', fontSize: 12 }}>🎁 Légendaires et Mythiques : seulement dans les coffres. 🔒 À débloquer : badges secrets (Profil › Badges), niveau, collections.</p>
+      <p className="small muted" style={{ margin: '12px 0 0', fontSize: 12 }}>Légendaires et Mythiques : seulement dans les coffres. À débloquer : badges secrets (Profil › Badges), niveau, collections.</p>
     </div>
   )
 }

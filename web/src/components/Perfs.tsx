@@ -52,22 +52,22 @@ function Stat({ label, valeur, sous, couleur }: { label: string; valeur: string;
 /* ---------- 🔮 Prévision d'un exercice ---------- */
 function CartePrevision({ prev, unite }: { prev: NonNullable<ReturnType<typeof previsionExercice>>; unite: string }) {
   const v = (x: number) => `${nb(x, x % 1 && x < 20 ? 1 : 0)} ${unite}`
-  const fiab = { bonne: '● tendance nette', moyenne: '◐ tendance moyenne', faible: '○ encore peu de données' }[prev.fiabilite]
+  const fiab = { bonne: 'tendance nette', moyenne: 'tendance moyenne', faible: 'encore peu de données' }[prev.fiabilite]
   return (
     <div style={{ marginTop: 12, padding: 12, borderRadius: 14, background: 'linear-gradient(150deg, #9888f014, transparent 70%), var(--card)', border: '1px solid #9888f030' }}>
       <div className="row small" style={{ marginBottom: 6 }}>
-        <strong>🔮 Prévision</strong><span className="muted" style={{ fontSize: 11 }}>{fiab}</span>
+        <strong>Prévision</strong><span className="muted" style={{ fontSize: 11 }}>{fiab}</span>
       </div>
       {prev.dateCap ? (
         <>
-          <div style={{ fontSize: 15 }}>🎯 <strong>{v(prev.cap)}</strong> vers <strong style={{ color: VIOLET }}>{moisAnnee(prev.dateCap)}</strong>
+          <div style={{ fontSize: 15 }}><strong>{v(prev.cap)}</strong> vers <strong style={{ color: VIOLET }}>{moisAnnee(prev.dateCap)}</strong>
             <span className="small muted"> (dans {dansCombien(prev.dateCap)})</span></div>
           {prev.dans4Semaines != null && prev.dans4Semaines > prev.record && (
-            <div className="small" style={{ marginTop: 4 }}>📆 Dans 4 semaines : environ <strong>{v(prev.dans4Semaines)}</strong> <span className="muted">(+{v(prev.parSemaine)} par semaine)</span></div>
+            <div className="small" style={{ marginTop: 4 }}>Dans 4 semaines : environ <strong>{v(prev.dans4Semaines)}</strong> <span className="muted">(+{v(prev.parSemaine)} par semaine)</span></div>
           )}
         </>
       ) : prev.plateau >= 4 || prev.parSemaine < 0 ? (
-        <div className="small">⏸️ <strong>Plateau</strong>{prev.plateau ? ` : pas de record depuis ${prev.plateau} séances` : ''}. Change de stimulus : une variante plus facile en volume, des négatives, ou une semaine plus légère pour laisser les tendons rattraper.</div>
+        <div className="small"><strong>Plateau</strong>{prev.plateau ? ` : pas de record depuis ${prev.plateau} séances` : ''}. Change de stimulus : une variante plus facile en volume, des négatives, ou une semaine plus légère pour laisser les tendons rattraper.</div>
       ) : (
         <div className="small muted">Encore 2-3 séances sur au moins 10 jours, et je te dis quand tu atteindras {v(prev.cap)}.</div>
       )}
@@ -110,26 +110,26 @@ function Exercice({ liste }: { liste: Progression[] }) {
                 tickFormatter={(x) => dateCourte(new Date(x).toISOString().slice(0, 10))} minTickGap={30} />
               <YAxis stroke="#5d636d" fontSize={11} tickLine={false} axisLine={false} width={34} domain={[0, (m: number) => Math.ceil(m * 1.15)]} />
               <Tooltip {...tip} labelFormatter={(x) => dateCourte(new Date(Number(x)).toISOString().slice(0, 10))}
-                formatter={(v, n) => [`${nb(Number(v), Number(v) % 1 ? 1 : 0)} ${unite}`, n === 'record' ? '🏆 record' : n === 'projection' ? '🔮 projection' : 'séance']} />
+                formatter={(v, n) => [`${nb(Number(v), Number(v) % 1 ? 1 : 0)} ${unite}`, n === 'record' ? 'record' : n === 'projection' ? 'projection' : 'séance']} />
               <ReferenceLine y={record} stroke={OR} strokeDasharray="4 4" strokeOpacity={0.6} />
               <Line dataKey="valeur" stroke={VERT} strokeWidth={2.5} dot={{ r: 3 }} />
               <Scatter dataKey="record" fill={OR} shape="star" />
               <Line dataKey="projection" stroke={VIOLET} strokeDasharray="6 5" strokeWidth={2} dot={false} connectNulls />
               {prev?.dateCap && <ReferenceLine y={prev.cap} stroke={VIOLET} strokeDasharray="2 4" strokeOpacity={0.5}
-                label={{ value: `🎯 ${prev.cap} ${unite}`, position: 'insideTopLeft', fill: VIOLET, fontSize: 11 }} />}
+                label={{ value: `${prev.cap} ${unite}`, position: 'insideTopLeft', fill: VIOLET, fontSize: 11 }} />}
             </ComposedChart>
           </ResponsiveContainer>
         </div>
       ) : <p className="small muted">Note une 2e séance pour voir ta courbe.</p>}
       {prev && <CartePrevision prev={prev} unite={unite} />}
       {p != null && Math.abs(p) >= 0.05 && (
-        <p className="small" style={{ margin: '6px 0 0' }}>{p > 0 ? '📈' : '📉'} Tendance des 10 dernières séances : <strong>{p > 0 ? '+' : ''}{nb(p, 1)} {unite} par semaine</strong></p>
+        <p className="small" style={{ margin: '6px 0 0' }}>Tendance des 10 dernières séances : <strong>{p > 0 ? '+' : ''}{nb(p, 1)} {unite} par semaine</strong></p>
       )}
       <div className="small muted" style={{ marginTop: 12, marginBottom: 4 }}>Historique</div>
       {[...pts].reverse().slice(0, 8).map((x) => (
         <div key={x.jour} className="row small" style={{ padding: '6px 0', borderTop: '1px solid var(--line)' }}>
           <span>{dateCourte(x.jour)}{x.note ? <span className="muted"> · {x.note}</span> : null}</span>
-          <strong style={{ color: x.record ? OR : undefined }}>{x.record ? '🏆 ' : ''}{nb(x.valeur, x.valeur % 1 ? 1 : 0)} {unite}</strong>
+          <strong style={{ color: x.record ? OR : undefined }}>{x.record ? 'Record : ' : ''}{nb(x.valeur, x.valeur % 1 ? 1 : 0)} {unite}</strong>
         </div>
       ))}
     </>
@@ -167,7 +167,7 @@ function Course({ d }: { d: Donnees }) {
       <div className="seg" style={{ display: 'flex' }}>
         {(['distance', 'allure', 'fc'] as const).map((m) => (
           <button key={m} className={mesure === m ? 'on' : ''} style={{ flex: 1, padding: '7px 4px', fontSize: 13 }} onClick={() => { vibrer(6); setMesure(m) }}>
-            {{ distance: '📏 Distance', allure: '⏱️ Allure', fc: '❤️ FC' }[m]}
+            {{ distance: 'Distance', allure: 'Allure', fc: 'FC' }[m]}
           </button>
         ))}
       </div>
@@ -190,7 +190,7 @@ function Course({ d }: { d: Donnees }) {
       {prevCourse && (
         <div style={{ marginTop: 12, padding: 12, borderRadius: 14, background: 'linear-gradient(150deg, #5aa9f014, transparent 70%), var(--card)', border: '1px solid #5aa9f030' }}>
           <div className="row small" style={{ marginBottom: 8 }}>
-            <strong>🔮 Tes chronos estimés aujourd'hui</strong>
+            <strong>Tes chronos estimés aujourd'hui</strong>
             <span className="muted" style={{ fontSize: 11 }}>d'après {nb(prevCourse.depuis.distance_km, 1)} km le {dateCourte(prevCourse.depuis.jour)}</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, textAlign: 'center' }}>
@@ -210,7 +210,7 @@ function Course({ d }: { d: Donnees }) {
       )}
       {p != null && mesure !== 'fc' && Math.abs(p) > (mesure === 'allure' ? 0.02 : 0.2) && (
         <p className="small" style={{ margin: '6px 0 0' }}>
-          {(mesure === 'allure' ? p < 0 : p > 0) ? '📈' : '📉'} Tendance des 10 dernières sorties :{' '}
+          Tendance des 10 dernières sorties :{' '}
           <strong>{mesure === 'allure' ? `${p < 0 ? '−' : '+'}${Math.round(Math.abs(p) * 60)} s/km par semaine` : `${p > 0 ? '+' : ''}${nb(p, 1)} km par semaine`}</strong>
         </p>
       )}
@@ -256,7 +256,7 @@ function NoterSeance({ d, enregistrer, fini }: { d: Donnees; enregistrer: (l: Pr
           <div key={ex} className="row" style={{ padding: '7px 0', borderTop: '1px solid var(--line)', gap: 10 }}>
             <span style={{ minWidth: 0 }}>
               <span className="small" style={{ display: 'block', fontWeight: 600 }}>{ex}</span>
-              <span className="small muted" style={{ fontSize: 11 }}>{rec ? `record ${nb(rec, rec % 1 ? 1 : 0)} ${u}` : 'pas encore de record'}{v > rec && rec ? ' · 🏆 nouveau record !' : ''}</span>
+              <span className="small muted" style={{ fontSize: 11 }}>{rec ? `record ${nb(rec, rec % 1 ? 1 : 0)} ${u}` : 'pas encore de record'}{v > rec && rec ? ', nouveau record !' : ''}</span>
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 'none' }}>
               <input className="field" inputMode="decimal" placeholder="–" value={valeurs[ex] ?? ''} style={{ width: 70, textAlign: 'center', borderColor: v > rec && rec ? OR : undefined }}
@@ -274,7 +274,7 @@ function NoterSeance({ d, enregistrer, fini }: { d: Donnees; enregistrer: (l: Pr
           <div className="seg">{['s', 'reps', 'kg'].map((u) => <button key={u} className={a.unite === u ? 'on' : ''} onClick={() => setAutres((l) => l.map((x, k) => (k === i ? { ...x, unite: u } : x)))}>{u}</button>)}</div>
         </div>
       ))}
-      <button className="chip" style={{ marginTop: 10 }} onClick={() => setAutres((l) => [...l, { nom: '', unite: 'reps', valeur: '' }])}>➕ Autre exercice</button>
+      <button className="chip" style={{ marginTop: 10 }} onClick={() => setAutres((l) => [...l, { nom: '', unite: 'reps', valeur: '' }])}>+ Autre exercice</button>
       <input className="field" style={{ marginTop: 12 }} placeholder="Note (élastique, bonne forme, poignet sensible…)" value={note} onChange={(e) => setNote(e.target.value)} />
       <motion.button className="btn" style={{ marginTop: 12 }} whileTap={{ scale: 0.97 }} disabled={envoi || !lignes.length}
         onClick={async () => {
@@ -314,7 +314,7 @@ export function Perfs({ d, enregistrer }: { d: Donnees; enregistrer: (l: Progres
       </div>
       <div className="card">
         <div className="seg" style={{ display: 'flex' }}>
-          {([['cali', '🤸 Calisthénie'], ['course', '🏃 Course']] as const).map(([v, nom]) => (
+          {([['cali', 'Calisthénie'], ['course', 'Course']] as const).map(([v, nom]) => (
             <button key={v} className={vue === v ? 'on' : ''} style={{ flex: 1, padding: '8px 6px' }} onClick={() => { vibrer(6); setVue(v) }}>{nom}</button>
           ))}
         </div>
@@ -333,7 +333,7 @@ export function Perfs({ d, enregistrer }: { d: Donnees; enregistrer: (l: Progres
           </motion.div>
         </AnimatePresence>
       </div>
-      <Fiche ouverte={noter} fermer={() => setNoter(false)} titre="📒 Noter ma séance">
+      <Fiche ouverte={noter} fermer={() => setNoter(false)} titre="Noter ma séance">
         <NoterSeance d={d} enregistrer={enregistrer} fini={() => setNoter(false)} />
       </Fiche>
     </>

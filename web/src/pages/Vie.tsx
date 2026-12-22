@@ -12,6 +12,7 @@ import {
   missionsDeLaSemaine, missionsDuJour, queteDeSaison, scoreJour, statsVie, suivi, XP_VIE, type Projet,
 } from '../lib/vie'
 import { vibrer } from '../lib/vibrer'
+import { Glyphe, Monture } from '../components/Glyphe'
 
 const LETTRES = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
 const jusqua = (fin: string) => Math.max(0, Math.round((new Date(fin + 'T23:59').getTime() - Date.now()) / 86400000))
@@ -57,9 +58,9 @@ function CarteProjet({ d, p, cle, fin, titre, xpEtape, xpFin, sauver, celebrer, 
       <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginBottom: 10 }}>
         <Anneau valeur={Math.round((n / p.etapes.length) * 100)} couleur={coul} taille={70} titre="" />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="small muted" style={{ letterSpacing: '.06em' }}>{titre.toUpperCase()} · GÉNÉRÉ</div>
-          <div style={{ fontWeight: 600, fontSize: 17 }}>{p.emoji} {p.titre}</div>
-          <div className="small muted">{n}/{p.etapes.length} étapes · ⏳ {jusqua(fin) === 0 ? 'dernier jour' : `${jusqua(fin)} jours restants`} · +{xpEtape} XP / étape</div>
+          <div className="small" style={{ color: coul }}>{titre}</div>
+          <div style={{ fontWeight: 500, fontSize: 17, lineHeight: 1.3 }}>{p.titre}</div>
+          <div className="small muted">{n}/{p.etapes.length} étapes, {jusqua(fin) === 0 ? 'dernier jour' : `${jusqua(fin)} jours restants`}, +{xpEtape} XP par étape</div>
         </div>
       </div>
       {p.etapes.map((e, i) => (
@@ -95,7 +96,7 @@ export function Vie({ d, vue, sauverSuivi, sauverObjectif }: {
   const sauverJour = async (s: SuiviVie) => {
     await sauverSuivi(s)
     const apres = { ...d, vie_suivi: [...d.vie_suivi.filter((x) => x.id !== s.id), s] }
-    if (s.valeur > 0 && scoreJour(apres, jour) === 1) celebrer(`Journée parfaite ! +${XP_VIE.journeeParfaite} XP bonus ✨`)
+    if (s.valeur > 0 && scoreJour(apres, jour) === 1) celebrer(`Journée parfaite ! +${XP_VIE.journeeParfaite} XP bonus`)
   }
   const plusUn = async (id: string, cible: number, avant: number, delta: number) => {
     const sid = idHebdo(id, jour)
@@ -108,14 +109,14 @@ export function Vie({ d, vue, sauverSuivi, sauverObjectif }: {
 
   return (
     <div>
-      <AnimatePresence>{fete && <><Confettis /><motion.div className="toast" style={{ zIndex: 71, whiteSpace: 'normal', textAlign: 'center', maxWidth: '90vw' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>🎉 {fete}</motion.div></>}</AnimatePresence>
+      <AnimatePresence>{fete && <><Confettis /><motion.div className="toast" style={{ zIndex: 71, whiteSpace: 'normal', textAlign: 'center', maxWidth: '90vw' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{fete}</motion.div></>}</AnimatePresence>
       {vue === 'jour' && <>
       {/* --- Bilan des points --- */}
       <motion.div className="card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-        <Anneau couronne valeur={Math.round(score * 100)} couleur={score === 1 ? '#e6c178' : '#3ddc97'} taille={96} titre="JOURNÉE" />
+        <Anneau couronne valeur={Math.round(score * 100)} couleur={score === 1 ? '#e6c178' : 'var(--accent)'} taille={104} titre="Journée" />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 600 }}>{score === 1 ? '✨ Journée parfaite !' : `${Math.round(score * nbJour)}/${nbJour} missions`}</div>
-          <div className="small muted">{stats.serie > 0 ? `🔥 ${stats.serie} journée${stats.serie > 1 ? 's' : ''} parfaite${stats.serie > 1 ? 's' : ''} d'affilée` : 'Fais une journée parfaite pour lancer ta série'}</div>
+          <div style={{ fontWeight: 600 }}>{score === 1 ? 'Journée parfaite' : `${Math.round(score * nbJour)}/${nbJour} missions`}</div>
+          <div className="small muted">{stats.serie > 0 ? `${stats.serie} journée${stats.serie > 1 ? 's' : ''} parfaite${stats.serie > 1 ? 's' : ''} d'affilée` : 'Fais une journée parfaite pour lancer ta série'}</div>
           <div className="small" style={{ margin: '4px 0 8px' }}>
             <span className="good">+{stats.gagne}</span> · <span className="bad">−{stats.perdu}</span> · <strong>{stats.xp} XP</strong>
           </div>
@@ -125,7 +126,7 @@ export function Vie({ d, vue, sauverSuivi, sauverObjectif }: {
               return (
                 <div key={j} style={{ textAlign: 'center' }}>
                   <motion.div initial={{ height: 0 }} animate={{ height: `${Math.max(3, s * 26)}px` }} transition={{ duration: 0.6 }}
-                    style={{ borderRadius: 4, background: s === 1 ? '#e6c178' : j === jour ? '#3ddc97' : '#3ddc9788' }} />
+                    style={{ borderRadius: 4, background: s === 1 ? '#e6c178' : j === jour ? 'var(--accent)' : 'color-mix(in srgb, var(--accent) 45%, transparent)' }} />
                   <div style={{ fontSize: 9.5, color: j === jour ? 'var(--text)' : 'var(--muted)', marginTop: 2 }}>{LETTRES[new Date(j + 'T12:00').getDay()]}</div>
                 </div>
               )
@@ -137,7 +138,7 @@ export function Vie({ d, vue, sauverSuivi, sauverObjectif }: {
       {/* --- Missions du jour --- */}
       <div className="row" style={{ marginTop: 22, marginBottom: 10 }}>
         <span className="section-title" style={{ margin: '0 4px' }}>Missions du jour</span>
-        <span className="small muted"><button className="small" style={{ color: '#e6c178', fontWeight: 600, marginRight: 10 }} onClick={() => { vibrer(6); ouvrirArsenal('pouvoirs') }}>⚡ Pouvoirs</button>🔄 <Minuit /></span>
+        <span className="small muted"><button className="small" style={{ color: '#e6c178', fontWeight: 600, marginRight: 10 }} onClick={() => { vibrer(6); ouvrirArsenal('pouvoirs') }}><Glyphe nom="vitalite" taille={14} /> Pouvoirs</button><Glyphe nom="sablier" taille={13} /> <Minuit /></span>
       </div>
       <MissionsDuJour d={d} sauver={sauverJour} />
 
@@ -152,21 +153,22 @@ export function Vie({ d, vue, sauverSuivi, sauverObjectif }: {
       {/* --- Missions de la semaine --- */}
       <div className="row" style={{ marginTop: 4, marginBottom: 10 }}>
         <span className="section-title" style={{ margin: '0 4px' }}>Missions de la semaine</span>
-        <span className="small muted">⏳ {jusqua(decaler(l, 6)) === 0 ? 'dernier jour' : `${jusqua(decaler(l, 6))} j`}</span>
+        <span className="small muted">{jusqua(decaler(l, 6)) === 0 ? 'dernier jour' : `${jusqua(decaler(l, 6))} j`}</span>
       </div>
       {hebdos.map((m) => {
         const n = compteHebdo(d, m, l), ok = n >= m.cible
         return (
           <div key={m.id} className="card" style={{ padding: '12px 14px' }}>
             <div className="row">
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 500 }}>{ok ? '✅' : m.emoji} {m.titre}{m.cible > 1 && !/^\d/.test(m.titre) ? ` ×${m.cible}` : ''}</div>
-                <div className="small muted">{Math.min(n, 99)}/{m.cible} · <span style={{ color: CATEGORIES[m.categorie] }}>●</span> {m.categorie}{m.autoCompte ? ' · ⚡ automatique' : ''}</div>
+              <Monture couleur={ok ? '#3ddc97' : CATEGORIES[m.categorie] ?? '#8d929c'} taille={42} nom={ok ? 'coche' : undefined}>{m.emoji}</Monture>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontWeight: 500, lineHeight: 1.3 }}>{m.titre}{m.cible > 1 && !/^\d/.test(m.titre) ? ` ×${m.cible}` : ''}</div>
+                <div className="small muted">{Math.min(n, 99)}/{m.cible}, {m.categorie}{m.autoCompte ? ', automatique' : ''}</div>
               </div>
               {!m.autoCompte && (
                 <div className="stepper" style={{ gap: 8 }}>
                   <button style={{ width: 34, height: 34 }} onClick={() => plusUn(m.id, m.cible, n, -1)}>−</button>
-                  <motion.button whileTap={{ scale: 0.85 }} style={{ width: 44, height: 44, background: ok ? 'var(--green)' : 'var(--card-2)', color: ok ? '#03140d' : 'var(--text)', fontWeight: 600 }}
+                  <motion.button whileTap={{ scale: 0.85 }} style={{ width: 44, height: 44, background: ok ? 'var(--accent)' : 'var(--card-2)', color: ok ? 'var(--btn-texte, #03140d)' : 'var(--text)', fontWeight: 600 }}
                     onClick={() => plusUn(m.id, m.cible, n, 1)}>+1</motion.button>
                 </div>
               )}

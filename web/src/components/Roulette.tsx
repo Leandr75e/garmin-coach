@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import { arsenal, ligneUsage, relanceGratuite } from '../lib/arsenal'
 import { aujourdhui } from '../lib/dates'
 import type { Donnees, SuiviVie } from '../lib/types'
-import { CATEGORIES, idRoulette, NIVEAUX, niveauDe, optionsRoulette, pouvoirActif, rateMission, TOUTES_MISSIONS, usagesPouvoir, xpMission, type Mission } from '../lib/vie'
+import { idRoulette, NIVEAUX, niveauDe, optionsRoulette, pouvoirActif, rateMission, TOUTES_MISSIONS, usagesPouvoir, xpMission, type Mission } from '../lib/vie'
 import { vibrer } from '../lib/vibrer'
 
 // Pour ouvrir la roulette depuis n'importe où : ouvrirRoulette() dans lib/evenements.ts
@@ -82,10 +82,10 @@ export function Roulette({ d, fermer, sauverSuivi }: { d: Donnees; fermer: () =>
         display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: 'calc(env(safe-area-inset-top) + 20px) 14px calc(env(safe-area-inset-bottom) + 20px)', overflowY: 'auto' }}>
       <div style={{ maxWidth: 460, width: '100%', margin: '0 auto' }}>
         <motion.div initial={{ y: -20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} style={{ textAlign: 'center', marginBottom: 18 }}>
-          <div style={{ fontSize: 12, letterSpacing: '.3em', color: '#e6c178', fontWeight: 600 }}>ROULETTE DU MATIN</div>
-          <div style={{ fontSize: 26, fontWeight: 250, marginTop: 4 }}>{valide ? 'Mission acceptée 🔥' : fini ? 'Choisis ta mission' : 'Ça tourne…'}</div>
+          <div style={{ fontSize: 15, color: '#e6c178' }}>Roulette du matin</div>
+          <div style={{ fontSize: 32, fontWeight: 200, letterSpacing: '-.02em', marginTop: 2 }}>{valide ? 'Mission acceptée' : fini ? 'Choisis ta mission' : 'Ça tourne…'}</div>
           <div className="small muted" style={{ marginTop: 4 }}>Plus elle est rare, plus elle rapporte… et plus elle coûte si tu la rates à minuit.</div>
-          {double && <div className="small" style={{ marginTop: 6, color: '#e6c178', fontWeight: 600 }}>⚡ Double XP actif aujourd'hui</div>}
+          {double && <div className="small" style={{ marginTop: 6, color: '#e6c178', fontWeight: 600 }}>Double XP actif aujourd'hui</div>}
         </motion.div>
 
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${options.length === 4 ? 2 : 3}, 1fr)`, gap: 8 }}>
@@ -103,7 +103,7 @@ export function Roulette({ d, fermer, sauverSuivi }: { d: Donnees; fermer: () =>
                   border: `1.5px solid ${selection ? coul : `color-mix(in srgb, ${coul} 45%, transparent)`}`,
                   boxShadow: selection ? `0 0 26px ${coul}88, 0 10px 30px #000a` : '0 10px 30px #0008' }}>
                 <motion.div key={arrete ? 'r' : 'q'} initial={arrete ? { scale: 1.6, opacity: 0 } : false} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 14 }}>
-                  <div className={arrete && niv === 4 ? 'or-texte' : undefined} style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '.12em', color: coul }}>{arrete ? n.nom.toUpperCase() : '? ? ?'}</div>
+                  <div className={arrete && niv === 4 ? 'or-texte' : undefined} style={{ fontSize: 13, fontWeight: 600, color: coul }}>{arrete ? n.nom : '…'}</div>
                   <div style={{ color: coul, fontSize: 13, letterSpacing: 2, marginTop: 2, minHeight: 17 }}>{arrete ? n.etoiles : ''}</div>
                 </motion.div>
                 <Rouleau m={m} arrete={arrete} couleur={coul} />
@@ -111,7 +111,7 @@ export function Roulette({ d, fermer, sauverSuivi }: { d: Donnees; fermer: () =>
                   <div style={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.25 }}>{m.titre}</div>
                   <div>
                     <div style={{ display: 'inline-block', padding: '3px 9px', borderRadius: 99, fontWeight: 700, fontSize: 13, background: n.couleur, color: '#0b0c0f' }}>+{xpMission(enMission(m), d, jour)} XP</div>
-                    <div className="small muted" style={{ fontSize: 10.5, marginTop: 4 }}>−{rateMission(enMission(m), d, jour)} si ratée · <span style={{ color: CATEGORIES[m.categorie] }}>●</span> {m.categorie}</div>
+                    <div className="small muted" style={{ fontSize: 10.5, marginTop: 4 }}>−{rateMission(enMission(m), d, jour)} si ratée</div>
                   </div>
                 </motion.div>
               </motion.button>
@@ -122,8 +122,8 @@ export function Roulette({ d, fermer, sauverSuivi }: { d: Donnees; fermer: () =>
         <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center' }}>
           {fini && !valide && (peutRelancer || peutCarte) && (
             <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-              {peutRelancer && <button className="chip" style={{ borderColor: '#5aa9f066', color: '#5aa9f0' }} onClick={() => utiliser('relance', gratuite)}>🔄 {gratuite ? 'Relance offerte' : `Relancer · ${a.stock.relance}`}</button>}
-              {peutCarte && <button className="chip" style={{ borderColor: '#3fc9bb66', color: '#3fc9bb' }} onClick={() => utiliser('carte')}>🃏 4e carte · {a.stock.carte}</button>}
+              {peutRelancer && <button className="chip" style={{ borderColor: '#5aa9f066', color: '#5aa9f0' }} onClick={() => utiliser('relance', gratuite)}>{gratuite ? 'Relance offerte' : `Relancer · ${a.stock.relance}`}</button>}
+              {peutCarte && <button className="chip" style={{ borderColor: '#3fc9bb66', color: '#3fc9bb' }} onClick={() => utiliser('carte')}>4e carte · {a.stock.carte}</button>}
             </motion.div>
           )}
           {fini && !valide && (

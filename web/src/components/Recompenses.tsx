@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Fiche } from './Fiche'
+import { Gemme, Monture } from './Glyphe'
+import { PetitePierre } from './Pierre'
 import { COLLECTIONS, NIVEAUX_TROPHEE, niveauTrophee, ORDRE_RARETES, RARETES, XP_TROPHEE, type Badge, type EtatCollection, type Rarete, type Trophee } from '../lib/gamification'
 import type { Deblocages, Nouveaute } from '../lib/deblocages'
 import { nb } from '../lib/dates'
@@ -42,13 +44,11 @@ export function EditionLimitee({ liste, dates }: { liste: Badge[]; dates: Debloc
                 background: 'linear-gradient(100deg, transparent, rgba(255,255,255,.07), transparent)' }} />
             <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
               <motion.div animate={actuel.ok ? { rotate: [0, -8, 8, 0] } : { scale: [1, 1.05, 1] }} transition={{ duration: 2.4, repeat: Infinity, repeatDelay: 1 }}
-                style={{ width: 62, height: 62, flex: 'none', borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 30,
-                  background: actuel.ok ? `radial-gradient(circle at 35% 30%, #fff6, ${or})` : `radial-gradient(circle at 35% 30%, ${or}33, var(--card-2))`,
-                  boxShadow: actuel.ok ? `0 0 26px ${or}88` : `inset 0 0 0 1.5px ${or}66`, filter: actuel.ok ? 'none' : 'saturate(.6)' }}>
-                {actuel.emoji}
+                style={{ flex: 'none' }}>
+                {actuel.ok ? <Gemme couleur={or} taille={66} anime>{actuel.emoji}</Gemme> : <Monture couleur={or} taille={66}>{actuel.emoji}</Monture>}
               </motion.div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 10.5, letterSpacing: '.16em', fontWeight: 600, color: or }}>⏳ {l.mois.toUpperCase()} UNIQUEMENT</div>
+                <div style={{ fontSize: 12.5, fontWeight: 500, color: or }}>{l.mois.replace(/^./, (x) => x.toUpperCase())} uniquement</div>
                 <div style={{ fontSize: 18, fontWeight: 600, margin: '2px 0' }}>{actuel.nom}</div>
                 <div className="small muted">{l.objectif} avant la fin du mois</div>
               </div>
@@ -68,12 +68,7 @@ export function EditionLimitee({ liste, dates }: { liste: Badge[]; dates: Debloc
         <div style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '2px 2px 6px' }}>
           {passes.map((b) => (
             <div key={b.id} title={b.ok ? `${b.nom} : décroché ${dateTexte(dates[`b:${b.id}`])}` : `${b.nom} : manqué`} style={{ flex: 'none', width: 70, textAlign: 'center' }}>
-              <div style={{ position: 'relative', width: 46, height: 46, margin: '0 auto', borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 22,
-                background: b.ok ? `radial-gradient(circle at 35% 30%, #fff5, ${or})` : 'var(--card-2)', boxShadow: b.ok ? `0 0 14px ${or}66` : 'none',
-                filter: b.ok ? 'none' : 'grayscale(1) opacity(.45)' }}>
-                {b.emoji}
-                {!b.ok && <span style={{ position: 'absolute', right: -2, bottom: -2, fontSize: 13 }}>✕</span>}
-              </div>
+              <Gemme couleur={or} taille={46} gagnee={b.ok}>{b.emoji}</Gemme>
               <div style={{ fontSize: 10.5, marginTop: 4, color: b.ok ? 'var(--text)' : 'var(--muted)' }}>{b.limite!.mois}</div>
               <div style={{ fontSize: 10, color: b.ok ? or : 'var(--muted)' }}>{b.ok ? 'décroché' : 'manqué'}</div>
             </div>
@@ -99,13 +94,13 @@ export function Collections({ liste, choisie, choisir }: { liste: EtatCollection
               border: `1px solid ${on ? c.couleur : c.complete ? `color-mix(in srgb, ${c.couleur} 55%, transparent)` : 'var(--line)'}`,
               boxShadow: on ? `0 0 0 1px ${c.couleur}` : 'none' }}>
             <div className="row" style={{ alignItems: 'flex-start' }}>
-              <span style={{ fontSize: 24, filter: c.obtenus ? `drop-shadow(0 0 6px ${c.couleur}88)` : 'grayscale(1) opacity(.5)' }}>{c.emoji}</span>
+              {c.complete ? <Gemme couleur={c.couleur} taille={42}>{c.emoji}</Gemme> : <Monture couleur={c.obtenus ? c.couleur : '#6b717c'} taille={42}>{c.emoji}</Monture>}
               <span className="small" style={{ fontWeight: 600, color: c.complete ? c.couleur : 'var(--muted)' }}>{c.obtenus}/{c.total}</span>
             </div>
-            <div style={{ fontWeight: 600, fontSize: 13.5, margin: '4px 0 8px' }}>{c.nom}</div>
+            <div style={{ fontWeight: 600, fontSize: 13.5, margin: '8px 0 8px' }}>{c.nom}</div>
             <BarreAnimee part={c.obtenus / c.total} couleur={c.couleur} hauteur={4} delai={0.05 * i} />
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 7, lineHeight: 1.3 }}>
-              {c.complete ? <>Titre « <strong style={{ color: c.couleur }}>{c.titre}</strong> » débloqué</> : <>🏷️ « {c.titre} » · +{c.xp} XP</>}
+              {c.complete ? <>Titre « <strong style={{ color: c.couleur }}>{c.titre}</strong> » débloqué</> : <>Titre « {c.titre} » · +{c.xp} XP</>}
             </div>
             {c.complete && (
               <button className={`chip ${porte ? 'on' : ''}`} style={{ marginTop: 8, fontSize: 11.5 }}
@@ -127,10 +122,10 @@ function Bonus({ b, cache }: { b: Badge; cache: boolean }) {
   if (!b.bonus) return null
   return (
     <div className="small" style={{ margin: '0 0 10px', display: 'grid', gap: 4 }}>
-      {!!b.bonus.pieces && <div>🎁 Bonus : <strong style={{ color: '#e6c178' }}>+{b.bonus.pieces} 🪙</strong> à dépenser dans l'Arsenal</div>}
+      {!!b.bonus.pieces && <div>Bonus : <strong style={{ color: '#e6c178' }}>+{b.bonus.pieces} 🪙</strong> à dépenser dans l'Arsenal</div>}
       {st && (cache
-        ? <div className="muted">🎨 Débloque aussi un style introuvable ailleurs</div>
-        : <div>🎨 Débloque le {SLOT[st.slot]} <strong style={{ color: RARETES[st.rarete].couleur }}>« {st.nom} »</strong>{b.ok ? ", à porter dans l'Arsenal › Style" : ''}</div>)}
+        ? <div className="muted">Débloque aussi un style introuvable ailleurs</div>
+        : <div>Débloque le {SLOT[st.slot]} <strong style={{ color: RARETES[st.rarete].couleur }}>« {st.nom} »</strong>{b.ok ? ", à porter dans l'Arsenal › Style" : ''}</div>)}
     </div>
   )
 }
@@ -152,43 +147,39 @@ export function GrilleBadges({ liste: tousLesBadges, dates, collection = null, e
     <>
       <div className="chips" style={{ marginBottom: 10 }}>
         {col && <button className="chip on" onClick={() => { vibrer(6); effacerCollection?.() }}>{col.emoji} {col.nom} ✕</button>}
-        {([['tous', 'Tous'], ['obtenus', '✓ Obtenus'], ['a-faire', '🔒 À débloquer'], ['bonus', '🎁 Bonus']] as const).map(([v, nom]) => (
+        {([['tous', 'Tous'], ['obtenus', 'Obtenus'], ['a-faire', 'À débloquer'], ['bonus', 'Bonus']] as const).map(([v, nom]) => (
           <button key={v} className={`chip ${filtre === v ? 'on' : ''}`} onClick={() => { vibrer(6); setFiltre(v) }}>{nom}</button>
         ))}
       </div>
       <p className="small muted" style={{ margin: '0 2px 10px', fontSize: 12, lineHeight: 1.4 }}>
-        Chaque badge rapporte de l'XP selon sa rareté. 🎁 Les badges secrets, Légendaires et Mythiques rapportent aussi des 🪙, et certains débloquent un style 🎨.
+        Chaque badge rapporte de l'XP selon sa rareté. Les badges secrets, Légendaires et Mythiques rapportent aussi des 🪙, et certains débloquent un style 🎨.
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
         {tries.map((b, i) => {
           const c = RARETES[b.rarete].couleur
           return (
-            <motion.button key={b.id} whileTap={{ scale: 0.94 }} onClick={() => { vibrer(); setOuvert(b) }} className={b.ok && b.rarete === 'mythique' ? 'mythique' : undefined}
+            <motion.button key={b.id} whileTap={{ scale: 0.94 }} onClick={() => { vibrer(); setOuvert(b) }} 
               initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: Math.min(i, 15) * 0.03 }}
               style={{ padding: '12px 6px 10px', borderRadius: 16, textAlign: 'center', position: 'relative', overflow: 'hidden',
-                background: b.ok ? `linear-gradient(160deg, color-mix(in srgb, ${c} 20%, var(--card)), var(--card))`
-                  : cache(b) ? 'repeating-linear-gradient(135deg, rgba(255,255,255,.018) 0 6px, transparent 6px 12px), var(--card)' : 'var(--card)',
-                border: `1px ${cache(b) ? 'dashed' : 'solid'} ${b.ok ? `color-mix(in srgb, ${c} 55%, transparent)` : cache(b) ? 'var(--line-2)' : 'var(--line)'}` }}>
+                background: b.ok ? `radial-gradient(90% 60% at 50% 0, color-mix(in srgb, ${c} 13%, transparent), transparent), var(--card)` : 'var(--card)',
+                border: `1px ${cache(b) ? 'dashed' : 'solid'} ${cache(b) ? 'var(--line-2)' : 'var(--line)'}` }}>
               {b.bonus && <span style={{ position: 'absolute', top: 6, right: 7, fontSize: 10.5, opacity: b.ok ? 1 : 0.6 }}>{b.bonus.style ? '🎨' : '🪙'}</span>}
-              <div style={{ fontSize: 28, filter: b.ok ? `drop-shadow(0 0 8px ${c}88)` : 'grayscale(1) opacity(.35)' }}>{cache(b) ? '❔' : b.emoji}</div>
-              <div style={{ fontSize: 12, fontWeight: 600, marginTop: 4 }}>{cache(b) ? 'Badge secret' : b.nom}</div>
-              <div className={b.rarete === 'mythique' ? 'mythique-texte' : undefined} style={{ fontSize: 10, color: c, fontWeight: 600, letterSpacing: '.04em', textTransform: 'uppercase', marginTop: 2 }}>{RARETES[b.rarete].nom}</div>
+              <Gemme couleur={c} taille={52} gagnee={b.ok} anime={b.rarete === 'mythique'}>{cache(b) ? '?' : b.emoji}</Gemme>
+              <div style={{ fontSize: 12.5, fontWeight: 500, marginTop: 8, lineHeight: 1.25 }}>{cache(b) ? 'Badge secret' : b.nom}</div>
+              <div className={b.rarete === 'mythique' ? 'mythique-texte' : undefined} style={{ fontSize: 11.5, color: b.ok ? c : 'var(--muted)', marginTop: 2 }}>{RARETES[b.rarete].nom}</div>
               {!b.ok && b.progres != null && b.progres > 0 && <div style={{ marginTop: 6 }}><BarreAnimee part={b.progres} couleur={c} hauteur={3} /></div>}
             </motion.button>
           )
         })}
       </div>
-      <Fiche ouverte={!!ouvert} fermer={() => setOuvert(null)} titre={ouvert ? (cache(ouvert) ? '❔ Badge secret' : `${ouvert.emoji} ${ouvert.nom}`) : ''}>
+      <Fiche ouverte={!!ouvert} fermer={() => setOuvert(null)} titre={ouvert ? (cache(ouvert) ? 'Badge secret' : ouvert.nom) : ''}>
         {ouvert && r && (
           <div style={{ textAlign: 'center' }}>
             <motion.div initial={{ scale: 0.5, rotate: -10 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 14 }}
-              className={ouvert.ok && ouvert.rarete === 'mythique' ? 'mythique' : undefined}
-              style={{ width: 96, height: 96, margin: '4px auto 12px', borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 46,
-                background: ouvert.ok ? `radial-gradient(circle at 35% 30%, #fff5, ${r.couleur})` : 'var(--card-2)',
-                boxShadow: ouvert.ok ? `0 0 30px ${r.couleur}77` : 'none', filter: ouvert.ok ? 'none' : 'grayscale(1) opacity(.5)' }}>
-              {cache(ouvert) ? '❔' : ouvert.emoji}
+              style={{ margin: '16px auto 24px' }}>
+              <Gemme couleur={r.couleur} taille={118} gagnee={ouvert.ok} anime={ouvert.ok}>{cache(ouvert) ? '?' : ouvert.emoji}</Gemme>
             </motion.div>
-            <div className={ouvert.rarete === 'mythique' ? 'mythique-texte' : undefined} style={{ color: r.couleur, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', fontSize: 13 }}>{r.nom} · +{r.xp} XP</div>
+            <div className={ouvert.rarete === 'mythique' ? 'mythique-texte' : undefined} style={{ color: r.couleur, fontWeight: 500, fontSize: 15 }}>{r.nom} · +{r.xp} XP</div>
             <div className="small muted" style={{ marginTop: 2 }}>Rareté {ORDRE_RARETES.indexOf(ouvert.rarete) + 1}/{ORDRE_RARETES.length} · {ORDRE_RARETES.map((x) => RARETES[x].nom).join(' → ')}</div>
             <p style={{ margin: '10px 0' }}>{cache(ouvert) ? <>Indice : <em>« {ouvert.secret} »</em></> : ouvert.desc}</p>
             <Bonus b={ouvert} cache={cache(ouvert)} />
@@ -201,13 +192,13 @@ export function GrilleBadges({ liste: tousLesBadges, dates, collection = null, e
                 <p className="small" style={{ color: 'var(--green)', fontWeight: 600 }}>✓ Débloqué {dateTexte(dates[`b:${ouvert.id}`])}</p>
                 <button className={`chip ${epingles.includes(ouvert.id) ? 'on' : ''}`} style={{ marginTop: 4 }}
                   onClick={() => { vibrer(10); basculer(ouvert.id) }}>
-                  {epingles.includes(ouvert.id) ? '📌 Dans ta vitrine · retirer' : `📌 Épingler dans ta vitrine (${MAX_VITRINE} max)`}
+                  {epingles.includes(ouvert.id) ? 'Retirer de ta vitrine' : `Épingler dans ta vitrine (${MAX_VITRINE} max)`}
                 </button>
               </>
             ) : (
               <>
                 {ouvert.progres != null && <div style={{ margin: '0 20px 6px' }}><BarreAnimee part={ouvert.progres} couleur={r.couleur} /></div>}
-                <p className="small muted">🔒 {cache(ouvert) ? 'Continue comme ça, il tombera tout seul.' : (ouvert.avance ?? 'Pas encore débloqué')}</p>
+                <p className="small muted">{cache(ouvert) ? 'Continue comme ça, il tombera tout seul.' : (ouvert.avance ?? 'Pas encore débloqué')}</p>
               </>
             )}
           </div>
@@ -253,15 +244,14 @@ export function Celebration({ liste, fermer }: { liste: Nouveaute[]; fermer: () 
           style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(5,8,12,.82)', backdropFilter: 'blur(6px)', display: 'grid', placeItems: 'center', padding: 24 }}>
           <div style={{ textAlign: 'center', maxWidth: 340, width: '100%' }}>
             <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 220, damping: 12 }}
-              style={{ fontSize: 13, letterSpacing: '.2em', fontWeight: 600, color: '#e6c178', marginBottom: 18 }}>🎉 DÉBLOQUÉ</motion.div>
+              style={{ fontSize: 26, fontWeight: 250, letterSpacing: '-.02em', marginBottom: 20 }}>Débloqué</motion.div>
             {liste.slice(0, 4).map((n, i) => (
               <motion.div key={n.id} initial={{ opacity: 0, y: 30, scale: 0.7 }} animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ delay: 0.25 + i * 0.35, type: 'spring', stiffness: 200, damping: 14 }}
                 style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 12, marginBottom: 10, borderRadius: 18, textAlign: 'left',
                   background: `linear-gradient(135deg, color-mix(in srgb, ${n.couleur} 14%, #0b0c0f), #08090b)`, border: `1px solid ${n.couleur}88` }}>
                 <motion.span animate={{ rotate: [0, -12, 12, 0] }} transition={{ delay: 0.6 + i * 0.35, duration: 0.6 }}
-                  style={{ width: 52, height: 52, flex: 'none', borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 28,
-                    background: `radial-gradient(circle at 35% 30%, #fff6, ${n.couleur})`, boxShadow: `0 0 24px ${n.couleur}88` }}>{n.emoji}</motion.span>
+                  style={{ flex: 'none' }}><Gemme couleur={n.couleur} taille={56} anime>{n.emoji}</Gemme></motion.span>
                 <span><span style={{ display: 'block', fontWeight: 600, fontSize: 16 }}>{n.titre}</span><span className="small muted">{n.sous}</span></span>
               </motion.div>
             ))}
@@ -274,7 +264,7 @@ export function Celebration({ liste, fermer }: { liste: Nouveaute[]; fermer: () 
   )
 }
 
-/** La salle des trophées : chaque trophée monte de bronze à platine */
+/** La salle des trophées : chaque trophée est une pierre, qui monte de Quartz à Éclipse */
 export function SalleTrophees({ liste, dates }: { liste: Trophee[]; dates: Deblocages }) {
   const [ouvert, setOuvert] = useState<Trophee | null>(null)
   return (
@@ -288,22 +278,20 @@ export function SalleTrophees({ liste, dates }: { liste: Trophee[]; dates: Deblo
           return (
             <motion.button key={tr.id} whileTap={{ scale: 0.94 }} onClick={() => { vibrer(); setOuvert(tr) }}
               initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 15) * 0.03 }}
-              style={{ padding: '12px 6px 10px', borderRadius: 16, textAlign: 'center', background: n ? `linear-gradient(165deg, color-mix(in srgb, ${coul} 18%, var(--card)), var(--card) 70%)` : 'var(--card)',
-                border: `1px solid ${n ? `color-mix(in srgb, ${coul} 45%, transparent)` : 'var(--line)'}` }}>
-              <div style={{ width: 46, height: 46, margin: '0 auto', borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 22,
-                background: n ? `radial-gradient(circle at 35% 30%, #fff6, ${coul})` : 'var(--card-2)', boxShadow: n ? `0 0 16px ${coul}55` : 'none',
-                filter: n ? 'none' : 'grayscale(1) opacity(.5)' }}>{tr.emoji}</div>
-              <div style={{ fontSize: 12, fontWeight: 600, marginTop: 6 }}>{tr.nom}</div>
-              <div style={{ fontSize: 10.5, color: n ? coul : 'var(--muted)', fontWeight: 500 }}>{n ? NIVEAUX_TROPHEE[n - 1].nom : 'À débloquer'}</div>
+              style={{ padding: '16px 8px 12px', borderRadius: 16, textAlign: 'center', border: '1px solid var(--line)',
+                background: n ? `radial-gradient(90% 60% at 50% 0, color-mix(in srgb, ${coul} 13%, transparent), transparent), var(--card)` : 'var(--card)' }}>
+              <Gemme couleur={coul} taille={54} gagnee={n > 0} anime={n === 7}>{tr.emoji}</Gemme>
+              <div style={{ fontSize: 12.5, fontWeight: 500, marginTop: 8, lineHeight: 1.25 }}>{tr.nom}</div>
+              <div style={{ fontSize: 11.5, color: n ? coul : 'var(--muted)', marginTop: 1 }}>{n ? NIVEAUX_TROPHEE[n - 1].nom : 'À débloquer'}</div>
               <div style={{ display: 'flex', gap: 3, justifyContent: 'center', margin: '6px 0 5px' }}>
-                {NIVEAUX_TROPHEE.map((nv, k) => <span key={k} style={{ width: 7, height: 7, borderRadius: 9, background: k < n ? nv.couleur : 'var(--line)' }} />)}
+                {NIVEAUX_TROPHEE.map((nv, k) => <span key={k} style={{ width: 5, height: 5, borderRadius: 9, background: k < n ? nv.couleur : 'var(--line)' }} />)}
               </div>
               {suivant != null && <BarreAnimee part={(tr.valeur - precedent) / (suivant - precedent)} couleur={NIVEAUX_TROPHEE[n].couleur} hauteur={4} />}
             </motion.button>
           )
         })}
       </div>
-      <Fiche ouverte={!!ouvert} fermer={() => setOuvert(null)} titre={ouvert ? `${ouvert.emoji} ${ouvert.nom}` : ''}>
+      <Fiche ouverte={!!ouvert} fermer={() => setOuvert(null)} titre={ouvert?.nom ?? ''}>
         {ouvert && (
           <div>
             <p className="muted" style={{ marginTop: 0 }}>{ouvert.desc} · actuellement <strong style={{ color: 'var(--text)' }}>{nb(ouvert.valeur, ouvert.valeur % 1 ? 1 : 0)} {ouvert.unite}</strong></p>
@@ -312,7 +300,7 @@ export function SalleTrophees({ liste, dates }: { liste: Trophee[]; dates: Deblo
               return (
                 <div key={k} className="row" style={{ padding: '12px 0', borderTop: '1px solid var(--line)' }}>
                   <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                    <span style={{ width: 28, height: 28, borderRadius: 99, display: 'grid', placeItems: 'center', background: ok ? nv.couleur : 'var(--card-2)', color: '#03140d', fontWeight: 600 }}>{ok ? '✓' : ''}</span>
+                    <PetitePierre stade={k + 1} taille={34} eteinte={!ok} />
                     <span><strong style={{ color: ok ? nv.couleur : 'var(--muted)', display: 'block' }}>{nv.nom}</strong>
                       {ok && <span className="small muted" style={{ fontSize: 11 }}>{dateTexte(dates[`t:${ouvert.id}:${nv.cle}`])}</span>}</span>
                   </span>

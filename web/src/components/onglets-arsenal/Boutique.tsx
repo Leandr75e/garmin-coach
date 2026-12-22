@@ -4,12 +4,13 @@ import { achatsRecompenses, catalogue, GAMMES, ligneAchatRecompense, nouvelleRec
 import { dateCourte } from '../../lib/dates'
 import type { Donnees, ObjectifVie, SuiviVie } from '../../lib/types'
 import { vibrer } from '../../lib/vibrer'
+import { Monture } from '../Glyphe'
 import { OR } from './commun'
 import { Confirmer } from './Confirmer'
 
 // ------------------------------------------------------------------ 🛍️ Boutique : tes vraies récompenses
 const Intitule = ({ children }: { children: ReactNode }) => (
-  <div className="small muted" style={{ margin: '18px 0 4px', letterSpacing: '.12em', fontSize: 11 }}>{children}</div>
+  <div className="sous-titre">{children}</div>
 )
 
 /** Une récompense à acheter (la tienne ou celle du catalogue) */
@@ -22,15 +23,15 @@ function LigneRecompense({ d, a, o, premiere, achats, offrir, retirer }: {
   return (
     <div style={{ padding: '11px 0', borderTop: premiere ? 'none' : '1px solid var(--line)' }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-        <div style={{ width: 46, height: 46, flex: 'none', borderRadius: 14, display: 'grid', placeItems: 'center', fontSize: 24, background: 'var(--card-2)', border: '1px solid var(--line)' }}>{o.emoji}</div>
+        <Monture couleur={OR} taille={48}>{o.emoji}</Monture>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 600, fontSize: 14.5 }}>{o.titre}</div>
+          <div style={{ fontWeight: 500, fontSize: 14.5 }}>{o.titre}</div>
           <div className="small muted" style={{ fontSize: 12 }}>
             {miens.length ? `Offerte ${miens.length} fois · dernière le ${dateCourte(miens[0].jour)}` : manque ? `Encore ${manque} 🪙` : 'Tu peux te l\'offrir'}
           </div>
         </div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flex: 'none' }}>
-          <Confirmer texte={`🪙 ${p}`} confirmer="Me l'offrir" couleur="#3ddc97" desactive={!!manque} faire={() => offrir(o, p)} />
+          <Confirmer texte={`🪙 ${p}`} confirmer="Me l'offrir" couleur="var(--accent)" desactive={!!manque} faire={() => offrir(o, p)} />
           {retirer && <Confirmer texte="✕" confirmer="Retirer" couleur="#7c828d" faire={() => retirer(o)} />}
         </div>
       </div>
@@ -68,14 +69,14 @@ export function Boutique({ d, a, sauver, sauverObjectif }: { d: Donnees; a: Etat
       <AnimatePresence>
         {fete && (
           <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
-            style={{ padding: '12px 14px', marginBottom: 10, borderRadius: 16, textAlign: 'center', fontWeight: 600, background: 'linear-gradient(120deg, #3ddc9726, #e6c17826)', border: '1px solid #3ddc9766' }}>
-            🎉 Tu l'as mérité. Profite bien : {fete} !
+            style={{ padding: '12px 14px', marginBottom: 10, borderRadius: 16, textAlign: 'center', fontWeight: 600, background: 'color-mix(in srgb, var(--accent) 14%, var(--card))', border: '1px solid color-mix(in srgb, var(--accent) 40%, transparent)' }}>
+            Tu l'as mérité. Profite bien : {fete} !
           </motion.div>
         )}
       </AnimatePresence>
 
       {/* Les tiennes d'abord */}
-      {liste.length > 0 && <Intitule>LES TIENNES</Intitule>}
+      {liste.length > 0 && <Intitule>Les tiennes</Intitule>}
       {liste.map((o, i) => <LigneRecompense key={o.id} d={d} a={a} o={o} premiere={!i} achats={historique} offrir={offrir} retirer={retirer} />)}
       {ajout ? (
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} style={{ marginTop: 12, padding: 14, borderRadius: 18, background: 'var(--card)', border: '1px solid var(--line-2)' }}>
@@ -99,7 +100,7 @@ export function Boutique({ d, a, sauver, sauverObjectif }: { d: Donnees; a: Etat
       )}
 
       {/* Le catalogue */}
-      <Intitule>LE CATALOGUE</Intitule>
+      <Intitule>Le catalogue</Intitule>
       <div className="seg" style={{ display: 'flex', margin: '6px 0 4px' }}>
         {GAMMES.map((g) => (
           <button key={g.id} className={gamme === g.id ? 'on' : ''} style={{ flex: 1, padding: '7px 2px', fontSize: 12, whiteSpace: 'nowrap' }} onClick={() => { vibrer(6); setGamme(g.id) }}>{g.nom}</button>
@@ -113,7 +114,7 @@ export function Boutique({ d, a, sauver, sauverObjectif }: { d: Donnees; a: Etat
 
       {historique.length > 0 && (
         <>
-          <Intitule>DÉJÀ OFFERTES</Intitule>
+          <Intitule>Déjà offertes</Intitule>
           {historique.slice(0, 5).map((h) => (
             <div key={h.id} className="row small" style={{ padding: '5px 0' }}>
               <span>{h.note}</span><span className="muted">{dateCourte(h.jour)} · 🪙 {h.valeur}</span>

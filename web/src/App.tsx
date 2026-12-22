@@ -17,6 +17,9 @@ import { Fiche } from './components/Fiche'
 import { moisDuRecap, recapDisponible } from './lib/recap'
 import { EVENEMENT_ARSENAL, EVENEMENT_COFFRES, EVENEMENT_ROULETTE, type OngletArsenal } from './lib/evenements'
 import { paresseux } from './lib/paresseux'
+import { Pierre } from './components/Pierre'
+import { teintes } from './lib/grades'
+import { gradeVu, maPierre, noterGrade } from './lib/pierre'
 import { arsenal, ID_DEPART, ligneDepart, nomTheme, style, type Cosmetique } from './lib/arsenal'
 import { choixRoulette, DEBUT_ROULETTE } from './lib/vie'
 import { semaineDuWrapped, wrappedDisponible } from './lib/wrapped'
@@ -33,20 +36,38 @@ const Roulette = paresseux(() => import('./components/Roulette').then((m) => m.R
 const FicheArsenal = paresseux(() => import('./components/Arsenal').then((m) => m.FicheArsenal))
 const OuvertureCoffres = paresseux(() => import('./components/Coffre').then((m) => m.OuvertureCoffres))
 const Wrapped = paresseux(() => import('./components/Wrapped').then((m) => m.Wrapped))
+const Sacre = paresseux(() => import('./components/Sacre').then((m) => m.Sacre))
 const RecapMois = paresseux(() => import('./components/RecapMois').then((m) => m.RecapMois))
 // Dans l'ordre où tu risques d'en avoir besoin
-const A_PRECHARGER = [Roulette, Qcm, Objectifs, Seances, Profil, FicheArsenal, Bilan, OuvertureCoffres, Wrapped, RecapMois]
+const A_PRECHARGER = [Roulette, Qcm, Objectifs, Seances, Profil, FicheArsenal, Bilan, OuvertureCoffres, Wrapped, RecapMois, Sacre]
 
 // Teinte des deux aurores du fond selon l'onglet (sombres exprès : une ambiance, pas une couleur)
 const AURORES: Record<Onglet, [string, string]> = {
   jour: ['#2c2775', '#0c5545'], seances: ['#0c5545', '#123d66'], objectifs: ['#5e4516', '#2c2775'],
   bilan: ['#123d66', '#2c2775'], profil: ['#5e4516', '#35266b'],
 }
-// Un thème de l'Arsenal remplace ces teintes par les siennes
-const Aurore = ({ onglet, theme, eveil }: { onglet: Onglet; theme?: Cosmetique; eveil?: boolean }) => {
-  const [h1, h2] = theme?.halos ?? AURORES[onglet]
+// (seulement avant de connaître ta pierre : ensuite c'est elle qui donne sa couleur). Un thème de l'Arsenal les remplace par les siennes
+/** Le fond « vu de l'intérieur de la pierre » : ses grandes facettes, autour du haut de l'écran */
+const Facettes = () => {
+  const c = [200, 215], pt = (r: number, k: number, demi = 0) => { const a = -Math.PI / 2 + ((k + demi) * Math.PI) / 3; return `${c[0] + Math.cos(a) * r},${c[1] + Math.sin(a) * r}` }
+  const LUM = [0.05, 0.018, 0.006, 0.01, 0.026, 0.06]
+  return (
+    <div className="facettes" aria-hidden>
+      <svg viewBox="0 0 400 860" preserveAspectRatio="xMidYMin slice" fill="currentColor" stroke="currentColor" strokeOpacity=".05" strokeWidth=".7">
+        {LUM.map((l, k) => <g key={k}>
+          <polygon points={`${pt(190, k)} ${pt(190, k + 1)} ${pt(330, k, 0.5)}`} fillOpacity={l} />
+          <polygon points={`${pt(190, k)} ${pt(330, k, 0.5)} ${pt(330, k - 1, 0.5)}`} fillOpacity={l * 0.45} />
+          <polygon points={`${pt(330, k, 0.5)} ${pt(330, k + 1, 0.5)} ${pt(900, k + 1)}`} fillOpacity={l * 0.6} />
+        </g>)}
+      </svg>
+    </div>
+  )
+}
+const Aurore = ({ onglet, theme, eveil, halos }: { onglet: Onglet; theme?: Cosmetique; eveil?: boolean; halos?: readonly [string, string] }) => {
+  const [h1, h2] = theme?.halos ?? halos ?? AURORES[onglet]
   return <>
     <div className={`aurore${theme?.halos ? ' theme' : ''}${theme?.anime ? ' prisme' : ''}`} aria-hidden style={{ '--halo-1': h1, '--halo-2': h2 } as React.CSSProperties} />
+    {!theme?.halos && <Facettes />}
     {theme?.halos && <div className="decor" data-theme={nomTheme(theme)} aria-hidden />}
     {/* ✦ Thème éveillé : une pluie d'étincelles aux couleurs du thème */}
     {eveil && <div className="etincelles" aria-hidden />}
@@ -146,17 +167,25 @@ export default function App() {
   const theme = useMemo(() => (d ? style(d).theme : undefined), [d])
   const eveil = useMemo(() => (d ? style(d).eveil : false), [d])
   useEffect(() => { if (eveil) document.documentElement.dataset.eveil = ''; else delete document.documentElement.dataset.eveil }, [eveil])
+  // 💎 Ta pierre donne sa couleur à toute l'app. Un thème acheté dans l'Arsenal garde les siennes.
+  const pierre = useMemo(() => (d ? maPierre(d) : null), [d])
+  const eclat = useMemo(() => (pierre ? teintes(pierre.stade, pierre.astre.couleur) : null), [pierre])
+  const couleurs = theme?.halos ? null : eclat
   // Le thème : couleurs des couronnes lumineuses et couleur d'action de toute l'app
   useEffect(() => {
     const r = document.documentElement.style
-    ;(['--c1', '--c2', '--c3'] as const).forEach((v, i) => (theme?.couronne ? r.setProperty(v, theme.couronne[i]) : r.removeProperty(v)))
-    ;(['--accent', '--accent-2'] as const).forEach((v, i) => (theme?.accent ? r.setProperty(v, theme.accent[i]) : r.removeProperty(v)))
+    const couronne = theme?.couronne ?? couleurs?.couronne, accent = theme?.accent ?? couleurs?.accent
+    ;(['--c1', '--c2', '--c3'] as const).forEach((v, i) => (couronne ? r.setProperty(v, couronne[i]) : r.removeProperty(v)))
+    ;(['--accent', '--accent-2'] as const).forEach((v, i) => (accent ? r.setProperty(v, accent[i]) : r.removeProperty(v)))
+    // Les couleurs de la pierre restent connues même sous un thème acheté (l'aperçu d'Aurore s'en sert)
+    if (eclat) { r.setProperty('--pierre-1', eclat.accent[0]); r.setProperty('--pierre-2', eclat.accent[1]) }
+    if (couleurs) r.setProperty('--texte-pierre', couleurs.texte); else r.removeProperty('--texte-pierre')
     // Toute l'identité du thème (fond, verre, arrondis, typo…) est dans index.css, sous [data-theme]
     const racine = document.documentElement
     if (theme) racine.dataset.theme = nomTheme(theme); else delete racine.dataset.theme
     // La barre d'état de l'iPhone prend la couleur du fond
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(racine).getPropertyValue('--bg').trim() || '#030405')
-  }, [theme])
+  }, [theme, couleurs, eclat])
 
   const recharger = useCallback(async () => {
     try {
@@ -178,7 +207,7 @@ export default function App() {
     const reseau = async () => {
       if (MODE_DEMO) return
       const reste = await envoyerToutEnAttente()
-      if (reste === 0) { await recharger(); setToast('📶 Réseau retrouvé : tout est en ligne'); setTimeout(() => setToast(null), 2500) }
+      if (reste === 0) { await recharger(); setToast('Réseau retrouvé : tout est en ligne'); setTimeout(() => setToast(null), 2500) }
     }
     window.addEventListener('online', reseau)
     return () => { document.removeEventListener('visibilitychange', auRetour); window.removeEventListener('online', reseau) }
@@ -196,7 +225,7 @@ export default function App() {
     try {
       const r = await fetch('/api/synchro', { method: 'POST', headers: entetes })
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erreur ?? `erreur ${r.status}`)
-      afficher('🔄 Synchro lancée (environ 1 à 2 min)…', 3500)
+      afficher('Synchro lancée (environ 1 à 2 min)…', 3500)
       const depart = Date.now()
       await new Promise((ok) => setTimeout(ok, 15000))
       while (Date.now() - depart < 6 * 60000) {
@@ -208,7 +237,7 @@ export default function App() {
         }
         await new Promise((ok) => setTimeout(ok, 10000))
       }
-      afficher('⏳ La synchro prend du temps : rouvre l’app dans quelques minutes.', 4000)
+      afficher('La synchro prend du temps : rouvre l’app dans quelques minutes.', 4000)
     } catch (e) {
       afficher(`✗ ${(e as Error).message}`, 4000)
     } finally {
@@ -233,7 +262,7 @@ export default function App() {
     const enLigne = await enregistrerProgression(p)
     setD((x) => x && { ...x, progression: apresRecalage([...x.progression.filter((y) => !(y.jour === p.jour && y.exercice === p.exercice)), p]) })
     vibrer(12)
-    afficher(enLigne ? '✓ Enregistré' : '📴 Gardé sur le téléphone, envoi au retour du réseau')
+    afficher(enLigne ? '✓ Enregistré' : 'Gardé sur le téléphone, envoi au retour du réseau')
   }
 
   const sauverSeance = async (s: SeanceFaite, carnet: Progression[]) => {
@@ -252,7 +281,7 @@ export default function App() {
       progression: [...x.progression.filter((y) => !ajouts.some((a) => a.jour === y.jour && a.exercice === y.exercice)), ...ajouts],
     })
     vibrer([12, 40, 12])
-    afficher(enLigne ? '✓ Séance enregistrée' : '📴 Gardée sur le téléphone, envoi au retour du réseau')
+    afficher(enLigne ? '✓ Séance enregistrée' : 'Gardée sur le téléphone, envoi au retour du réseau')
   }
 
   // Missions de vie : affichage immédiat, puis envoi (retour en arrière si l'envoi échoue)
@@ -281,14 +310,24 @@ export default function App() {
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erreur ?? `erreur ${r.status}`)
   }
 
+  // 💎 Ta pierre a changé de grade (ou tu la découvres) : on le fête une fois, quand rien d'autre n'est ouvert
+  const [sacre, setSacre] = useState<{ de: number | null; vers: number } | null>(null)
+  const occupe = roulette || !!wrapped || !!recapMois || qcmOuvert || coffres || !!ongletArsenal
+  useEffect(() => {
+    if (!pierre || !frais || occupe || sacre) return
+    const vu = gradeVu()
+    if (vu != null && pierre.stade <= vu) return
+    // Un court instant : la roulette du matin s'ouvre au même moment, elle passe devant
+    const t = setTimeout(() => setSacre({ de: vu, vers: pierre.stade }), 900)
+    return () => clearTimeout(t)
+  }, [pierre, frais, occupe, sacre])
+  const fermerSacre = () => { if (sacre) noterGrade(sacre.vers); setSacre(null) }
+
   if (session === undefined) return null
   if (!connecte) return <><Aurore onglet="jour" /><div className="app"><Connexion /></div></>
   if (!d) return (
     <><Aurore onglet="jour" /><div className="app center">
-      <div style={{ position: 'relative', width: 64, height: 64 }}>
-        <div className="couronne" style={{ inset: -10, animationDuration: '2.4s' }} />
-        <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'var(--bg)' }} />
-      </div>
+      <Pierre stade={gradeVu() ?? 0} taille={190} humeur="dodo" eclat={0.6} />
     </div></>
   )
 
@@ -297,14 +336,14 @@ export default function App() {
 
   return (
     <>
-      <Aurore onglet={onglet} theme={theme} eveil={eveil} />
+      <Aurore onglet={onglet} theme={theme} eveil={eveil} halos={couleurs?.halos} />
       <div className="app">
         {erreur && <div className="badge" style={{ display: 'block', textAlign: 'center', marginBottom: 10 }}>{erreur}</div>}
         {MODE_DEMO && <div className="badge" style={{ display: 'block', textAlign: 'center', marginBottom: 10 }}>Mode démo (données locales)</div>}
         <AnimatePresence mode="wait">
           <motion.div key={onglet} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
             <Suspense fallback={<div style={{ minHeight: '70vh' }} />}>
-            {onglet === 'jour' && <Aujourdhui d={d} allerAuQcm={() => { vibrer(); setQcmOuvert(true) }}
+            {onglet === 'jour' && <Aujourdhui d={d} pierre={pierre!} allerAuQcm={() => { vibrer(); setQcmOuvert(true) }}
               allerVie={() => { setVueObjectifs('jour'); choisir('objectifs') }}
               synchroniser={MODE_DEMO ? undefined : synchroniser} synchro={synchro} />}
             {onglet === 'seances' && <Seances d={d} vue={vueSport} setVue={setVueSport} sauverSeance={sauverSeance} sauverProgression={sauverProgression} />}
@@ -317,7 +356,7 @@ export default function App() {
         </AnimatePresence>
       </div>
       <Navigation actif={onglet} choisir={choisir} pastille={[...(qcmFait ? [] : ['jour' as const]), ...(etatArsenal?.aOuvrir.length ? ['profil' as const] : [])]} />
-      <Fiche ouverte={qcmOuvert} fermer={() => setQcmOuvert(false)} titre="📝 QCM du jour" glisser={false}>
+      <Fiche ouverte={qcmOuvert} fermer={() => setQcmOuvert(false)} titre="QCM du jour" glisser={false}>
         <Suspense fallback={<div style={{ minHeight: 320 }} />}><Qcm d={d} enregistrer={sauverJournal} /></Suspense>
       </Fiche>
       {/* Les grands écrans par-dessus l'app : rien ne s'affiche pendant leur (court) chargement */}
@@ -327,6 +366,7 @@ export default function App() {
       <AnimatePresence>{roulette && !wrapped && !recapMois && !qcmOuvert && <Roulette d={d} fermer={() => setRoulette(false)} sauverSuivi={sauverSuiviVie} />}</AnimatePresence>
       {arsenalMonte && <FicheArsenal d={d} onglet={ongletArsenal} setOnglet={setOngletArsenal} fermer={() => setOngletArsenal(null)} sauver={sauverSuiviVie} sauverObjectif={sauverObjectifVie} />}
       <AnimatePresence>{coffres && <OuvertureCoffres d={d} fermer={() => setCoffres(false)} sauver={sauverSuiviVie} />}</AnimatePresence>
+      <AnimatePresence>{sacre && !occupe && pierre && <Sacre de={sacre.de} p={pierre} fermer={fermerSacre} />}</AnimatePresence>
       </Suspense>
       <AnimatePresence>
         {toast && <motion.div className="toast" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}>{toast}</motion.div>}
