@@ -18,7 +18,7 @@
  */
 import { createHash } from 'node:crypto'
 import postgres from 'postgres'
-import { ecranDuRappel, paquetComplet, qcmDepuisMontre, resume, seanceDepuisMontre, texteMontre, type SerieMontre } from '../src/lib/montre.js'
+import { ecranDuRappel, paquetComplet, qcmDepuisMontre, resume, seanceChrono, seanceDepuisMontre, texteMontre, type SerieMontre } from '../src/lib/montre.js'
 import { missionCochable } from '../src/lib/vie.js'
 import { decaler, iso } from '../src/lib/dates.js'
 import type { Donnees } from '../src/lib/types.js'
@@ -182,7 +182,15 @@ async function traiter(request: Request) {
     }
     if (c.action === 'seance') {
       const id = String(c.id ?? '')
-      if (!/^[0-9a-f]{16,40}$/.test(id) || !Array.isArray(c.series) || typeof c.debut !== 'number') return json({ erreur: 'Séance mal formée' }, 400)
+      const maintenant = Date.now() / 1000
+      if (!/^[0-9a-f]{16,40}$/.test(id) || typeof c.debut !== 'number' || c.debut > maintenant + 300 || c.debut < maintenant - 14 * 86400) return json({ erreur: 'Séance mal formée' }, 400)
+      // Chrono actif / repos (l'appli montre actuelle)
+      if (Array.isArray(c.blocs)) {
+        const seance = seanceChrono(d, { debut: c.debut, dureeMin: Number(c.dureeMin), blocs: c.blocs, repos: c.repos }, `montre-${id}`)
+        await sql`INSERT INTO seances ${sql(seance)} ON CONFLICT (id) DO NOTHING`
+        return json({ ok: true, records: [] })
+      }
+      if (!Array.isArray(c.series)) return json({ erreur: 'Séance mal formée' }, 400)
       const { seance, carnet, records } = seanceDepuisMontre(d, {
         cle: String(c.cle), plan: c.plan, debut: c.debut, dureeMin: Number(c.dureeMin) || 1, rpe: typeof c.rpe === 'number' ? c.rpe : null,
         series: (c.series as any[]).slice(0, 200).map((x): SerieMontre => ({ exo: String(x.exo), serie: Number(x.serie), bras: x.bras ?? null, valeur: Number(x.valeur) })),

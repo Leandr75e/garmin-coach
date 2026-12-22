@@ -1,6 +1,6 @@
 // Garmin Coach - l'accueil de l'appli montre : 4 pages qu'on fait défiler (comme les widgets Garmin)
 //   0. Aujourd'hui : tes 3 anneaux (sommeil, récup + énergie, effort), coucher, missions
-//   1. Séance du jour (adaptée à ta forme) → démarrer au poignet
+//   1. Séance du jour (adaptée à ta forme) → l'enregistrer (chrono actif / repos), même un jour de repos
 //   2. Missions du jour → cocher
 //   3. QCM du matin → répondre en 30 s
 import Toybox.Activity;
@@ -202,14 +202,14 @@ class VueAccueil extends WatchUi.View {
         if (!(s instanceof Dictionary)) {
             // Jour de repos
             Theme.etiquette(dc, cx, 62, "Aujourd'hui", Theme.GRIS);
-            Icones.lune(dc, cx, cy - 66, 20, Theme.VIOLET);
-            Theme.texte(dc, cx, cy - 12, Graphics.FONT_LARGE, "Repos", Theme.TEXTE);
-            Theme.texte(dc, cx, cy + 26, Graphics.FONT_XTINY, "Récupère, c'est là que tu progresses", Theme.GRIS);
+            Icones.lune(dc, cx, cy - 92, 18, Theme.VIOLET);
+            Theme.texte(dc, cx, cy - 46, Graphics.FONT_LARGE, "Repos", Theme.TEXTE);
             var pr = p["prochaine"];
             if (pr instanceof Dictionary) {
-                Theme.etiquette(dc, cx, cy + 74, "Prochaine séance", Theme.GRIS);
-                Theme.texte(dc, cx, cy + 102, Graphics.FONT_SMALL, pr["nom"] + " · " + pr["jour"] + (pr["horaire"] != null ? " " + pr["horaire"] : ""), Theme.BLEU);
+                Theme.etiquette(dc, cx, cy + 6, "Prochaine séance", Theme.GRIS);
+                Theme.texte(dc, cx, cy + 38, Graphics.FONT_XTINY, pr["nom"] + " · " + pr["jour"] + (pr["horaire"] != null ? " " + pr["horaire"] : ""), Theme.BLEU);
             }
+            Theme.bouton(dc, cx, cy + 112, 190, "Séance libre", Theme.VERT);
             return;
         }
         var niveau = s["niveau"];
@@ -231,8 +231,9 @@ class VueAccueil extends WatchUi.View {
             Theme.paragraphe(dc, cx, cy + 62, Graphics.FONT_XTINY, raison as String, 280, 1, Theme.GRIS);
         }
         if (p["seanceFaite"] == true) {
-            Icones.coche(dc, cx - 58, cy + 112, 10, Theme.VERT);
-            Theme.texte(dc, cx + 12, cy + 112, Graphics.FONT_SMALL, "Faite !", Theme.VERT);
+            Icones.coche(dc, cx - 50, cy + 100, 10, Theme.VERT);
+            Theme.texte(dc, cx + 14, cy + 100, Graphics.FONT_SMALL, "Faite !", Theme.VERT);
+            Theme.texte(dc, cx, cy + 138, Graphics.FONT_XTINY, "En refaire une", Theme.GRIS);
         } else {
             Theme.bouton(dc, cx, cy + 112, 190, "Démarrer", Theme.VERT);
         }
@@ -314,11 +315,11 @@ class VueAccueil extends WatchUi.View {
         if (cible == 0) {
             coach().rafraichir();
         } else if (cible == 1) {
+            // La séance prévue si elle est d'aujourd'hui et pas encore faite, sinon une séance libre
             var s = p["seance"];
-            if (s instanceof Dictionary) {
-                var v = new VueSeance(s as Dictionary);
-                WatchUi.pushView(v, new DelegueSeance(v), WatchUi.SLIDE_UP);
-            }
+            var prevue = s instanceof Dictionary && coach().duJour() && p["seanceFaite"] != true;
+            var v = new VueSeance(prevue ? s["nom"] as String : "Séance libre");
+            WatchUi.pushView(v, new DelegueSeance(v), WatchUi.SLIDE_UP);
         } else if (cible == 2) {
             var vm = new VueMissions();
             WatchUi.pushView(vm, new DelegueMissions(vm), WatchUi.SLIDE_UP);

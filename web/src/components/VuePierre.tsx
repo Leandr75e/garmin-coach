@@ -8,6 +8,7 @@ import { ASTRES, entreDeux, etatPierre, evolution, paroles, type EtatPierre, typ
 import type { Donnees, ObjectifVie } from '../lib/types'
 import { faite, historiqueJours, missionsDuJour, statsVie } from '../lib/vie'
 import { vibrer } from '../lib/vibrer'
+import { AgeBiologique } from './AgeBiologique'
 import { Glyphe, Monture, type NomGlyphe } from './Glyphe'
 import { Hexagone } from './Hexagone'
 import { ObjectifsRadar } from './ObjectifsRadar'
@@ -130,6 +131,9 @@ export function VuePierre({ d, adopter }: { d: Donnees; adopter?: (o: ObjectifVi
           {actuel.map((c, i) => <LigneCarac key={c.id} c={c} avant={avant[i]} ouverte={choisie === c.id} delai={0.1 + i * 0.05} basculer={() => basculer(c.id)} />)}
         </div>
       </div>
+
+      <div className="section-title">Ton âge biologique</div>
+      <AgeBiologique d={d} />
 
       <div className="section-title">Son évolution</div>
       <Film d={d} />

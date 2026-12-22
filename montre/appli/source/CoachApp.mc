@@ -10,6 +10,7 @@ import Toybox.WatchUi;
 class CoachApp extends Application.AppBase {
     var coach = null;   // l'état au premier plan (données, envois) : voir Coach.mc
     var visite = null;  // visite guidée de la démo
+    var seance = null;  // l'écran de séance ouvert (pour ne jamais perdre une séance en cours)
 
     function initialize() {
         AppBase.initialize();
@@ -36,6 +37,11 @@ class CoachApp extends Application.AppBase {
         var vue = new VueAccueil();
         visite = demarrerVisite(vue);   // démo (simulateur) seulement
         return [vue, new DelegueAccueil(vue)];
+    }
+
+    // L'appli se ferme en pleine séance (batterie, fermeture forcée...) : on enregistre ce qui est fait
+    function onStop(state) {
+        if (seance != null && seance.enCours()) { seance.terminer(); }
     }
 
     (:glance :normal)

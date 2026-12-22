@@ -149,7 +149,29 @@ export function paquetComplet(d: Donnees, maintenant = new Date()) {
 /** Une série faite au poignet */
 export interface SerieMontre { exo: string; serie: number; bras: 'gauche' | 'droit' | null; valeur: number }
 
-/** Transforme la séance faite sur la montre en lignes pour la base (séance + carnet), comme le récap de l'app */
+const secondes = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(6 * 3600, Math.round(x))) : 0)
+const minSec = (s: number) => (s < 60 ? `${s} s` : `${Math.round(s / 60)} min`)
+
+/**
+ * Séance chronométrée au poignet (actif / repos) : c'est la séance prévue ce jour-là si elle n'est pas déjà faite,
+ * sinon une séance libre. Chaque période active compte comme une série (unité « actif » : ce n'est pas un maintien,
+ * donc elle ne gonfle ni ton carnet ni ton temps sous tension).
+ */
+export function seanceChrono(d: Donnees, c: { debut: number; dureeMin: number; blocs: unknown[]; repos?: unknown }, id: string) {
+  const debut = new Date(c.debut * 1000), jour = iso(debut)
+  const { plan, adaptation } = seanceDuJour(d, jour)
+  const prevue = adaptation && !d.seances.some((s) => s.jour === jour) ? adaptation.seance : null
+  const blocs = c.blocs.slice(0, 200).map(secondes).filter((x) => x > 0)
+  const details: SerieFaite[] = blocs.map((valeur, i) => ({ exo: 'chrono', nom: 'Série', serie: i + 1, bras: null, valeur, unite: 'actif' }))
+  return {
+    id, jour, cle: prevue?.cle ?? 'libre', nom: prevue?.nom ?? 'Séance libre', plan: prevue ? plan : 'A', debut: debut.toISOString(),
+    duree_min: Math.max(1, Math.min(300, Math.round(c.dureeMin) || 1)), rpe: null,
+    note: `${minSec(blocs.reduce((a, b) => a + b, 0))} actif · ${minSec(secondes(c.repos))} repos · sur la montre`, details: JSON.stringify(details),
+  }
+}
+
+/** Transforme la séance faite sur la montre en lignes pour la base (séance + carnet), comme le récap de l'app
+ *  (ancienne version de l'appli montre, exercice par exercice : gardée tant qu'elle peut être installée) */
 export function seanceDepuisMontre(d: Donnees, c: { cle: string; plan?: string; debut: number; dureeMin: number; rpe: number | null; series: SerieMontre[] }, id: string) {
   const s = SEANCES[c.cle]
   if (!s) throw new Error('séance inconnue')

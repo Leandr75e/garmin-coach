@@ -12,6 +12,17 @@ function donneesDemo() {
     return null;
 }
 
+// Battements inventés, qui passent par toutes les zones
+(:demo)
+function bpmDemo() {
+    return 90 + (Toybox.System.getTimer() / 400) % 100;
+}
+
+(:normal)
+function bpmDemo() {
+    return null;
+}
+
 // --- Visite guidée (démo seulement) : fait défiler tous les écrans tout seul, pour les captures
 (:demo)
 class Visite {
@@ -25,7 +36,7 @@ class Visite {
     function initialize(a) {
         accueil = a;
         minuteur = new Toybox.Timer.Timer();
-        minuteur.start(method(:suivante), 4000, true);
+        minuteur.start(method(:suivante), 1800, true);
     }
 
     function suivante() as Void {
@@ -35,15 +46,20 @@ class Visite {
         else if (etape == 5) { missions.changer(2); missions.basculer(); }
         else if (etape == 6) { Toybox.WatchUi.popView(Toybox.WatchUi.SLIDE_IMMEDIATE); qcm = new VueQcm(getApp().coach.paquet); Toybox.WatchUi.pushView(qcm, new DelegueQcm(qcm), Toybox.WatchUi.SLIDE_IMMEDIATE); }
         else if (etape == 7) { qcm.changer(1); }
-        else if (etape == 8) { Toybox.WatchUi.popView(Toybox.WatchUi.SLIDE_IMMEDIATE); seance = new VueSeance(getApp().coach.paquet["seance"]); Toybox.WatchUi.pushView(seance, new DelegueSeance(seance), Toybox.WatchUi.SLIDE_IMMEDIATE); }
-        else if (etape == 9) { seance.action(); }
-        else if (etape == 11) { seance.action(); }
-        else if (etape == 12) { seance.changer(2); seance.action(); }
-        else if (etape == 13) { seance.passerExercice(); }
-        else if (etape == 14) { seance.terminer(); }
-        else if (etape == 15) { seance.action(); }
-        else if (etape == 16) { seance.action(); }
-        else if (etape == 17) { minuteur.stop(); }
+        else if (etape == 8) { Toybox.WatchUi.popView(Toybox.WatchUi.SLIDE_IMMEDIATE); seance = new VueSeance("OAH 2"); Toybox.WatchUi.pushView(seance, new DelegueSeance(seance), Toybox.WatchUi.SLIDE_IMMEDIATE); }
+        else if (etape == 9) { seance.demarrer(); }
+        else if (etape == 11) { seance.basculer(); }
+        else if (etape == 13) { seance.basculer(); }
+        else if (etape == 14) { seance.t0 -= 4000000; }          // une séance de plus d'une heure tient-elle à l'écran ?
+        else if (etape == 15) { seance.pause(); }
+        else if (etape == 16) { seance.reprendre(); seance.terminer(); }
+        else if (etape == 17) {   // un jour de repos
+            getApp().coach.paquet["seance"] = null;
+            getApp().coach.paquet["prochaine"] = { "nom" => "Planche 1", "jour" => "demain", "horaire" => "17h45" };
+            accueil.changerPage(1);
+            Toybox.WatchUi.popView(Toybox.WatchUi.SLIDE_IMMEDIATE);
+            minuteur.stop();
+        }
     }
 }
 

@@ -170,6 +170,12 @@ module Theme {
         return (x / 60).toString() + "h" + (x % 60).format("%02d");
     }
 
+    // "1:05", ou "1:02:05" au-delà d'une heure
+    function chrono(s as Number) as String {
+        if (s < 3600) { return minSec(s); }
+        return (s / 3600).toString() + ":" + ((s / 60) % 60).format("%02d") + ":" + (s % 60).format("%02d");
+    }
+
     // "1:05" à partir de secondes
     function minSec(s as Number) as String {
         if (s < 0) { s = 0; }

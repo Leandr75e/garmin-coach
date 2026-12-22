@@ -209,7 +209,7 @@ export const badges = parDonnees(function badges(d: Donnees): Badge[] {
     { id: 'vo2-60', emoji: '🫀', nom: 'Moteur V8', desc: 'VO2max de 60 ou plus', ok: vo2 >= 60, avance: vo2 ? av(vo2, 60) : undefined },
     { id: 'pas20k', emoji: '👣', nom: 'Arpenteur', desc: '20 000 pas en une journée', ok: pasMax >= 20000, avance: av(Math.round(pasMax / 1000), 20, 'k pas') },
     { id: 'multisport', emoji: '🎽', nom: 'Couteau suisse', desc: '3 sports différents dans la même semaine (calisthénie, course, autre…)', ok: multisport },
-    { id: 'seance-montre', emoji: '⌚', nom: 'Au poignet', desc: 'Faire une séance guidée par ta montre', ok: seancesMontre >= 1 },
+    { id: 'seance-montre', emoji: '⌚', nom: 'Au poignet', desc: 'Enregistrer une séance avec ta montre', ok: seancesMontre >= 1 },
     { id: 'montre10', emoji: '🛰️', nom: 'Pilote automatique', desc: '10 séances guidées par ta montre', ok: seancesMontre >= 10, avance: av(seancesMontre, 10) },
     { id: 'rpe-juste', emoji: '🎯', nom: 'Bien dosé', desc: '10 séances notées entre 6 et 8 d\'effort : dur, mais pas destructeur', ok: rpeJuste >= 10, avance: av(rpeJuste, 10) },
     { id: 'repos-rouge', emoji: '🛑', nom: 'À l\'écoute', desc: 'Récup rouge : tu t\'es reposé au lieu de forcer (3 fois)', ok: reposRouge >= 3, avance: av(reposRouge, 3) },
