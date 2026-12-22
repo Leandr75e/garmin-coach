@@ -136,6 +136,9 @@ h1, h2, h3 { font-weight: 300; letter-spacing: -0.01em; }
 .scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .scale button { padding: 10px 0; border-radius: calc(var(--radius) - 6px); background: var(--card-2); border: 1px solid var(--line); font-size: 22px; transition: transform .15s, background .15s; }
 .scale button.on { background: color-mix(in srgb, var(--accent) 8%, transparent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); transform: scale(1.06); }
+.scale.grande button { padding: 16px 0 10px; font-size: 28px; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.scale.grande small { font-size: 11px; color: var(--muted); }
+.scale.grande button.on small { color: var(--accent); }
 .q-label { font-weight: 500; margin: 18px 0 10px; display: flex; justify-content: space-between; align-items: baseline; }
 .q-label span { color: var(--muted); font-weight: 400; font-size: 14px; }
 input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }

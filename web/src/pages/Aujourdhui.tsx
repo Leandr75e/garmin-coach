@@ -12,6 +12,7 @@ import { Metrique } from '../components/Metrique'
 import { rapportCharge } from '../lib/conseils'
 import { dateLongue, decaler, duree, nb } from '../lib/dates'
 import { analyseDuJour } from '../lib/jour'
+import { couleurRecup, POIDS_BATTERIE, POIDS_REPOS, SEUIL_JAUNE, SEUIL_VERT } from '../lib/recup'
 import { ENDORMISSEMENT_MIN } from '../lib/reglages'
 import { besoinSommeil, origineBesoin } from '../lib/sommeil'
 import { detteSommeil } from '../lib/direct'
@@ -56,7 +57,9 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, synchroniser, synchro }: {
   const ouvrir = (f: typeof fiche) => { vibrer(); setFiche(f) }
   const { jour, recup, qcm, corps, nuit, charge, effortMin, effortMax, conseils } = analyseDuJour(d)
   const ratio = rapportCharge(charge)
-  const couleur = recup ? COULEURS[recup.couleur] : 'var(--muted)'
+  // Un seul anneau : Body Battery au réveil + chiffres au repos. Nuit incomplète (pas de VFC) : la Body Battery seule.
+  const scoreRecup = recup?.score ?? corps?.bb_reveil ?? null
+  const couleur = scoreRecup != null ? COULEURS[recup?.couleur ?? couleurRecup(scoreRecup)] : 'var(--muted)'
   const derniere = d.recup.at(-1)?.jour
 
   // Sommeil : "performance" = sommeil obtenu / sommeil nécessaire (comme Whoop)
@@ -144,9 +147,8 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, synchroniser, synchro }: {
           <Anneau valeur={perfSommeil} couleur={COULEUR_SOMMEIL} taille={86} titre="SOMMEIL" delai={0.2} sous={sousSommeil} />
         </motion.button>
         <motion.button whileTap={{ scale: 0.95 }} onClick={() => ouvrir('recup')} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}>
-          <Anneau couronne valeur={recup?.score ?? null} couleur={couleur} taille={136} titre="RÉCUP."
-            interieur={energie ? { valeur: energie.valeur, couleur: couleurEnergie(energie.valeur) } : null}
-            sous={energie ? `⚡ ${energie.estime ? '≈' : ''}${energie.valeur} maintenant` : null} />
+          <Anneau couronne valeur={scoreRecup} couleur={couleur} taille={136} titre="RÉCUP."
+            sous={energie ? `⚡ ${energie.estime ? '≈' : ''}${energie.valeur} maintenant` : null} couleurSous={energie ? couleurEnergie(energie.valeur) : undefined} />
         </motion.button>
         <motion.button whileTap={{ scale: 0.92 }} onClick={() => ouvrir('effort')} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }}>
           <Anneau valeur={effortLive.valeur} max={21} couleur={COULEUR_EFFORT} taille={86} titre="EFFORT" suffixe="" decimales={1} delai={0.3}
@@ -264,19 +266,28 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, synchroniser, synchro }: {
 
       <Fiche ouverte={fiche === 'recup'} fermer={() => setFiche(null)} titre="💚 Récupération">
         <div style={{ display: 'flex', gap: 18, alignItems: 'center', marginBottom: 20 }}>
-          <Anneau couronne valeur={recup?.score ?? null} couleur={couleur} taille={110} titre="RÉCUP." />
-          <div className="small" style={{ lineHeight: 1.5 }}>Tes chiffres de la nuit comparés à <strong>tes propres habitudes</strong> (28 derniers jours). 50 = comme d'habitude.</div>
+          <Anneau couronne valeur={scoreRecup} couleur={couleur} taille={110} titre="RÉCUP." />
+          <div className="small" style={{ lineHeight: 1.5 }}>L'énergie que tu as <strong>pour la journée</strong> : surtout ta Body Battery au réveil, nuancée par tes chiffres au repos.</div>
         </div>
+        {recup?.score_repos != null && recup.body_battery != null && (
+          <>
+            <Barre i={0} nom={`🔋 Body Battery au réveil · ${POIDS_BATTERIE} %`} valeur={recup.body_battery} couleur="var(--green)" detail={`${recup.body_battery}/100`} />
+            <Barre i={1} nom={`💤 Chiffres au repos · ${POIDS_REPOS} %`} valeur={recup.score_repos} couleur="var(--accent)" detail={`${recup.score_repos}/100`} />
+          </>
+        )}
+        {!recup && scoreRecup != null && <p className="small muted">Nuit incomplète (VFC ou FC manquante) : le score est ta Body Battery seule.</p>}
+        <p className="small muted">🟢 {SEUIL_VERT} et plus : pousse · 🟡 {SEUIL_JAUNE} à {SEUIL_VERT - 1} : modéré · 🔴 moins de {SEUIL_JAUNE} : récupère.</p>
         {recup ? (
           <>
+            <div className="section-title">💤 Tes chiffres au repos</div>
+            <p className="small muted" style={{ marginTop: 0 }}>Comparés à tes propres habitudes (28 derniers jours). 50 = comme d'habitude.</p>
             <Barre i={0} nom="💓 VFC · 45 %" valeur={recup.note_vfc} couleur="var(--green)" detail={`${nb(recup.vfc_ms)} ms (hab. ${nb(recup.vfc_reference_ms)}) · ${recup.note_vfc}/100`} />
             <Barre i={1} nom="❤️ FC au repos · 20 %" valeur={recup.note_fc} couleur="var(--red)" detail={`${recup.fc_repos_bpm} bpm (hab. ${nb(recup.fc_reference_bpm)}) · ${recup.note_fc}/100`} />
             <Barre i={2} nom="🌙 Sommeil · 20 %" valeur={recup.note_sommeil} couleur={COULEUR_SOMMEIL} detail={`${recup.note_sommeil}/100`} />
             <Barre i={3} nom="🫁 Respiration · 15 %" valeur={recup.note_respiration} couleur="#7cc4f2"
               detail={recup.respiration != null ? `${nb(recup.respiration)}/min (hab. ${nb(recup.respiration_reference, 1)}) · ${recup.note_respiration ?? '–'}/100` : '–'} />
           </>
-        ) : <p className="muted">Pas encore de score pour aujourd'hui.</p>}
-        <p className="small muted">🟢 67 et plus : pousse · 🟡 34 à 66 : modéré · 🔴 moins de 34 : récupère.</p>
+        ) : scoreRecup == null && <p className="muted">Pas encore de score pour aujourd'hui.</p>}
         {energie && (
           <>
             <div className="section-title">⚡ Énergie en ce moment</div>
@@ -287,7 +298,7 @@ export function Aujourdhui({ d, allerAuQcm, allerVie, synchroniser, synchro }: {
               </div>
               <div style={{ marginTop: 10 }}><Barre nom="" valeur={energie.valeur} couleur={couleurEnergie(energie.valeur)} /></div>
               <p className="small muted" style={{ margin: 0 }}>
-                La récupération (anneau extérieur) est celle du réveil. L'anneau intérieur, c'est ton énergie qui baisse au fil de la journée :
+                Ta récupération est fixée au réveil : c'est ton plein de la journée. Ici, c'est ce qu'il en reste :
                 {energie.estime ? ` depuis la dernière mesure, on retire ~${nb(drainParHeure(d), 1)} points par heure (ta dépense habituelle) et tes séances notées dans l'app.` : ' valeur mesurée par la montre.'}
               </p>
             </div>

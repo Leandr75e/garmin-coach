@@ -4,6 +4,7 @@
  */
 import { aujourdhui, decaler, lundi } from './dates'
 import { meilleurePrevision } from './previsions'
+import { SEUIL_VERT } from './recup'
 import { besoinSommeil } from './sommeil'
 import type { Donnees } from './types'
 import { historiqueJours, missionsDeLaSemaine, compteHebdo } from './vie'
@@ -66,7 +67,7 @@ export function wrapped(d: Donnees, l = semaineDuWrapped()): Wrapped {
 
   const w: Omit<Wrapped, 'titre'> = {
     lundi: l, dimanche: decaler(l, 6), enCours: aujourdhui() < decaler(l, 6),
-    recup: { moy: s.recupMoy, avant: p.recupMoy, meilleur: meilleur ? { jour: meilleur.jour, score: meilleur.score } : null, verts: s.recup.filter((r) => r.score >= 67).length, jours: s.recup.length },
+    recup: { moy: s.recupMoy, avant: p.recupMoy, meilleur: meilleur ? { jour: meilleur.jour, score: meilleur.score } : null, verts: s.recup.filter((r) => r.couleur === '🟢').length, jours: s.recup.length },
     sommeil: { moy: s.nuitMoy, avant: p.nuitMoy, plusLongue: longue ? { jour: longue.jour, min: longue.duree_totale_min! } : null,
       dette: s.nuits.reduce((t, n) => t + Math.max(0, besoin - n.duree_totale_min!), 0),
       coucher: cm != null ? `${Math.floor((cm / 60) % 24)}h${String(Math.round(cm % 60)).padStart(2, '0')}` : null, besoin },
@@ -86,10 +87,10 @@ function titreDeLaSemaine(w: Omit<Wrapped, 'titre'>): Wrapped['titre'] {
     [w.records.length * 3, { emoji: '🏆', nom: 'Chasseur de records', phrase: `${w.records.length} record${w.records.length > 1 ? 's' : ''} tombé${w.records.length > 1 ? 's' : ''} cette semaine. Tu ne t'arrêtes plus.` }],
     [w.sport.seances >= 4 ? w.sport.seances + 1 : 0, { emoji: '🦾', nom: 'La Machine', phrase: `${w.sport.seances} séances en une semaine. Le sol commence à avoir peur de toi.` }],
     [w.sport.km >= 20 ? w.sport.km / 5 : 0, { emoji: '🏃', nom: 'Avaleur de bitume', phrase: `${Math.round(w.sport.km)} km au compteur. Tes chaussures demandent une pause.` }],
-    [(w.recup.moy ?? 0) >= 67 ? 5 : 0, { emoji: '💚', nom: 'Batterie pleine', phrase: 'Ta récup est restée dans le vert. Tu as géré ton corps comme un pro.' }],
+    [(w.recup.moy ?? 0) >= SEUIL_VERT ? 5 : 0, { emoji: '💚', nom: 'Batterie pleine', phrase: 'Ta récup est restée dans le vert. Tu as géré ton corps comme un pro.' }],
     [(w.sommeil.moy ?? 0) >= w.sommeil.besoin ? 4.5 : 0, { emoji: '👑', nom: 'Roi du sommeil', phrase: 'Tu as dormi ce dont tu avais besoin. C\'est rare, savoure.' }],
     [w.missions.parfaites >= 4 ? w.missions.parfaites : 0, { emoji: '✅', nom: 'Discipline de fer', phrase: `${w.missions.parfaites} journées parfaites. Rien ne t'a échappé.` }],
-    [(w.recup.moy ?? 100) < 40 ? 3 : 0, { emoji: '🔋', nom: 'Semaine de recharge', phrase: 'Ton corps a beaucoup encaissé. La semaine prochaine, on reconstruit.' }],
+    [(w.recup.moy ?? 100) < 55 ? 3 : 0, { emoji: '🔋', nom: 'Semaine de recharge', phrase: 'Ton corps a beaucoup encaissé. La semaine prochaine, on reconstruit.' }],
   ]
   const top = candidats.sort((a, b) => b[0] - a[0])[0]
   return top[0] > 0 ? top[1] : { emoji: '🧱', nom: 'Semaine de construction', phrase: 'Pas spectaculaire, mais chaque brique compte. La régularité finit toujours par payer.' }

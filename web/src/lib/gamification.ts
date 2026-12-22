@@ -6,6 +6,7 @@
 import { aujourdhui, decaler, lundi } from './dates'
 import { etatObjectif, OBJECTIFS } from './objectifs'
 import { PLANNING } from './programme'
+import { recupsDuJeu } from './recup'
 import type { Donnees } from './types'
 import { parDonnees } from './memo'
 import { statsVie } from './vie'
@@ -101,7 +102,7 @@ export const trophees = parDonnees(function trophees(d: Donnees): Trophee[] {
     T('qcm', '🔥', 'Régulier', 'Plus longue série de QCM', 'jours', plusLongueSerieQcm(d), [3, 7, 30, 90, 180, 365, 730]),
     T('semaines', '📅', 'Plan suivi', 'Semaines parfaites', 'semaines', parfaites, [1, 2, 4, 12, 26, 52, 104]),
     T('nuits', '🌙', 'Dormeur', 'Nuits de 7h30 ou plus', 'nuits', d.sommeil.filter((s) => (s.duree_totale_min ?? 0) >= 450).length, [5, 10, 50, 150, 300, 500, 1000]),
-    T('vert', '💚', 'Jours verts', 'Récupérations dans le vert', 'jours', d.recup.filter((r) => r.score >= 67).length, [2, 5, 25, 75, 200, 365, 730]),
+    T('vert', '💚', 'Jours verts', 'Récupérations dans le vert', 'jours', recupsDuJeu(d).filter((r) => r.couleur === '🟢').length, [2, 5, 25, 75, 200, 365, 730]),
     T('coches', '✅', 'Discipline', 'Missions du jour accomplies', 'missions', vie.faites, [10, 25, 150, 600, 1500, 3000, 6000], 'vie'),
     T('chaine', '🔗', 'Chaîne', 'Plus longue série de journées parfaites', 'jours', vie.meilleure, [2, 3, 14, 45, 120, 365, 730], 'vie'),
     T('parfaites', '✨', 'Journées parfaites', 'Journées avec toutes les missions faites', 'jours', vie.parfaites, [1, 3, 10, 50, 150, 365, 730], 'vie'),

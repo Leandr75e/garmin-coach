@@ -7,6 +7,8 @@ export interface Recup {
   fc_repos_bpm: number; fc_reference_bpm: number; note_fc: number
   note_sommeil: number
   respiration: number | null; respiration_reference: number | null; note_respiration: number | null
+  // score = Body Battery au réveil + chiffres au repos (voir lib/recup.ts). Absents avant la première synchro après la fusion.
+  body_battery?: number | null; score_repos?: number | null
 }
 export interface Effort {
   jour: string; score: number; niveau: string; points_total: number; activites: string | null

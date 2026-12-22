@@ -10,6 +10,7 @@ import { caracteristiques, rangGlobal } from './caracteristiques'
 import { decaler } from './dates'
 import type { Badge, Rarete } from './badges'
 import { BRANCHES } from './arsenal'
+import { recupsDuJeu } from './recup'
 import type { Donnees } from './types'
 import { rangTalent } from './vie'
 
@@ -76,10 +77,10 @@ const SECRETS: Modele[] = [
     test: (d) => d.activites.some((a) => !REPOS.includes(a.type) && a.debut.slice(11, 13) < '06' && a.debut.slice(11, 13) >= '03') },
   { id: 'semaine-verte', domaine: 'sport', emoji: '🍀', nom: 'Trèfle à quatre feuilles', rarete: 'epique', style: 'cadre-trefle',
     indice: 'Sept fois d\'affilée, la même couleur.', desc: '7 récupérations dans le vert d\'affilée.',
-    test: (d) => plusLongueSuite(d.recup.filter((r) => r.score >= 67).map((r) => r.jour).sort()) >= 7 },
+    test: (d) => plusLongueSuite(recupsDuJeu(d).filter((r) => r.couleur === '🟢').map((r) => r.jour).sort()) >= 7 },
   { id: 'perfection', domaine: 'sport', emoji: '💯', nom: 'Corps parfait', rarete: 'legendaire',
     indice: 'Plus haut, c\'est presque impossible.', desc: 'Une récupération de 95 % ou plus.',
-    test: (d) => d.recup.some((r) => r.score >= 95) },
+    test: (d) => recupsDuJeu(d).some((r) => r.score >= 95) },
   { id: 'rattrapage', domaine: 'sport', emoji: '😴', nom: 'Le grand rattrapage', rarete: 'rare',
     indice: 'Après la tempête, le grand calme.', desc: 'Une nuit de moins de 5 h, puis une de 9 h ou plus juste après.',
     test: (d) => {

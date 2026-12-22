@@ -3,6 +3,7 @@ import { Fiche } from './Fiche'
 import { Metrique } from './Metrique'
 import { listeDouleurs } from '../lib/conseils'
 import { aujourdhui, dateLongue, decaler, duree, nb } from '../lib/dates'
+import { couleurRecup } from '../lib/recup'
 import { besoinSommeil } from '../lib/sommeil'
 import { SEANCES } from '../lib/programme'
 import type { Donnees } from '../lib/types'
@@ -16,6 +17,7 @@ export function FicheJour({ d, jour, fermer }: { d: Donnees; jour: string | null
   const recup = d.recup.find((r) => r.jour === j)
   const nuit = d.sommeil.find((s) => s.jour === j)
   const corps = d.corps.find((c) => c.jour === j)
+  const scoreRecup = recup?.score ?? corps?.bb_reveil ?? null
   const effort = d.effort.find((e) => e.jour === j)
   const q = d.journal.find((x) => x.jour === j)
   const seances = d.seances.filter((s) => s.jour === j)
@@ -38,7 +40,7 @@ export function FicheJour({ d, jour, fermer }: { d: Donnees; jour: string | null
     <Fiche ouverte={jour != null} fermer={fermer} titre={dateLongue(j).replace(/^./, (c) => c.toUpperCase())}>
       <div style={{ display: 'flex', justifyContent: 'space-around', marginBottom: 18 }}>
         <Anneau valeur={perf} couleur="#9888f0" taille={88} titre="SOMMEIL" />
-        <Anneau valeur={recup?.score ?? null} couleur={recup ? COULEURS[recup.couleur] : 'var(--muted)'} taille={88} titre="RÉCUP." delai={0.1} />
+        <Anneau valeur={scoreRecup} couleur={scoreRecup != null ? COULEURS[recup?.couleur ?? couleurRecup(scoreRecup)] : 'var(--muted)'} taille={88} titre="RÉCUP." delai={0.1} />
         <Anneau valeur={effort?.score ?? null} max={21} couleur="#5aa9f0" taille={88} titre="EFFORT" suffixe="" decimales={1} delai={0.2} />
       </div>
 

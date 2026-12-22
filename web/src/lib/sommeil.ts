@@ -32,7 +32,8 @@ let cache: { cle: unknown; jour: string; res: BesoinSommeil } | null = null
 export function besoinSommeil(d: Donnees, jour = aujourdhui()): BesoinSommeil {
   if (cache && cache.cle === d.sommeil && cache.jour === jour) return cache.res
   const debut = decaler(jour, -JOURS)
-  const score = new Map(d.recup.map((r) => [r.jour, r.score]))
+  // Les chiffres au repos seuls : la Body Battery monte déjà mécaniquement avec la durée de la nuit
+  const score = new Map(d.recup.map((r) => [r.jour, r.score_repos ?? r.score]))
   const nuits = d.sommeil
     .filter((s) => s.jour >= debut && s.jour < jour && s.duree_totale_min != null && s.duree_totale_min >= 180 && score.has(s.jour))
     .map((s) => ({ duree: s.duree_totale_min!, recup: score.get(s.jour)! }))

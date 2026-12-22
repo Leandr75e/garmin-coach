@@ -317,7 +317,7 @@ export default function App() {
         </AnimatePresence>
       </div>
       <Navigation actif={onglet} choisir={choisir} pastille={[...(qcmFait ? [] : ['jour' as const]), ...(etatArsenal?.aOuvrir.length ? ['profil' as const] : [])]} />
-      <Fiche ouverte={qcmOuvert} fermer={() => setQcmOuvert(false)} titre="📝 Comment tu te sens ?" glisser={false}>
+      <Fiche ouverte={qcmOuvert} fermer={() => setQcmOuvert(false)} titre="📝 QCM du jour" glisser={false}>
         <Suspense fallback={<div style={{ minHeight: 320 }} />}><Qcm d={d} enregistrer={sauverJournal} /></Suspense>
       </Fiche>
       {/* Les grands écrans par-dessus l'app : rien ne s'affiche pendant leur (court) chargement */}

@@ -5,6 +5,7 @@
  */
 import { aujourdhui, decaler, lundi } from './dates'
 import { PLANNING } from './programme'
+import { recupsDuJeu } from './recup'
 import type { Donnees } from './types'
 import { parDonnees } from './memo'
 import { compteHebdo, DEBUT, DEBUT_4_MISSIONS, clePeriodeMois, clePeriodeSaison, defiDuMois, etapesFaites, faite, finMois, missionsDeLaSemaine, missionsDuJour, queteDeSaison, scoreJour, statsVie } from './vie'
@@ -75,7 +76,8 @@ export const badges = parDonnees(function badges(d: Donnees): Badge[] {
   const nuits = [...d.sommeil].sort((a, b) => a.jour.localeCompare(b.jour))
   let nuitsOk = 0, nuitsMax = 0
   nuits.forEach((n) => { nuitsOk = (n.duree_totale_min ?? 0) >= 450 ? nuitsOk + 1 : 0; nuitsMax = Math.max(nuitsMax, nuitsOk) })
-  const recupMax = Math.max(0, ...d.recup.map((r) => r.score))
+  const recups = recupsDuJeu(d)
+  const recupMax = Math.max(0, ...recups.map((r) => r.score))
   const entrainements = [
     ...d.seances.map((s) => ({ jour: s.jour, heure: new Date(s.debut).toTimeString().slice(0, 2) })),
     ...d.activites.filter((a) => a.type !== 'meditation').map((a) => ({ jour: a.jour, heure: a.debut.slice(11, 13) })),
@@ -127,11 +129,11 @@ export const badges = parDonnees(function badges(d: Donnees): Badge[] {
   const seancesMontre = d.seances.filter((s) => s.id.startsWith('montre-')).length
   const rpeJuste = d.seances.filter((s) => s.rpe != null && s.rpe >= 6 && s.rpe <= 8).length
   const entraineLe = (j: string) => seanceFaiteLe(d, j) || d.activites.some((a) => a.jour === j && !REPOS_ACTIF.includes(a.type))
-  const reposRouge = d.recup.filter((r) => r.couleur === '🔴' && r.jour < aujourdhui() && !entraineLe(r.jour)).length
+  const reposRouge = recups.filter((r) => r.couleur === '🔴' && r.jour < aujourdhui() && !entraineLe(r.jour)).length
   const horloge = serieCoucherRegulier(d)
   const profondMax = Math.max(0, ...d.sommeil.map((s) => s.profond_min ?? 0))
-  const couleurLe = new Map(d.recup.map((r) => [r.jour, r.couleur]))
-  const phenix = d.recup.some((r) => r.couleur === '🔴' && (couleurLe.get(decaler(r.jour, 1)) === '🟢' || couleurLe.get(decaler(r.jour, 2)) === '🟢'))
+  const couleurLe = new Map(recups.map((r) => [r.jour, r.couleur]))
+  const phenix = recups.some((r) => r.couleur === '🔴' && (couleurLe.get(decaler(r.jour, 1)) === '🟢' || couleurLe.get(decaler(r.jour, 2)) === '🟢'))
   const mi = comptesMissions(d)
   const nbM = (...ids: string[]) => ids.reduce((t, id) => t + (mi.parId[id] ?? 0), 0)
   const nbC = (...cats: string[]) => cats.reduce((t, c) => t + (mi.parCategorie[c] ?? 0), 0)
@@ -196,7 +198,7 @@ export const badges = parDonnees(function badges(d: Donnees): Badge[] {
     { id: 'record1', emoji: '📈', nom: 'Premier record', desc: 'Battre ton premier record personnel', ok: records(d) >= 1 },
     { id: 'k5', emoji: '👟', nom: '5 bornes', desc: 'Courir 5 km d\'une traite', ok: runMax >= 5, avance: `${runMax.toFixed(1).replace('.', ',')}/5 km` },
     { id: 'nuit1', emoji: '🛏️', nom: 'Bonne nuit', desc: 'Une nuit de 7h30 ou plus', ok: d.sommeil.some((s) => (s.duree_totale_min ?? 0) >= 450) },
-    { id: 'vert1', emoji: '🟢', nom: 'Feu vert', desc: 'Une récupération dans le vert', ok: d.recup.some((r) => r.score >= 67) },
+    { id: 'vert1', emoji: '🟢', nom: 'Feu vert', desc: 'Une récupération dans le vert', ok: recups.some((r) => r.couleur === '🟢') },
     { id: 'straddle4', emoji: '🤸', nom: 'Straddle 4 s', desc: '4 secondes de straddle planche', ok: best('Straddle planche') >= 4, avance: `${best('Straddle planche')}/4 s` },
     { id: 'candle4', emoji: '🕯️', nom: 'Première flamme', desc: 'Candlestick 4 s sur chaque bras', ok: candle >= 4, avance: `${candle}/4 s` },
     { id: 'hspu14', emoji: '🙃', nom: '14 HSPU', desc: '14 HSPU d\'affilée (un de plus que ton record de départ)', ok: best("HSPU d'affilée") >= 14, avance: `${best("HSPU d'affilée")}/14` },
@@ -320,7 +322,7 @@ const MODELES_LIMITES: ModeleLimite[] = [
   { emoji: '📝', nom: (m) => `${maj(m)} assidu`, desc: '25 QCM du matin remplis', cible: 25, unite: 'QCM', domaine: 'vie',
     valeur: (d, a, b) => new Set(d.journal.filter((q) => dans(q.jour, a, b)).map((q) => q.jour)).size },
   { emoji: '💚', nom: (m) => `${maj(m)} au vert`, desc: '15 jours de récup dans le vert', cible: 15, unite: 'jours', domaine: 'sport',
-    valeur: (d, a, b) => d.recup.filter((r) => dans(r.jour, a, b) && r.score >= 67).length },
+    valeur: (d, a, b) => recupsDuJeu(d).filter((r) => dans(r.jour, a, b) && r.couleur === '🟢').length },
   { emoji: '🚱', nom: (m) => `${maj(m)} sobre`, desc: '25 soirées sans alcool (d\'après tes QCM)', cible: 25, unite: 'soirées', domaine: 'vie',
     valeur: (d, a, b) => d.journal.filter((q) => dans(decaler(q.jour, -1), a, b) && !(q.alcool_verres ?? 0)).length },
   { emoji: '⏱️', nom: (m) => `${maj(m)} sous tension`, desc: '60 min de maintien en mode séance', cible: 60, unite: 'min', domaine: 'sport',

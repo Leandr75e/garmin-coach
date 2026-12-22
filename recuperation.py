@@ -1,11 +1,16 @@
 """
-Garmin Coach - Étape 2 : le score de récupération (façon Whoop).
+Garmin Coach - Étape 2 : le score de récupération.
 
-Idée : chaque matin, on compare TES chiffres de la nuit à TES habitudes
+Un seul score par jour, qui répond à « combien d'énergie j'ai aujourd'hui ? » :
+  - 65 % ta Body Battery au réveil (l'énergie disponible vue par Garmin)
+  - 35 % tes chiffres au repos (ci-dessous)
+Si la Body Battery manque, il ne reste que les chiffres au repos.
+
+Les chiffres au repos : chaque matin, on compare TES chiffres de la nuit à TES habitudes
 (ta "référence" = moyenne des 28 jours précédents). Pas de normes générales :
 une VFC de 60 ms peut être excellente pour quelqu'un et basse pour toi.
 
-Les 4 ingrédients (avec leur poids dans le score final) :
+Leurs 4 ingrédients (avec leur poids) :
   - VFC de la nuit          45 %  -> plus haute que d'habitude = mieux récupéré
   - FC au repos             20 %  -> plus basse que d'habitude = mieux récupéré
   - Score de sommeil Garmin 20 %
@@ -13,9 +18,11 @@ Les 4 ingrédients (avec leur poids dans le score final) :
     (si la respiration manque, les 3 autres se partagent son poids)
 
 Résultat : un score de 0 à 100 et une couleur
-  🟢 67-100 : bien récupéré, tu peux pousser
-  🟡 34-66  : moyen, entraînement modéré
-  🔴 0-33   : mal récupéré, privilégie le repos
+  🟢 80-100 : bien récupéré, tu peux pousser
+  🟡 50-79  : moyen, entraînement modéré
+  🔴 0-49   : mal récupéré, privilégie le repos
+(Seuils plus hauts que pour les chiffres au repos seuls (67 et 34) : une bonne nuit
+remonte souvent la Body Battery vers 100, presque tous les jours seraient verts sinon.)
 
 Utilisation seule :  .venv\\Scripts\\python recuperation.py
 (Elle est aussi lancée automatiquement à la fin de recuperer_donnees.py.)
@@ -32,6 +39,10 @@ BASE_DE_DONNEES = Path(__file__).parent / "garmin.db"
 JOURS_REFERENCE = 28   # on compare aux 28 jours précédents
 JOURS_MINIMUM = 7      # il faut au moins 7 jours d'historique pour calculer
 POIDS = {"vfc": 0.45, "fc": 0.20, "sommeil": 0.20, "respiration": 0.15}
+POIDS_BATTERIE = 0.65  # part de la Body Battery dans le score final (le reste : les chiffres au repos)
+# ⚠️ Garder les mêmes valeurs que dans web/src/lib/recup.ts
+SEUILS = (80, 50)         # vert, jaune
+SEUILS_REPOS = (67, 34)   # quand la Body Battery manque
 
 
 def pourcentage(ecart):
@@ -48,12 +59,21 @@ def ecart_normalise(valeur, historique, ecart_mini):
     return (valeur - moyenne) / variation, moyenne
 
 
-def couleur(score):
-    if score >= 67:
+def couleur(score, seuils=SEUILS):
+    if score >= seuils[0]:
         return "🟢"
-    if score >= 34:
+    if score >= seuils[1]:
         return "🟡"
     return "🔴"
+
+
+def fusionner(repos, batterie):
+    """Le score final et sa couleur, à partir du score au repos et de la Body Battery au réveil."""
+    if batterie is None:
+        return repos, couleur(repos, SEUILS_REPOS)
+    score = round(POIDS_BATTERIE * batterie + (1 - POIDS_BATTERIE) * repos)
+    score = min(max(score, 1), 99)
+    return score, couleur(score)
 
 
 def calculer(con: sqlite3.Connection) -> None:
@@ -68,15 +88,17 @@ def calculer(con: sqlite3.Connection) -> None:
             vfc_ms REAL, vfc_reference_ms REAL, note_vfc INTEGER,
             fc_repos_bpm INTEGER, fc_reference_bpm REAL, note_fc INTEGER,
             note_sommeil INTEGER,
-            respiration REAL, respiration_reference REAL, note_respiration INTEGER
+            respiration REAL, respiration_reference REAL, note_respiration INTEGER,
+            body_battery INTEGER,   -- au réveil
+            score_repos INTEGER     -- les chiffres au repos seuls (avant la fusion)
         )
         """
     )
 
-    # On rassemble les 4 chiffres de chaque jour
+    # On rassemble les chiffres de chaque jour
     lignes = con.execute(
         """
-        SELECT s.jour, v.moyenne_nuit_ms, f.repos_bpm, s.score, c.respiration_nuit
+        SELECT s.jour, v.moyenne_nuit_ms, f.repos_bpm, s.score, c.respiration_nuit, c.bb_reveil
         FROM sommeil s
         LEFT JOIN vfc v ON v.jour = s.jour
         LEFT JOIN frequence_cardiaque f ON f.jour = s.jour
@@ -84,9 +106,9 @@ def calculer(con: sqlite3.Connection) -> None:
         ORDER BY s.jour
         """
     ).fetchall()
-    donnees = {jour: (vfc, fc, sommeil, resp) for jour, vfc, fc, sommeil, resp in lignes}
+    donnees = {jour: tuple(chiffres) for jour, *chiffres in lignes}
 
-    for jour, (vfc, fc, sommeil, resp) in donnees.items():
+    for jour, (vfc, fc, sommeil, resp, batterie) in donnees.items():
         if vfc is None or fc is None or sommeil is None:
             continue  # nuit incomplète : pas de score
 
@@ -120,29 +142,31 @@ def calculer(con: sqlite3.Connection) -> None:
             notes["respiration"] = pourcentage(-ecart_resp)   # plus haute = moins bien
 
         total_poids = sum(POIDS[k] for k in notes)
-        score = sum(POIDS[k] * n for k, n in notes.items()) / total_poids
-        score = round(min(max(score, 1), 99))
+        repos = sum(POIDS[k] * n for k, n in notes.items()) / total_poids
+        repos = round(min(max(repos, 1), 99))
+        score, c = fusionner(repos, batterie)
 
         con.execute(
-            "INSERT OR REPLACE INTO recuperation VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (jour, score, couleur(score), vfc, round(ref_vfc, 1), round(notes["vfc"]),
+            "INSERT OR REPLACE INTO recuperation VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (jour, score, c, vfc, round(ref_vfc, 1), round(notes["vfc"]),
              fc, round(ref_fc, 1), round(notes["fc"]), sommeil,
              resp, round(ref_resp, 1) if ref_resp is not None else None,
-             round(notes["respiration"]) if "respiration" in notes else None),
+             round(notes["respiration"]) if "respiration" in notes else None,
+             batterie, repos),
         )
     con.commit()
 
 
 def afficher(con: sqlite3.Connection, nb=10) -> None:
     print(f"\n=== Récupération ({nb} derniers jours) ===")
-    print(f"{'Jour':<12}{'Score':>9}   {'VFC (réf.)':<16}{'FC repos (réf.)':<18}{'Sommeil':>7}")
-    for jour, score, c, vfc, rvfc, fc, rfc, so in con.execute(
+    print(f"{'Jour':<12}{'Score':>9}{'Body B.':>9}{'Repos':>7}   {'VFC (réf.)':<16}{'FC repos (réf.)':<18}{'Sommeil':>7}")
+    for jour, score, c, vfc, rvfc, fc, rfc, so, bb, repos in con.execute(
         """SELECT jour, score, couleur, vfc_ms, vfc_reference_ms, fc_repos_bpm,
-                  fc_reference_bpm, note_sommeil
+                  fc_reference_bpm, note_sommeil, body_battery, score_repos
            FROM recuperation ORDER BY jour DESC LIMIT ?""",
         (nb,),
     ):
-        print(f"{jour:<12}{c} {score:>4}%   {vfc:>3.0f} ({rvfc:.0f}) ms{'':<5}"
+        print(f"{jour:<12}{c} {score:>4}%{bb if bb is not None else '-':>9}{repos:>7}   {vfc:>3.0f} ({rvfc:.0f}) ms{'':<5}"
               f"{fc:>3} ({rfc:.0f}) bpm{'':<6}{so:>5}")
 
 

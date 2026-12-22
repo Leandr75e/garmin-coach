@@ -49,7 +49,7 @@ function chiffres(d: Donnees, m: string, jours: ReturnType<typeof historiqueJour
   const xpSport = Math.round(seances.length * XP.seance + seancesMontre * XP.seanceMontre + qcm * XP.qcm + km * XP.km + records.length * XP.record)
   return {
     debut, fin, joursSport, seances: seances.length + seancesMontre, courses: courses.length, km, records, qcm,
-    recupMoy: moy(recup.map((r) => r.score)), verts: recup.filter((r) => r.score >= 67).length, joursRecup: recup.length,
+    recupMoy: moy(recup.map((r) => r.score)), verts: recup.filter((r) => r.couleur === '🟢').length, joursRecup: recup.length,
     sommeilMoy: moy(nuits.map((n) => n.duree_totale_min!)),
     plusLongue: [...nuits].sort((a, b) => b.duree_totale_min! - a.duree_totale_min!)[0] ?? null,
     missions: moy(js.map((x) => x.score)), parfaites: js.filter((x) => x.score === 1).length, meilleureSerie, xp: xpSport + xpVie,

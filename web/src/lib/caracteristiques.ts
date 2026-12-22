@@ -3,6 +3,7 @@
  * (comme un jeu de rôle). Le même calcul 28 jours plus tôt donne la forme du mois dernier, pour voir d'où tu viens.
  * Chaque note mélange 2 ou 3 mesures, avec une cible « très bon niveau » à 100 (au-delà, ça plafonne).
  */
+import { recupsDuJeu } from './recup'
 import { aujourdhui, decaler, lundi } from './dates'
 import { NIVEAUX_TROPHEE } from './gamification'
 import type { Donnees } from './types'
@@ -61,7 +62,7 @@ function calculer(d: Donnees, fin: string, jours: ReturnType<typeof historiqueJo
   const vo2 = [...(d.forme ?? [])].filter((f) => f.jour <= fin && f.vo2max).sort((a, b) => b.jour.localeCompare(a.jour))[0]?.vo2max ?? null
 
   // 🌙 Récup : score de récupération moyen et heures de sommeil (cible 8 h)
-  const recups = d.recup.filter((r) => dans(r.jour) && r.score != null).map((r) => r.score)
+  const recups = recupsDuJeu(d).filter((r) => dans(r.jour) && r.score != null).map((r) => r.score)
   const nuits = d.sommeil.filter((s) => dans(s.jour) && s.duree_totale_min).map((s) => s.duree_totale_min! / 60)
 
   // 🔥 Discipline : part des missions du jour faites, et QCM rempli chaque jour
