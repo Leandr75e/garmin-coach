@@ -1,6 +1,6 @@
 /**
  * L'Arsenal : ce que ton XP te permet de faire.
- *  - 🪙 Pièces : 1 pour 10 XP gagnés, plus celles des coffres. À dépenser en pouvoirs et en style.
+ *  - 🪙 Pièces : 1 pour 25 XP gagnés (1 pour 10 avant le 23 décembre 2026), plus celles des coffres. À dépenser en pouvoirs et en style.
  *  - 🎁 Coffres : 3 de bienvenue, puis 1 à chaque niveau gagné (au moins Épique tous les 5 niveaux).
  *  - ⚡ Pouvoirs : relance, carte bonus, double XP, bouclier, gel de série.
  *  - 🌳 Talents : 1 point par niveau, à placer dans 3 branches de 7 talents (Destin, Résilience, Fortune).
@@ -14,6 +14,7 @@
  */
 import { aujourdhui, decaler, lundi } from './dates'
 import { badges, profil, RARETES, type Rarete } from './gamification'
+import { ANCIEN_PIECES_BONUS } from './secrets'
 import type { Donnees, ObjectifVie, SuiviVie } from './types'
 import { ligneSuivi, parDonnees } from './memo'
 import { choixRoulette, faite, historiqueJours, idPouvoir, rangTalent, usagesPouvoir } from './vie'
@@ -54,7 +55,7 @@ export const BRANCHES: Branche[] = [
     { id: 'main', emoji: '🃏', nom: 'Main pleine', max: 1, requis: 3, effet: () => '4 cartes à la roulette le samedi et le dimanche' },
     { id: 'elu', emoji: '👑', nom: 'L\'élu', max: 1, requis: 5, effet: () => '+25 % d\'XP sur la mission de la roulette' },
     { id: 'etoile', emoji: '🌠', nom: 'Étoile filante', max: 2, requis: 6, effet: (r) => `+${3 * r} % de cartes Légendaires à la roulette` },
-    { id: 'jackpot', emoji: '💰', nom: 'Jackpot', max: 1, requis: 8, effet: () => '+20 🪙 pour chaque mission Légendaire réussie' },
+    { id: 'jackpot', emoji: '💰', nom: 'Jackpot', max: 1, requis: 8, effet: () => '+10 🪙 pour chaque mission Légendaire réussie' },
     { id: 'grandjeu', emoji: '🎴', nom: 'Grand joueur', max: 1, requis: 9, effet: () => '4 cartes à la roulette, tous les jours' },
   ] },
   { id: 'resilience', nom: 'Résilience', emoji: '🛡️', couleur: '#3ddc97', talents: [
@@ -71,7 +72,7 @@ export const BRANCHES: Branche[] = [
     { id: 'marchand', emoji: '🏷️', nom: 'Marchand', max: 2, requis: 2, effet: (r) => `−${10 * r} % sur tous les prix` },
     { id: 'chance', emoji: '🔮', nom: 'Flair', max: 2, requis: 3, effet: (r) => `Coffres plus rares : ${r === 1 ? 'un peu' : 'beaucoup'} plus d'Épiques et de Légendaires` },
     { id: 'tresor', emoji: '💎', nom: 'Trésor', max: 1, requis: 5, effet: () => 'Un coffre bonus tous les 2 niveaux' },
-    { id: 'interets', emoji: '📈', nom: 'Intérêts', max: 2, requis: 8, effet: (r) => `+${2 * r} 🪙 par journée parfaite` },
+    { id: 'interets', emoji: '📈', nom: 'Intérêts', max: 2, requis: 8, effet: (r) => `+${r} 🪙 par journée parfaite` },
     { id: 'mecene', emoji: '🎨', nom: 'Mécène', max: 1, requis: 10, effet: () => '−30 % sur le style' },
     { id: 'magnat', emoji: '🏦', nom: 'Magnat', max: 1, requis: 11, effet: () => 'Chaque coffre ouvert contient un pouvoir de plus' },
   ] },
@@ -91,6 +92,8 @@ export interface Cosmetique {
   couronne?: [string, string, string]       // thème et cadre : la couronne lumineuse
   couleur?: string                          // cadre : l'anneau de niveau
   anime?: boolean                           // les couleurs tournent
+  effet?: string                            // thème animé : l'effet sous le doigt (vendu en boutique seulement)
+  desc?: string                             // ce que ses animations ont de spécial
   deblocage?: { type: 'badge' | 'niveau' | 'collection'; niveau?: number; texte: string }   // ne s'achète pas : se débloque
 }
 export const COSMETIQUES: Cosmetique[] = [
@@ -109,6 +112,21 @@ export const COSMETIQUES: Cosmetique[] = [
   { id: 'theme-abysse', slot: 'theme', nom: 'Abysse', rarete: 'epique', prix: null, halos: ['#04304a', '#06283f'], accent: ['#2ff5d0', '#3f8cff'], couronne: ['#2ff5d0', '#3f8cff', '#7cc4f2'], deblocage: { type: 'collection', texte: 'Une collection complète' } },
   { id: 'theme-neon', slot: 'theme', nom: 'Néon', rarete: 'legendaire', prix: null, halos: ['#5a0a5e', '#0a3f5e'], accent: ['#ff3df2', '#33e1ff'], couronne: ['#ff3df2', '#33e1ff', '#ff3df2'], deblocage: { type: 'badge', texte: 'Badge secret' } },
   { id: 'theme-eclipse', slot: 'theme', nom: 'Éclipse', rarete: 'mythique', prix: null, halos: ['#3a2a0a', '#1a1030'], accent: ['#ffe9b0', '#ff8a3d'], couronne: ['#fff3c4', '#ffb36b', '#ff8a3d'], deblocage: { type: 'badge', texte: 'Badge secret' } },
+  // Thèmes animés : décor en mouvement et effet sous le doigt (seulement en boutique, jamais dans les coffres). CSS : themes-animes.css
+  { id: 'theme-boreal', slot: 'theme', nom: 'Boréal', rarete: 'epique', prix: 500, halos: ['#0b5a45', '#33206e'], accent: ['#5dffb7', '#a98bff'], couronne: ['#5dffb7', '#4de1ff', '#a98bff'], effet: 'boreal',
+    desc: 'Des rideaux d\'aurore boréale dansent au-dessus des montagnes. Voiles de lumière sous ton doigt.' },
+  { id: 'theme-code', slot: 'theme', nom: 'Code', rarete: 'epique', prix: 500, halos: ['#06381c', '#0b2a12'], accent: ['#39ff88', '#b6ff5c'], couronne: ['#39ff88', '#b6ff5c', '#1fae5a'], effet: 'code',
+    desc: 'Une pluie de caractères, un écran cathodique, un curseur qui clignote. Chaque appui fait tomber du code.' },
+  { id: 'theme-arcade', slot: 'theme', nom: 'Arcade', rarete: 'epique', prix: 500, halos: ['#33206e', '#5a1240'], accent: ['#ffe14d', '#ff5d8f'], couronne: ['#ffe14d', '#ff5d8f', '#4de1ff'], effet: 'arcade',
+    desc: 'Gros pixels, ombres franches et envahisseurs en patrouille. Explosion de pixels à chaque appui.' },
+  { id: 'theme-orage', slot: 'theme', nom: 'Orage', rarete: 'legendaire', prix: 1000, halos: ['#1c2a66', '#3a2470'], accent: ['#9dc0ff', '#b79bff'], couronne: ['#cfe0ff', '#7ea8ff', '#b79bff'], effet: 'orage',
+    desc: 'Pluie battante, nuages qui roulent, éclairs qui illuminent l\'écran. Des arcs électriques sous ton doigt.' },
+  { id: 'theme-magma', slot: 'theme', nom: 'Magma', rarete: 'legendaire', prix: 1000, halos: ['#7a1a08', '#5a0a0a'], accent: ['#ff7a2f', '#ff3d2e'], couronne: ['#ffd08a', '#ff7a2f', '#ff3d2e'], effet: 'magma',
+    desc: 'La roche se fissure et la lave respire dessous. Des braises s\'envolent à chaque appui.' },
+  { id: 'theme-cosmos', slot: 'theme', nom: 'Cosmos', rarete: 'legendaire', prix: 1000, halos: ['#4a1a7a', '#7a1f5a'], accent: ['#d49bff', '#ff8ac2'], couronne: ['#d49bff', '#7fb0ff', '#ff8ac2'], effet: 'cosmos',
+    desc: 'Une galaxie qui tourne, une planète à anneau, des étoiles filantes. Des étoiles sous ton doigt.' },
+  { id: 'theme-royal', slot: 'theme', nom: 'Royal', rarete: 'mythique', prix: 2000, halos: ['#5a4312', '#2a1f0a'], accent: ['#f0c86e', '#c9962f'], couronne: ['#ffe9b0', '#f0c86e', '#a8741a'], effet: 'royal',
+    desc: 'Marbre noir veiné d\'or, reflets qui glissent, cartes serties. Une pluie de feuilles d\'or à chaque appui.' },
   // Cadres : l'anneau de ta carte de niveau
   { id: 'cadre-or', slot: 'cadre', nom: 'Or', rarete: 'commun', prix: 0, couleur: '#e6c178' },
   { id: 'cadre-argent', slot: 'cadre', nom: 'Argent', rarete: 'commun', prix: 80, couleur: '#d5dae2', couronne: ['#ffffff', '#aeb4bd', '#7c828d'] },
@@ -155,10 +173,14 @@ export const RARETES_COFFRE: RareteCoffre[] = ['commun', 'rare', 'epique', 'lege
 const ordre = (r: Rarete) => RARETES_COFFRE.indexOf(r as RareteCoffre)
 export interface Contenu { r: RareteCoffre; pieces: number; pouvoirs: Partial<Record<IdPouvoir, number>>; cosmetique?: string; talents?: number }
 export interface Coffre { id: string; source: string; rarete?: RareteCoffre; min?: RareteCoffre; contenu: Contenu | null }
-const PIECES: Record<RareteCoffre, number> = { commun: 30, rare: 60, epique: 110, legendaire: 190, mythique: 320 }
+const PIECES: Record<RareteCoffre, number> = { commun: 10, rare: 25, epique: 45, legendaire: 80, mythique: 140 }
 const NB_POUVOIRS: Record<RareteCoffre, number> = { commun: 1, rare: 1, epique: 2, legendaire: 3, mythique: 4 }
 const CHANCE_STYLE: Record<RareteCoffre, number> = { commun: 0, rare: 0.15, epique: 0.4, legendaire: 0.8, mythique: 1 }
 const POIDS_POUVOIRS: [IdPouvoir, number][] = [['relance', 30], ['carte', 20], ['double', 20], ['gel', 15], ['bouclier', 15]]
+/** Une pièce tous les 25 XP : environ 6 par bonne journée */
+export const XP_PAR_PIECE = 25
+export const PIECES_PAR_JOUR = 6
+export const ID_REGLE = 'pieces_regle'      // les pièces gagnées à l'ancien tarif, gardées telles quelles
 export const ID_DEPART = 'coffres_depart'   // ton niveau le jour où l'Arsenal est arrivé (les coffres de niveau comptent à partir de là)
 
 function lireContenu(note: string | null): Contenu | null {
@@ -217,18 +239,23 @@ export const arsenal = parDonnees(function arsenal(d: Donnees) {
   }
   const coffres: Coffre[] = liste.map((c) => ({ ...c, contenu: ouverts.get(c.id) ?? null }))
 
-  // 🪙 Pièces : 1 pour 10 XP, + coffres, + talents Jackpot et Intérêts (depuis le jour appris), − achats
-  const gagnees = Math.floor(Math.max(0, p.xp) / 10)
+  // 🪙 Pièces : 1 pour 25 XP, + coffres, + talents Jackpot et Intérêts (depuis le jour appris), − achats
+  const gagnees = Math.floor(Math.max(0, p.xp) / XP_PAR_PIECE)
   const appris = (t: string) => lignes.find((s) => s.id === `talent_${t}` && s.valeur > 0)?.jour ?? null
   let bonusTalents = 0
   const dj = appris('jackpot')
-  if (dj) bonusTalents += 20 * lignes.filter((s) => s.id.startsWith('roulette_') && s.valeur === 4 && s.jour >= dj)
+  if (dj) bonusTalents += 10 * lignes.filter((s) => s.id.startsWith('roulette_') && s.valeur === 4 && s.jour >= dj)
     .filter((s) => { const m = choixRoulette(d, s.jour); return !!m && faite(d, m, s.jour) === true }).length
   const di = appris('interets')
-  if (di) bonusTalents += 2 * rangTalent(d, 'interets') * historiqueJours(d).filter((x) => x.jour >= di && x.score === 1).length
+  if (di) bonusTalents += rangTalent(d, 'interets') * historiqueJours(d).filter((x) => x.jour >= di && x.score === 1).length
   // + les pièces en bonus des badges obtenus (secrets, Légendaires, Mythiques) ; − tous les achats (pouvoirs, style, éveils, récompenses)
-  const piecesBadges = somme(badges(d).filter((b) => b.ok).map((b) => b.bonus?.pieces ?? 0))
-  const pieces = gagnees + bonusTalents + piecesBadges + somme(contenus.map((c) => c.pieces)) - somme(achats.map((a) => a.valeur))
+  const primes = badges(d).filter((b) => b.ok && b.bonus?.pieces)
+  const piecesBadges = somme(primes.map((b) => b.bonus!.pieces!))
+  // Ce que tu avais gagné à l'ancien tarif reste à toi : la différence est notée une seule fois, le jour du changement
+  const ligneRegle = lignes.find((s) => s.id === ID_REGLE)
+  const report = ligneRegle?.valeur ?? Math.floor(Math.max(0, p.xp) / 10) - gagnees + bonusTalents
+    + somme(primes.map((b) => ANCIEN_PIECES_BONUS[b.rarete])) - piecesBadges
+  const pieces = gagnees + bonusTalents + piecesBadges + report + somme(contenus.map((c) => c.pieces)) - somme(achats.map((a) => a.valeur))
 
   // ⚡ Pouvoirs : gagnés + achetés − utilisés (les relances gratuites ne comptent pas)
   const stock = Object.fromEntries(POUVOIRS.map((pv) => {
@@ -243,7 +270,7 @@ export const arsenal = parDonnees(function arsenal(d: Donnees) {
   const pointsGagnes = p.niveau - 1 + somme(contenus.map((c) => c.talents ?? 0))
   const points = Math.max(0, pointsGagnes - somme(Object.values(rangs)))
 
-  return { niveau: p.niveau, xp: p.xp, depart, departConnu: !!ligneDepart, pieces, gagnees, piecesBadges, coffres, aOuvrir: coffres.filter((c) => !c.contenu),
+  return { niveau: p.niveau, xp: p.xp, depart, departConnu: !!ligneDepart, regleConnue: !!ligneRegle, report, pieces, gagnees, piecesBadges, coffres, aOuvrir: coffres.filter((c) => !c.contenu),
     stock, rangs, points, pointsGagnes, bonusTalents, style: style(d) }
 })
 export type EtatArsenal = ReturnType<typeof arsenal>
@@ -299,8 +326,8 @@ export const ligneAchatRecompense = (o: ObjectifVie, prix: number) => ({ ...lign
 
 /**
  * Le catalogue : des récompenses prêtes à acheter, en plus des tiennes. Prix calés sur l'économie :
- * une bonne journée ≈ 15 🪙, une semaine active ≈ 150 🪙 (coffres compris). Petits plaisirs en quelques jours,
- * belles récompenses en une à trois semaines, gros lots en un à quatre mois.
+ * une bonne journée ≈ 6 🪙, une semaine active ≈ 60 🪙 (coffres compris). Petits plaisirs en une grosse semaine,
+ * belles envies en deux à six semaines, gros lots en plusieurs mois : ils se méritent.
  */
 export type Gamme = 'petit' | 'beau' | 'gros'
 export const GAMMES: { id: Gamme; nom: string }[] = [
@@ -342,7 +369,7 @@ export function tirerContenu(d: Donnees, a: EtatArsenal, c: Coffre): Contenu {
   for (let k = 0; k < nb; k++) { const p = auPoids(r, POIDS_POUVOIRS); pouvoirs[p] = (pouvoirs[p] ?? 0) + 1 }
   let cosm: string | undefined
   if (r() < CHANCE_STYLE[rarete]) {
-    const libres = COSMETIQUES.filter((x) => x.prix !== 0 && !x.deblocage && !a.style.possedes.has(x.id) && ordre(x.rarete) <= ordre(rarete))
+    const libres = COSMETIQUES.filter((x) => x.prix !== 0 && !x.deblocage && !x.effet && !a.style.possedes.has(x.id) && ordre(x.rarete) <= ordre(rarete))
     const meilleurs = libres.filter((x) => x.rarete === rarete)
     const choix = meilleurs.length ? meilleurs : libres
     if (choix.length) cosm = choix[Math.floor(r() * choix.length)].id
@@ -362,6 +389,7 @@ export const ligneUsage = (d: Donnees, p: IdPouvoir, gratuit = false) => {
 export const ligneTalent = (id: string, rang: number) => ligne(`talent_${id}`, 'talent', rang, null)
 export const ligneStyle = (slot: Emplacement, id: string) => ligne(`equipe_${slot}`, id, 1, 'style')
 export const ligneDepart = (niveau: number) => ligne(ID_DEPART, 'coffres', niveau, null)
+export const ligneRegle = (report: number) => ligne(ID_REGLE, 'pieces', report, null)
 export const ligneCoffre = (c: Coffre, contenu: Contenu) => ligne(c.id, 'coffre', 1, JSON.stringify(contenu))
 
 /** Ce qu'un coffre contient, en lignes lisibles */

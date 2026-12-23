@@ -14,10 +14,10 @@ function Apercu({ c }: { c: Cosmetique }) {
     // Image fixe (pas d'animation ni de flou) : 17 aperçus animés en même temps faisaient saccader l'onglet
     const [h1, h2] = c.halos ?? ['color-mix(in srgb, var(--pierre-1) 45%, #000)', 'color-mix(in srgb, var(--pierre-2) 40%, #000)'], t = nomTheme(c)
     return (
-      <div className="apercu-theme" data-theme={t} style={c.halos ? undefined : { '--accent': 'var(--pierre-1)', '--accent-2': 'var(--pierre-2)' } as CSSProperties}>
+      <div className={`apercu-theme${c.effet ? ' anime' : ''}`} data-theme={t} style={c.halos ? undefined : { '--accent': 'var(--pierre-1)', '--accent-2': 'var(--pierre-2)' } as CSSProperties}>
         <div className="mini-halo" style={{ left: -34, top: -36, background: `radial-gradient(circle, ${h1}, transparent 68%)` }} />
         <div className="mini-halo" style={{ right: -36, bottom: -40, background: `radial-gradient(circle, ${h2}, transparent 68%)` }} />
-        <div className="decor" data-theme={t} />
+        <div className="decor" data-theme={t}>{c.effet && <><i /><i /><i /></>}</div>
         <div className="page-title mini-titre">Aa</div>
         <div className="mini-carte" />
         <div className="mini-btn" />
@@ -40,7 +40,7 @@ export function Style({ d, a, sauver }: { d: Donnees; a: EtatArsenal; sauver: (s
   const porte = a.style[slot]
   const porter = async (c: Cosmetique) => { vibrer(10); await sauver(ligneStyle(slot, c.id)) }
   const acheter = async (c: Cosmetique, prix: number) => { vibrer([20, 50, 20]); await sauver(ligneAchat(`co:${c.id}`, prix)); await sauver(ligneStyle(c.slot, c.id)) }
-  const liste = COSMETIQUES.filter((c) => c.slot === slot)
+  const liste = COSMETIQUES.filter((c) => c.slot === slot && !c.effet), animes = COSMETIQUES.filter((c) => c.slot === slot && c.effet)
   return (
     <div>
       <div className="chips" style={{ marginBottom: 12 }}>
@@ -73,6 +73,35 @@ export function Style({ d, a, sauver }: { d: Donnees; a: EtatArsenal; sauver: (s
           </div>
         )
       })()}
+      {animes.length > 0 && <>
+        <div className="sous-titre" style={{ marginTop: 18 }}>Thèmes animés</div>
+        {animes.map((c) => {
+          const aMoi = a.style.possedes.has(c.id), sur = porte.id === c.id, prix = prixCosmetique(d, c) ?? 0, r = RARETES[c.rarete]
+          return (
+            <motion.div key={c.id} whileTap={aMoi && !sur ? { scale: 0.98 } : undefined} onClick={() => { if (aMoi && !sur) porter(c) }}
+              style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 10, marginBottom: 8, borderRadius: 18, cursor: aMoi ? 'pointer' : 'default',
+                background: sur ? `linear-gradient(165deg, color-mix(in srgb, ${c.accent![0]} 16%, var(--card)), var(--card) 75%)` : 'var(--card)',
+                border: `1px solid ${sur ? c.accent![0] : `color-mix(in srgb, ${c.accent![0]} 28%, transparent)`}` }}>
+              <Apercu c={c} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="row" style={{ gap: 8 }}>
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: 15, fontWeight: 500, lineHeight: 1.2 }}>{c.nom}{a.style.eveilles.has(c.id) && <span style={{ color: c.accent![0] }}> ✦</span>}</span>
+                    <span style={{ fontSize: 11, color: r.couleur }}>{r.nom}</span>
+                  </span>
+                  <span style={{ flex: 'none' }}>
+                    {sur ? <span style={{ fontSize: 12, fontWeight: 700, color: c.accent![0] }}>✓ Porté</span>
+                      : aMoi ? <span className="small muted">Porter</span>
+                      : <Confirmer texte={`🪙 ${prix}`} confirmer="Acheter ?" desactive={a.pieces < prix} faire={() => acheter(c, prix)} />}
+                  </span>
+                </div>
+                <div className="small muted" style={{ fontSize: 12, lineHeight: 1.4, marginTop: 4 }}>{c.desc}</div>
+              </div>
+            </motion.div>
+          )
+        })}
+        <div className="sous-titre">Thèmes classiques</div>
+      </>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
         {liste.map((c) => {
           const a_ = a.style.possedes.has(c.id), sur = porte.id === c.id, prix = prixCosmetique(d, c), r = RARETES[c.rarete]
@@ -93,7 +122,7 @@ export function Style({ d, a, sauver }: { d: Donnees; a: EtatArsenal; sauver: (s
           )
         })}
       </div>
-      <p className="small muted" style={{ margin: '12px 0 0', fontSize: 12 }}>Légendaires et Mythiques : seulement dans les coffres. À débloquer : badges secrets (Profil › Badges), niveau, collections.</p>
+      <p className="small muted" style={{ margin: '12px 0 0', fontSize: 12 }}>{slot === 'theme' ? 'Classiques légendaires' : 'Légendaires'} et Mythiques : seulement dans les coffres. À débloquer : badges secrets (Profil › Badges), niveau, collections.</p>
     </div>
   )
 }

@@ -21,7 +21,9 @@ interface Modele {
 }
 
 /** Pièces en bonus d'un badge secret, Légendaire ou Mythique, selon sa rareté */
-export const PIECES_BONUS: Record<Rarete, number> = { fer: 20, commun: 40, rare: 80, epique: 150, legendaire: 250, mythique: 400 }
+export const PIECES_BONUS: Record<Rarete, number> = { fer: 5, commun: 10, rare: 20, epique: 40, legendaire: 70, mythique: 120 }
+/** Avant le 23 décembre 2026 : ce qui a été gagné à ce tarif reste gagné (voir reportPieces dans lib/arsenal.ts) */
+export const ANCIEN_PIECES_BONUS: Record<Rarete, number> = { fer: 20, commun: 40, rare: 80, epique: 150, legendaire: 250, mythique: 400 }
 
 const REPOS = ['meditation', 'breathwork', 'walking', 'casual_walking']
 const COURSE = ['running', 'treadmill_running', 'trail_running', 'track_running']

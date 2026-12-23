@@ -109,7 +109,7 @@ export function Vie({ d, vue, sauverSuivi, sauverObjectif }: {
 
   return (
     <div>
-      <AnimatePresence>{fete && <><Confettis /><motion.div className="toast" style={{ zIndex: 71, whiteSpace: 'normal', textAlign: 'center', maxWidth: '90vw' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{fete}</motion.div></>}</AnimatePresence>
+      <AnimatePresence>{fete && <><Confettis /><motion.div className="toast" style={{ zIndex: 71 }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{fete}</motion.div></>}</AnimatePresence>
       {vue === 'jour' && <>
       {/* --- Bilan des points --- */}
       <motion.div className="card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
@@ -163,6 +163,7 @@ export function Vie({ d, vue, sauverSuivi, sauverObjectif }: {
               <Monture couleur={ok ? '#3ddc97' : CATEGORIES[m.categorie] ?? '#8d929c'} taille={42} nom={ok ? 'coche' : undefined}>{m.emoji}</Monture>
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ fontWeight: 500, lineHeight: 1.3 }}>{m.titre}{m.cible > 1 && !/^\d/.test(m.titre) ? ` ×${m.cible}` : ''}</div>
+                {m.detail && !ok && <div className="small" style={{ fontSize: 12.5, lineHeight: 1.4, margin: '2px 0', opacity: 0.78 }}>{m.detail}</div>}
                 <div className="small muted">{Math.min(n, 99)}/{m.cible}, {m.categorie}{m.autoCompte ? ', automatique' : ''}</div>
               </div>
               {!m.autoCompte && (

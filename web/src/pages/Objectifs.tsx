@@ -47,7 +47,7 @@ function Regles() {
     ['journal', 'To-do', `+${XP_VIE.tache} XP par tâche cochée, ${PLAFOND_TACHES} tâches payées par jour au maximum. Rien n'est perdu si elle traîne.`],
     ['calendrier', 'Missions de la semaine', `+${XP_VIE.hebdo} XP chacune, +${XP_VIE.semaineParfaite} si tout est réussi. Ratée dimanche soir : ${XP_VIE.rateHebdo} XP.`],
     ['ambition', 'Objectifs', `Défi du mois : +${XP_VIE.etapeMois} XP par étape, +${XP_VIE.mois} à la fin. Quête de saison : +${XP_VIE.etapeSaison} par étape, +${XP_VIE.saison} à la fin. Tes objectifs perso : ${BUDGET_ETAPES.moyen} XP (moyen terme) ou ${BUDGET_ETAPES.long} XP (long terme) répartis sur leurs étapes, puis le même bonus de fin s'ils ont duré au moins ${DUREE_MINI.moyen} ou ${DUREE_MINI.long} jours (sinon la moitié).`],
-    ['sac', 'Pièces et Arsenal', '1 pièce pour 10 XP. Dans Profil › Arsenal : tes vraies récompenses, des pouvoirs, des talents et du style. Un coffre à chaque niveau.'],
+    ['sac', 'Pièces et Arsenal', '1 pièce pour 25 XP. Dans Profil › Arsenal : tes vraies récompenses, des pouvoirs, des talents et du style. Un coffre à chaque niveau.'],
   ]
   return (
     <div>

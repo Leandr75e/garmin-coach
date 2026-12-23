@@ -126,6 +126,9 @@ export function Roulette({ d, fermer, sauverSuivi }: { d: Donnees; fermer: () =>
               {peutCarte && <button className="chip" style={{ borderColor: '#3fc9bb66', color: '#3fc9bb' }} onClick={() => utiliser('carte')}>4e carte · {a.stock.carte}</button>}
             </motion.div>
           )}
+          {fini && !valide && choisi != null && options[choisi].detail && !options[choisi].auto && (
+            <p className="small" style={{ margin: 0, maxWidth: 320, textAlign: 'center', lineHeight: 1.45 }}>{options[choisi].detail}</p>
+          )}
           {fini && !valide && (
             <motion.button initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="btn" disabled={choisi == null} onClick={garder}
               style={{ background: choisi != null ? NIVEAUX[niveauDe(options[choisi])].couleur : undefined, color: choisi != null ? '#0b0c0f' : undefined }}>

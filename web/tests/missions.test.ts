@@ -6,7 +6,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { decaler } from '../src/lib/dates'
 import type { Donnees } from '../src/lib/types'
-import { DEBUT_SANS_ROUTINE, DEBUT_VARIETE, missionCochable, missionsDuJour, MONTRE, optionsRoulette, QUOTIDIEN_V3, TOUTES_MISSIONS } from '../src/lib/vie'
+import { DEFIS, PRECISIONS } from '../src/lib/defis'
+import { DEBUT_CONCRET, DEBUT_SANS_ROUTINE, DEBUT_VARIETE, HEBDO, HEBDO_PROFIL, missionCochable, missionsDeLaSemaine, missionsDuJour, MONTRE, optionsRoulette, QUOTIDIEN_V3, TOUTES_MISSIONS } from '../src/lib/vie'
 
 const CORPS = ['Sport', 'Santé', 'Sommeil', 'Nutrition']
 // Les missions tirées au sort : entre les fixes (QCM, plan, to-do, puis le plan seul) et la roulette
@@ -64,4 +65,27 @@ test('« faire mieux que la dernière fois » est validée par le carnet', () =>
   assert.equal(MONTRE.progres.test(d, '2026-12-12'), true)
   const moins = { progression: [p('2026-12-10', 8), p('2026-12-12', 7)] } as unknown as Donnees
   assert.equal(MONTRE.progres.test(moins, '2026-12-12'), false)
+})
+
+test('missions concrètes : plus de « zone de confort », une consigne, et pas deux fois le même défi en un mois', () => {
+  const dernier = new Map<string, { titre: string; jour: string }>()
+  for (let j = DEBUT_CONCRET, k = 0; k < 400; j = decaler(j, 1), k++) {
+    for (const m of tires(j)) {
+      assert.ok(!/zone de confort/.test(m.titre), j)
+      if (!DEFIS[m.id]) continue
+      assert.ok(m.detail, `${j} : ${m.id} sans consigne`)
+      const avant = dernier.get(m.id)
+      assert.ok(!avant || avant.titre !== m.titre || avant.jour < decaler(j, -30), `${j} : ${m.id} répète le même défi`)
+      dernier.set(m.id, { titre: m.titre, jour: j })
+    }
+  }
+  // Avant le changement, les titres restent ceux que tu as vus
+  assert.equal(missionsDuJour('2026-12-01').find((m) => m.id === 'inconfort')!.titre, 'Faire une chose qui te sort de ta zone de confort')
+  assert.ok(missionsDeLaSemaine('2026-12-28').length === 4)
+})
+
+test('les défis visent des missions qui existent, et leurs titres tiennent sur la montre', () => {
+  const ids = new Set([...TOUTES_MISSIONS, ...HEBDO, ...HEBDO_PROFIL].map((m) => m.id))
+  for (const id of [...Object.keys(DEFIS), ...Object.keys(PRECISIONS)]) assert.ok(ids.has(id), id)
+  for (const l of Object.values(DEFIS)) for (const [titre] of l) assert.ok(titre.length <= 60, `${titre} (${titre.length})`)
 })

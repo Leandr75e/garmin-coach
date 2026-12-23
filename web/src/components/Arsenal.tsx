@@ -57,7 +57,7 @@ export function FicheArsenal({ d, onglet, setOnglet, fermer, sauver, sauverObjec
       <div className="row" style={{ marginTop: -4 }}>
         <div>
           <div style={{ fontSize: 26, fontWeight: 250, color: OR }}>🪙 {pieces(a.pieces)}</div>
-          <div className="small muted">1 pièce pour 10 XP gagnés</div>
+          <div className="small muted">1 pièce pour 25 XP gagnés</div>
         </div>
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: 15, fontWeight: 600, color: a.points > 0 ? 'var(--accent)' : undefined }}>{a.points} point{a.points > 1 ? 's' : ''}</div>

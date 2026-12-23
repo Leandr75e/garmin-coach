@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { achatsRecompenses, catalogue, GAMMES, ligneAchatRecompense, nouvelleRecompense, prixRecompense, recompenses, type EtatArsenal, type Gamme } from '../../lib/arsenal'
+import { achatsRecompenses, catalogue, GAMMES, ligneAchatRecompense, nouvelleRecompense, PIECES_PAR_JOUR, prixRecompense, recompenses, type EtatArsenal, type Gamme } from '../../lib/arsenal'
 import { dateCourte } from '../../lib/dates'
 import type { Donnees, ObjectifVie, SuiviVie } from '../../lib/types'
 import { vibrer } from '../../lib/vibrer'
@@ -65,7 +65,7 @@ export function Boutique({ d, a, sauver, sauverObjectif }: { d: Donnees; a: Etat
   const retirer = async (o: ObjectifVie) => { vibrer(8); await sauverObjectif({ ...o, archive: 1 }) }
   return (
     <div>
-      <p ref={haut} className="small muted" style={{ marginTop: 0 }}>De vraies récompenses à t'offrir avec tes pièces. Repère : une bonne journée rapporte environ 15 🪙.</p>
+      <p ref={haut} className="small muted" style={{ marginTop: 0 }}>De vraies récompenses à t'offrir avec tes pièces. Repère : une bonne journée rapporte environ {PIECES_PAR_JOUR} 🪙.</p>
       <AnimatePresence>
         {fete && (
           <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
@@ -89,7 +89,7 @@ export function Boutique({ d, a, sauver, sauverObjectif }: { d: Donnees; a: Etat
             <strong style={{ color: OR }}>🪙 {prix}</strong>
           </div>
           <input type="range" min={20} max={3000} step={10} value={prix} onChange={(e) => setPrix(+e.target.value)} style={{ width: '100%', accentColor: OR }} />
-          <div className="small muted" style={{ fontSize: 11.5 }}>≈ {Math.max(1, Math.round(prix / 15))} jour{prix / 15 >= 1.5 ? 's' : ''} de bonnes missions</div>
+          <div className="small muted" style={{ fontSize: 11.5 }}>≈ {Math.max(1, Math.round(prix / PIECES_PAR_JOUR))} jour{prix / PIECES_PAR_JOUR >= 1.5 ? 's' : ''} de bonnes missions</div>
           <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
             <button className="btn" style={{ flex: 2, padding: 12 }} disabled={!titre.trim()} onClick={ajouter}>Ajouter</button>
             <button className="btn ghost" style={{ flex: 1, padding: 12 }} onClick={() => setAjout(false)}>Annuler</button>

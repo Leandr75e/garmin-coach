@@ -6,7 +6,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  arsenal, COSMETIQUES, cosmetique, ligneAchat, ligneCoffre, ligneStyle, ligneTalent, prixCosmetique, prixEveil, style, tirerContenu,
+  arsenal, COSMETIQUES, cosmetique, ligneAchat, ligneCoffre, ligneRegle, ligneStyle, ligneTalent, prixCosmetique, prixEveil, style, tirerContenu, XP_PAR_PIECE,
   type Contenu,
 } from '../src/lib/arsenal'
 import { badges, profil, RARETES } from '../src/lib/gamification'
@@ -77,15 +77,42 @@ test("les pièces d'un coffre ouvert s'ajoutent", () => {
   assert.equal(arsenal(avec(d, ligneCoffre(a.coffres[0], contenu))).pieces, a.pieces + 65)
 })
 
+/** Un compte où le nouveau tarif des pièces est déjà en place (rien reporté de l'ancien) */
+const auNouveauTarif = () => avec(vide(), ligneRegle(0))
+
+test("nouveau tarif : les pièces déjà gagnées ne bougent pas, les suivantes tombent à 1 pour 25 XP", () => {
+  const qcm = (n: number) => Array.from({ length: n }, (_, i) => ({ jour: `2025-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}` })) as unknown as Donnees['journal']
+  const d: Donnees = { ...vide(), journal: qcm(300) }, a = arsenal(d)
+  assert.ok(a.xp > 0)
+  assert.equal(a.regleConnue, false)
+  const note = avec(d, ligneRegle(a.report)), b = arsenal(note)
+  assert.equal(b.pieces, a.pieces)                        // le jour du changement : même solde
+  assert.equal(b.regleConnue, true)
+  const plus = arsenal({ ...note, journal: qcm(336) })
+  assert.ok(plus.xp > b.xp)
+  assert.equal(plus.gagnees - b.gagnees, Math.floor(plus.xp / XP_PAR_PIECE) - Math.floor(b.xp / XP_PAR_PIECE))
+  assert.equal(plus.pieces - b.pieces, plus.gagnees - b.gagnees + plus.piecesBadges - b.piecesBadges)
+})
+
+test('les thèmes animés : en boutique, avec un effet et une description, jamais dans un coffre', () => {
+  const animes = COSMETIQUES.filter((c) => c.effet), d = vide(), a = arsenal(d)
+  assert.equal(animes.length, 7)
+  for (const c of animes) assert.ok(c.prix && c.desc && c.halos && c.accent && c.couronne, c.id)
+  for (let n = 0; n < 600; n++) {
+    const x = tirerContenu(d, a, { id: `coffre_anime${n}`, source: 'test', min: 'legendaire', contenu: null }).cosmetique
+    assert.ok(!x || !cosmetique(x)!.effet, x)
+  }
+})
+
 test('un badge secret découvert rapporte son XP, ses pièces en bonus et son style', () => {
-  const d = vide(), a = arsenal(d), p = profil(d)
+  const d = auNouveauTarif(), a = arsenal(d), p = profil(d)
   const secret = badges(d).find((b) => !b.ok && b.bonus?.style)!
   // découvert autrefois comme « succès caché » (s:…) : il compte toujours
   const d2: Donnees = { ...d, deblocages: [{ id: `s:${secret.id}`, jour: aujourdhui() }] }
   const b2 = badges(d2).find((b) => b.id === secret.id)!
   assert.equal(b2.ok, true)
   assert.equal(profil(d2).xp, p.xp + RARETES[secret.rarete].xp)
-  const gagneesEnPlus = Math.floor(Math.max(0, profil(d2).xp) / 10) - Math.floor(Math.max(0, p.xp) / 10)
+  const gagneesEnPlus = Math.floor(Math.max(0, profil(d2).xp) / XP_PAR_PIECE) - Math.floor(Math.max(0, p.xp) / XP_PAR_PIECE)
   assert.equal(arsenal(d2).pieces, a.pieces + PIECES_BONUS[secret.rarete] + gagneesEnPlus)
   assert.ok(style(d2).possedes.has(secret.bonus!.style!))
   assert.ok(!style(d).possedes.has(secret.bonus!.style!))

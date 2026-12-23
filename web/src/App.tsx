@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type React from 'react'
 import type { Session } from '@supabase/supabase-js'
@@ -18,9 +18,10 @@ import { moisDuRecap, recapDisponible } from './lib/recap'
 import { EVENEMENT_ARSENAL, EVENEMENT_COFFRES, EVENEMENT_ROULETTE, type OngletArsenal } from './lib/evenements'
 import { paresseux } from './lib/paresseux'
 import { Pierre } from './components/Pierre'
+import { EffetToucher } from './components/EffetToucher'
 import { teintes } from './lib/grades'
 import { gradeVu, maPierre, noterGrade } from './lib/pierre'
-import { arsenal, ID_DEPART, ligneDepart, nomTheme, style, type Cosmetique } from './lib/arsenal'
+import { arsenal, ID_DEPART, ligneDepart, ligneRegle, nomTheme, style, type Cosmetique } from './lib/arsenal'
 import { choixRoulette, DEBUT_ROULETTE } from './lib/vie'
 import { semaineDuWrapped, wrappedDisponible } from './lib/wrapped'
 import type { VueBilan } from './pages/Bilan'
@@ -68,7 +69,8 @@ const Aurore = ({ onglet, theme, eveil, halos }: { onglet: Onglet; theme?: Cosme
   return <>
     <div className={`aurore${theme?.halos ? ' theme' : ''}${theme?.anime ? ' prisme' : ''}`} aria-hidden style={{ '--halo-1': h1, '--halo-2': h2 } as React.CSSProperties} />
     {!theme?.halos && <Facettes />}
-    {theme?.halos && <div className="decor" data-theme={nomTheme(theme)} aria-hidden />}
+    {theme?.halos && <div className="decor" data-theme={nomTheme(theme)} aria-hidden>{theme.effet && <><i /><i /><i /></>}</div>}
+    {theme?.effet && <EffetToucher effet={theme.effet} />}
     {/* ✦ Thème éveillé : une pluie d'étincelles aux couleurs du thème */}
     {eveil && <div className="etincelles" aria-hidden />}
   </>
@@ -301,6 +303,13 @@ export default function App() {
   useEffect(() => {
     if (!d || !frais || !etatArsenal || d.vie_suivi.some((s) => s.id === ID_DEPART)) return
     sauverSuiviVie(ligneDepart(etatArsenal.niveau))
+  }, [d, frais, etatArsenal])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Le nouveau tarif des pièces : ce que tu avais déjà gagné est noté une fois, et ne bouge plus (un seul essai par ouverture)
+  const regleNotee = useRef(false)
+  useEffect(() => {
+    if (!d || !frais || !etatArsenal || etatArsenal.regleConnue || !etatArsenal.departConnu || regleNotee.current) return
+    regleNotee.current = true
+    sauverSuiviVie(ligneRegle(etatArsenal.report))
   }, [d, frais, etatArsenal])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Envoie une vraie notification de test (via le robot GitHub)

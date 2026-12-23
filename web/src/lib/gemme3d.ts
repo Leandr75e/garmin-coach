@@ -176,7 +176,7 @@ export function dessiner(ctx: CanvasRenderingContext2D, o: Pose) {
   for (const f of forme.faces) {
     const n = tourner(f.n), pts = f.pts.map(tourner), p = pts.map(ecran)
     const z = pts.reduce((s, q) => s + q[2], 0) / pts.length
-    if (f.genre !== 'culasse' || o.ry > 0.6 || o.ry < -0.6) points.push(...p)
+    if (f.genre !== 'culasse' || Math.abs(o.ry) > 0.6 || Math.abs(o.rx) > 0.6) points.push(...p)
     ;(n[2] > 0 ? devant : derriere).push({ f, p, n, z })
   }
   devant.sort((a, b) => a.z - b.z)

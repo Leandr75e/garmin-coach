@@ -36,7 +36,7 @@ export function Pierre({ stade, taille = 220, eclat = 0.8, aura, humeur = 'calme
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const props = useRef({ stade, eclat, humeur, eclats, tasse })
-  const jeu = useRef({ ry: 0, vy: 0, rx: 0, regard: [0, 0], cible: [0, 0], tasse: 0, tient: false, x: 0, y: 0, tx: 0, bouge: 0 })
+  const jeu = useRef({ ry: 0, vy: 0, rx: 0, vx: 0, regard: [0, 0], cible: [0, 0], tasse: 0, tient: false, x: 0, y: 0, tx: 0, bouge: 0 })
   const redessiner = useRef<() => void>(() => {})
   useEffect(() => { props.current = { stade, eclat, humeur, eclats, tasse }; if (tasse) jeu.current.tasse = 1; redessiner.current() })
 
@@ -54,17 +54,19 @@ export function Pierre({ stade, taille = 220, eclat = 0.8, aura, humeur = 'calme
     const boucle = (ms: number) => {
       image = requestAnimationFrame(boucle)
       // ~30 images par seconde suffisent (60 pendant qu'on joue avec elle) : le téléphone reste froid
-      if (ms - avant < (jeu.current.tient || Math.abs(jeu.current.vy) > 0.02 ? 14 : 31)) return
+      if (ms - avant < (jeu.current.tient || Math.abs(jeu.current.vy) + Math.abs(jeu.current.vx) > 0.02 ? 14 : 31)) return
       const dt = Math.min(0.05, (ms - avant) / 1000), j = jeu.current
       avant = ms
       if (document.documentElement.dataset.fiche !== undefined) return
       if (!j.tient) {
-        // Lancée, elle tourne puis revient se poser de face
-        const tour = Math.PI * 2, face = Math.round(j.ry / tour) * tour
-        j.vy += (Math.abs(j.vy) > 3 ? 0 : (face - j.ry) * 14 * dt) - j.vy * 1.9 * dt
-        j.ry += j.vy * dt
-        if (Math.abs(j.vy) < 0.02 && Math.abs(face - j.ry) < 0.01) { j.ry = 0; j.vy = 0 }
-        j.rx += -j.rx * 5 * dt
+        // Lancée, elle tourne (dans les deux sens) puis revient se poser de face
+        const poserDeFace = (angle: number, vitesse: number): [number, number] => {
+          const tour = Math.PI * 2, face = Math.round(angle / tour) * tour
+          const v = vitesse + (Math.abs(vitesse) > 3 ? 0 : (face - angle) * 14 * dt) - vitesse * 1.9 * dt, a = angle + v * dt
+          return Math.abs(v) < 0.02 && Math.abs(face - a) < 0.01 ? [0, 0] : [a, v]
+        }
+        ;[j.ry, j.vy] = poserDeFace(j.ry, j.vy)
+        ;[j.rx, j.vx] = poserDeFace(j.rx, j.vx)
       }
       j.tasse = Math.max(0, j.tasse - dt * 1.9)
       for (const i of [0, 1]) j.regard[i] += (j.cible[i] - j.regard[i]) * Math.min(1, dt * 8)
@@ -91,26 +93,29 @@ export function Pierre({ stade, taille = 220, eclat = 0.8, aura, humeur = 'calme
     }
   }, [taille])
 
-  const prendre = (e: PointerEvent) => { const j = jeu.current; j.tient = true; j.x = e.clientX; j.y = e.clientY; j.tx = e.timeStamp; j.bouge = 0; j.vy = 0; e.currentTarget.setPointerCapture(e.pointerId) }
+  const prendre = (e: PointerEvent) => { const j = jeu.current; j.tient = true; j.x = e.clientX; j.y = e.clientY; j.tx = e.timeStamp; j.bouge = 0; j.vy = 0; j.vx = 0; e.currentTarget.setPointerCapture(e.pointerId) }
   const tourner = (e: PointerEvent) => {
     const j = jeu.current
     if (!j.tient) return
     const dx = e.clientX - j.x, dy = e.clientY - j.y, dt = Math.max(4, e.timeStamp - j.tx) / 1000
-    j.ry += dx * 0.011; j.rx = Math.max(-0.5, Math.min(0.5, j.rx - dy * 0.006)); j.vy = j.vy * 0.5 + ((dx * 0.011) / dt) * 0.5
+    // Tête en bas, la gauche et la droite s'inversent : on les remet dans le sens du doigt
+    const ay = dx * 0.011 * (Math.cos(j.rx) < 0 ? -1 : 1), ax = -dy * 0.011
+    j.ry += ay; j.vy = j.vy * 0.5 + (ay / dt) * 0.5
+    j.rx += ax; j.vx = j.vx * 0.5 + (ax / dt) * 0.5
     j.x = e.clientX; j.y = e.clientY; j.tx = e.timeStamp; j.bouge += Math.abs(dx) + Math.abs(dy)
   }
   const lacher = (e: PointerEvent) => {
     const j = jeu.current
     if (!j.tient) return
-    j.tient = false; j.vy = Math.max(-16, Math.min(16, j.vy))
-    if (e.type === 'pointerup' && j.bouge < 8) { j.vy = 0; j.tasse = 1; toucher?.() }
+    j.tient = false; j.vy = Math.max(-16, Math.min(16, j.vy)); j.vx = Math.max(-16, Math.min(16, j.vx))
+    if (e.type === 'pointerup' && j.bouge < 8) { j.vy = 0; j.vx = 0; j.tasse = 1; toucher?.() }
   }
   const lueur = aura ?? GRADES[stade].couleur
   return (
     <div className="pierre" style={{ width: taille, height: taille }}>
       <div className="lueur" style={{ background: `radial-gradient(circle, ${lueur}, transparent 66%)`, opacity: (0.1 + stade * 0.022) * (0.5 + eclat * 0.8) }} />
       {stade === 7 && <div className="couronne" style={{ inset: taille * 0.13, '--c1': '#e6c178', '--c2': '#f0a35e', '--c3': '#8f74f7' } as CSSProperties} />}
-      <canvas ref={canvas} style={{ width: taille, height: taille, opacity: 0, touchAction: 'pan-y' }} role={toucher ? 'button' : 'img'} tabIndex={toucher ? 0 : undefined}
+      <canvas ref={canvas} style={{ width: taille, height: taille, opacity: 0, touchAction: 'none' }} role={toucher ? 'button' : 'img'} tabIndex={toucher ? 0 : undefined}
         aria-label={toucher ? `Ta pierre, grade ${GRADES[stade].nom}. Touche-la pour lui parler` : `Pierre, grade ${GRADES[stade].nom}`}
         onKeyDown={toucher && ((e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toucher() } })}
         onPointerDown={prendre} onPointerMove={tourner} onPointerUp={lacher} onPointerCancel={lacher} />

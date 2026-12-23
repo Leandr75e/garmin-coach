@@ -35,7 +35,9 @@
   -webkit-tap-highlight-color: transparent;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--text); }
+html, body { margin: 0; color: var(--text); }
+/* Le fond est posé sur « html » seulement : sur « body » aussi, il recouvrait les aurores, les facettes et le décor des thèmes (z-index -1) */
+html { background: var(--bg); }
 body { min-height: 100dvh; overscroll-behavior-y: none; }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 input, select, textarea { font: inherit; color: inherit; }
@@ -215,9 +217,11 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
-.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translateX(-50%); z-index: 30;
+/* Centré par ses marges, pas par « transform » : l'animation d'apparition écrit dans transform et le décalait hors de l'écran */
+.toast { position: fixed; left: 16px; right: 16px; width: fit-content; max-width: calc(100% - 32px); margin: 0 auto; text-align: center; text-wrap: balance; line-height: 1.35;
+  bottom: calc(env(safe-area-inset-bottom) + 96px); z-index: 30;
   background: var(--feuille, rgba(14, 15, 19, .9)); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 1px solid var(--line-2);
-  padding: 12px 18px; border-radius: calc(var(--radius) - 6px); font-weight: 500; font-size: 14px; box-shadow: 0 14px 40px -10px #000; white-space: nowrap; }
+  padding: 12px 18px; border-radius: calc(var(--radius) - 6px); font-weight: 500; font-size: 14px; box-shadow: 0 14px 40px -10px #000; }
 .seg { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: calc(var(--radius) - 6px); padding: 3px; }
 .seg button { padding: 7px 12px; border-radius: calc(var(--radius) - 9px); font-size: 13px; color: var(--muted); transition: background .2s, color .2s; }
 .seg button.on { background: color-mix(in srgb, var(--accent) 9%, rgba(255, 255, 255, .05)); color: var(--text); font-weight: 500; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, var(--line)); }

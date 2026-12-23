@@ -19,6 +19,7 @@ import { ligneSuivi, nbUsages, parDonnees } from './memo.js'
 import { AUTO, DEBUT, DEBUT_HEBDO_PROFIL, DEBUT_PROFIL, DEBUT_SAISON_V2, HEBDO, HEBDO_FIXE, HEBDO_PROFIL, MISSION_OBJECTIFS, MISSION_TODO, MOIS_PROJETS, NIVEAUX, QUOTIDIEN, QUOTIDIEN_FIXE, QUOTIDIEN_PROFIL, QUOTIDIEN_ROULETTE, QUOTIDIEN_V3, DEBUT_VARIETE, SAISON_PROJETS, SAISON_PROJETS_V2, niveauDe, parMontre, type Mission, type MissionHebdo, type Niveau, type Projet } from './missions.js'
 
 export * from './missions.js'
+import { DEFIS, PRECISIONS } from './defis.js'
 
 // --- Tirages : une permutation par "cycle" pour faire le tour de la liste sans répétition
 function aleatoire(graine: number) {
@@ -102,6 +103,17 @@ export function chancesRoulette(d?: Donnees, j?: string) {
   return [40 - 4 * o - 3 * e, 30, 20 + 2 * o, 10 + 2 * o + 3 * e]
 }
 
+// --- Missions concrètes : une mission vague devient une action précise, qui change à chaque fois (voir lib/defis.ts)
+export const DEBUT_CONCRET = '2026-12-23'
+/** Une mission tombe une fois par tour de sa liste : le défi suit le numéro du tour, donc il change à chaque fois */
+const tourDe = (m: Mission, j: string) => Math.floor(indexJour(j) / Math.floor((CORPS.includes(m.categorie) ? POOL_CORPS : POOL_TETE).length / 2))
+function concrete<T extends Mission>(m: T, j: string, tour = tourDe(m, j)): T {
+  if (j < DEBUT_CONCRET) return m
+  const l = DEFIS[m.id]
+  if (l) { const [titre, detail] = l[tour % l.length]; return { ...m, titre, detail } }
+  return PRECISIONS[m.id] ? { ...m, detail: PRECISIONS[m.id] } : m
+}
+
 /** Les cartes de la roulette ce jour-là : la rareté de chaque carte est tirée au sort (mêmes cartes sur tous tes appareils).
  *  Chaque 🔄 relance tire une nouvelle main. Sans tes données (d) : la main de base, à 3 cartes. */
 export function optionsRoulette(j: string, d?: Donnees): Mission[] {
@@ -118,7 +130,7 @@ export function optionsRoulette(j: string, d?: Donnees): Mission[] {
     const depart = idx + c * 5 + relances * 3
     const m = Array.from({ length: l.length }, (_, k) => l[(depart + k) % l.length]).find((y) => !pris.has(y.id)) ?? l[depart % l.length]
     pris.add(m.id)
-    return { ...m, niveau: n as Niveau }
+    return { ...concrete(m, j), niveau: n as Niveau }
   })
 }
 export const idRoulette = (j: string) => `roulette_${j}`
@@ -126,18 +138,18 @@ export const idRoulette = (j: string) => `roulette_${j}`
 export function choixRoulette(d: Donnees, j: string): Mission | null {
   const s = ligneSuivi(d, idRoulette(j))
   const m = s ? TOUTES_MISSIONS.find((x) => x.id === s.objectif_id) : undefined
-  return m ? { ...m, niveau: (s!.valeur >= 1 && s!.valeur <= 4 ? s!.valeur : niveauDe(m)) as Niveau, roulette: true } : null
+  return m ? { ...concrete(m, j), niveau: (s!.valeur >= 1 && s!.valeur <= 4 ? s!.valeur : niveauDe(m)) as Niveau, roulette: true } : null
 }
 /** Les missions du jour. Sans tes données (d), la mission de la roulette reste « à tourner » */
 export const missionsDuJour = (j: string, d?: Donnees): Mission[] =>
-  j >= DEBUT_SANS_ROUTINE ? [MISSION_PLAN, ...tiresDuJour(j), (d && choixRoulette(d, j)) || MISSION_ROULETTE]
+  j >= DEBUT_SANS_ROUTINE ? [MISSION_PLAN, ...tiresDuJour(j).map((m) => concrete(m, j)), (d && choixRoulette(d, j)) || MISSION_ROULETTE]
   : j >= DEBUT_ROULETTE ? [...QUOTIDIEN_FIXE, MISSION_TODO, ...tiresDuJour(j), (d && choixRoulette(d, j)) || MISSION_ROULETTE]
   : [...QUOTIDIEN_FIXE, ...(j >= DEBUT_PROFIL ? tirage([...QUOTIDIEN, ...QUOTIDIEN_PROFIL], indexJour(j), 4, 17)
     : j >= DEBUT_4_MISSIONS ? tirage(QUOTIDIEN, indexJour(j), 4, 13) : tirage(QUOTIDIEN, indexJour(j), 3, 11))]
 export const missionsDeLaSemaine = (l: string): MissionHebdo[] =>
   [HEBDO_FIXE[Math.floor(indexJour(l) / 7) % 2], ...(l >= DEBUT_HEBDO_PROFIL
     ? [MISSION_OBJECTIFS, ...tirage(HEBDO_PROFIL, Math.floor(indexJour(l) / 7), 1, 31), ...tirage(HEBDO, Math.floor(indexJour(l) / 7), 1, 37)]
-    : tirage(HEBDO, Math.floor(indexJour(l) / 7), 3, 23))]
+    : tirage(HEBDO, Math.floor(indexJour(l) / 7), 3, 23))].map((m) => concrete(m, l, Math.floor(indexJour(l) / 7 / HEBDO.length)))
 /** Toutes les missions qui peuvent tomber (pour retrouver une mission par son id) */
 export const TOUTES_MISSIONS: Mission[] = [...QUOTIDIEN_FIXE, MISSION_TODO, MISSION_ROULETTE, ...QUOTIDIEN, ...QUOTIDIEN_PROFIL, ...QUOTIDIEN_ROULETTE, ...QUOTIDIEN_V3]
 /** Une mission qu'on peut cocher ce jour-là (y compris toutes celles que la roulette peut donner, relances comprises) */
