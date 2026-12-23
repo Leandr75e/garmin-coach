@@ -27,7 +27,7 @@ export function drainParHeure(d: Donnees) {
 }
 
 /** Ton activité "de fond" habituelle (hors séances), en points d'effort par heure éveillée */
-function effortParHeure(d: Donnees) {
+export function effortParHeure(d: Donnees) {
   const auj = aujourdhui()
   const l = d.effort.filter((e) => e.jour < auj && e.jour >= decaler(auj, -14) && e.points_reste_journee != null).map((e) => e.points_reste_journee! / 16)
   return mediane(l) ?? 2.5

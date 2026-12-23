@@ -3,11 +3,11 @@
  * (comme un jeu de rôle). Le même calcul 28 jours plus tôt donne la forme du mois dernier, pour voir d'où tu viens.
  * Chaque note mélange 2 ou 3 mesures, avec une cible « très bon niveau » à 100 (au-delà, ça plafonne).
  */
-import { recupsDuJeu } from './recup'
-import { aujourdhui, decaler, lundi } from './dates'
-import { GRADES, stadeDe } from './grades'
-import type { Donnees } from './types'
-import { compteHebdo, etapesFaitesPerso, historiqueJours, missionsDeLaSemaine } from './vie'
+import { recupsDuJeu } from './recup.js'
+import { aujourdhui, decaler, lundi } from './dates.js'
+import { GRADES, stadeDe } from './grades.js'
+import type { Donnees } from './types.js'
+import { compteHebdo, etapesFaitesPerso, historiqueJours, missionsDeLaSemaine } from './vie.js'
 
 export const FENETRE = 28
 

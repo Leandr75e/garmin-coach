@@ -4,9 +4,9 @@ Deux applis Connect IQ, dans la même charte que l'app téléphone :
 
 | Dossier | Quoi | Ce qu'elle fait |
 |---|---|---|
-| `appli/` | **Appli Garmin Coach** + son **glance** | tes 3 anneaux, **enregistrer une séance** (chrono actif / repos, BPM et zone cardiaque ; bouton du haut = démarrer / pause, bouton du bas = actif ↔ repos ; enregistrée comme vraie activité Garmin et envoyée dans l'app), **missions** à cocher, **QCM** en 30 s, **rappels** de ton coach qui font vibrer le poignet |
-| `cadran/` | **Cadran Garmin Coach** | l'heure entourée de tes 3 anneaux (récup, sommeil, effort), énergie et cœur **en direct**, prochaine séance ou heure de coucher, missions faites |
-| `commun/` | code partagé | couleurs, anneaux, icônes, lien avec le serveur |
+| `appli/` | **Appli Garmin Coach** + son **glance** | **ta pierre** et tes 3 anneaux, **enregistrer une séance** (chrono actif / repos, BPM, zone cardiaque et effort du jour en direct, qui vibre quand la cible est atteinte ; bilan du cœur à la fin, comparé à la séance d'avant ; bouton du haut = démarrer / pause, bouton du bas = actif ↔ repos ; enregistrée comme vraie activité Garmin et envoyée dans l'app), **missions** à cocher, **QCM** en 30 s, **rappels** de ton coach qui font vibrer le poignet |
+| `cadran/` | **Cadran Garmin Coach** | l'heure entourée de tes 3 anneaux (récup, sommeil, effort), énergie et cœur **en direct**, prochaine séance ou heure de coucher, **ta pierre** entourée d'un éclat par mission |
+| `commun/` | code partagé | couleurs, anneaux, icônes, ta pierre, lien avec le serveur |
 
 Les deux parlent au serveur (`web/api/montre.ts`) par le Bluetooth de ton téléphone (l'app Garmin Connect fait le pont).
 Rien à installer de plus sur le téléphone.
@@ -25,6 +25,12 @@ Rien à installer de plus sur le téléphone.
 5. Sur la montre : choisis le cadran (appui long sur l'écran → *Cadrans*), ouvre l'appli
    (bouton du haut → *Garmin Coach*). Chacune affiche un **code** : tape-le dans l'app téléphone,
    *Profil → ⌚ Ma montre → Associer*. C'est tout.
+
+## Les images de la pierre
+
+`resources/drawables/pierre0.png` à `pierre7.png` (un par grade) sortent du dessin de l'app téléphone
+(`dessiner` dans `web/src/lib/gemme3d.ts`, sur fond noir : 128 px pour l'appli, 72 px pour le cadran).
+Si la pierre change dans l'app, il faut les redessiner.
 
 ## Compiler (pour Claude)
 

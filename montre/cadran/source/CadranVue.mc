@@ -6,7 +6,7 @@
 //      ⚡ 64    ♥ 58        ← énergie (Body Battery) et cœur, mesurés à l'instant par la montre
 //  SOMMEIL (arc bas gauche)        EFFORT (arc bas droit, 0-21)
 //      🏋 OAH 2 17h45  /  ☾ lit 23h35
-//            ◎ 3/6
+//        ◆◆◆ (pierre) ◇◇◇     ← ta pierre, et un éclat par mission du jour
 //
 // En veille (écran toujours allumé) : juste l'heure et des anneaux fins, qui se décalent un peu
 // chaque minute pour protéger l'écran AMOLED (règle Garmin : moins de 10 % de pixels allumés).
@@ -100,8 +100,8 @@ class CadranVue extends WatchUi.WatchFace {
         // Valeurs, juste à l'intérieur de chaque arc
         var ri = rb - 34;
         Theme.texte(dc, cx, cy - ri, Graphics.FONT_XTINY, recup == null ? "--" : recup.toString(), cr);
-        Theme.texte(dc, Theme.px(cx, ri, 212.0), Theme.py(cy, ri, 212.0), Graphics.FONT_XTINY, so == null ? "--" : so.toString() + "%", Theme.VIOLET);
-        Theme.texte(dc, Theme.px(cx, ri, 328.0), Theme.py(cy, ri, 328.0), Graphics.FONT_XTINY, ef == null ? "--" : ef.toFloat().format("%.1f"), Theme.BLEU);
+        Theme.texte(dc, Theme.px(cx, ri, 199.0), Theme.py(cy, ri, 199.0), Graphics.FONT_XTINY, so == null ? "--" : so.toString() + "%", Theme.VIOLET);
+        Theme.texte(dc, Theme.px(cx, ri, 341.0), Theme.py(cy, ri, 341.0), Graphics.FONT_XTINY, ef == null ? "--" : ef.toFloat().format("%.1f"), Theme.BLEU);
 
         // --- Date et heure
         var info = Gregorian.info(Time.now(), Time.FORMAT_MEDIUM);
@@ -109,7 +109,7 @@ class CadranVue extends WatchUi.WatchFace {
         Theme.texte(dc, cx, cy - 22, Graphics.FONT_NUMBER_THAI_HOT, heureTexte(), Theme.TEXTE);
 
         // --- Énergie et cœur, en direct
-        var y = cy + 50;
+        var y = cy + 46;
         var en = energie();
         var bpm = coeur();
         var ce = Theme.couleurEnergie(en);
@@ -130,7 +130,7 @@ class CadranVue extends WatchUi.WatchFace {
             return;
         }
         var maintenant = System.getClockTime().hour * 60 + System.getClockTime().min;
-        var y2 = cy + 94;
+        var y2 = cy + 84;
         var deb = p["debutSeance"];
         if (p["seance"] != null && p["seanceFaite"] != true && deb != null && maintenant < (deb as Number) + 120) {
             ligne(dc, cx, y2, :haltere, p["seance"].toString() + (p["horaire"] != null ? "  " + p["horaire"] : ""), Theme.BLEU);
@@ -140,7 +140,18 @@ class CadranVue extends WatchUi.WatchFace {
         var n = p["missions"];
         var faites = p["missionsFaites"];
         if (n != null && faites != null) {
-            ligne(dc, cx, y2 + 30, :cible, faites.toString() + "/" + n.toString(), faites >= n ? Theme.OR : Theme.VERT);
+            missions(dc, cx, cy + 134, faites as Number, n as Number, Theme.couleurPierre(p["pierre"]));
+        }
+        Pierre.dessiner(dc, cx, cy + 134, p["pierre"]);
+    }
+
+    // Les missions du jour autour de la pierre : un éclat plein par mission faite, dans l'ordre de gauche à droite
+    function missions(dc as Dc, cx as Number, y as Number, faites as Number, n as Number, couleur as Number) as Void {
+        if (n > 8) { n = 8; }
+        var gauche = (n + 1) / 2;
+        for (var i = 0; i < n; i++) {
+            var x = i < gauche ? cx - 46 - (gauche - 1 - i) * 17 : cx + 46 + (i - gauche) * 17;
+            Pierre.eclat(dc, x, y, couleur, i < faites);
         }
     }
 
@@ -150,8 +161,7 @@ class CadranVue extends WatchUi.WatchFace {
         var l = dc.getTextWidthInPixels(t, f) + 22;
         var x = cx - l / 2;
         if (icone == :haltere) { Icones.haltere(dc, x + 8, y, 9, couleur); }
-        else if (icone == :lune) { Icones.lune(dc, x + 8, y, 8, couleur); }
-        else { Icones.cible(dc, x + 8, y, 8, couleur); }
+        else { Icones.lune(dc, x + 8, y, 8, couleur); }
         dc.setColor(Theme.TEXTE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x + 22, y, f, t, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }

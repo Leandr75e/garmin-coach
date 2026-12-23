@@ -65,11 +65,12 @@ async function charger(sql: Sql): Promise<Donnees> {
     try { return depuis ? await sql.unsafe(`SELECT * FROM ${table} WHERE jour >= $1 ORDER BY jour`, [debut]) : await sql.unsafe(`SELECT * FROM ${table} ORDER BY jour`) }
     catch { return [] }
   }
-  const [recup, effort, sommeil, corps, journal, progression, activites, seances, vie_suivi, energie, activite_jour] = await Promise.all([
+  const [recup, effort, sommeil, corps, journal, progression, activites, seances, vie_suivi, energie, activite_jour, forme, vie_objectifs] = await Promise.all([
     lire('recuperation'), lire('effort'), lire('sommeil'), lire('corps'), lire('journal'), lire('progression', false),
-    lire('activites'), lire('seances'), lire('vie_suivi'), lire('energie'), lire('activite_jour'),
+    lire('activites'), lire('seances'), lire('vie_suivi'), lire('energie'), lire('activite_jour'), lire('forme'),
+    sql`SELECT * FROM vie_objectifs ORDER BY ordre`.then((l) => l as any[], () => []),   // tes objectifs comptent dans ta pierre
   ])
-  return { recup, effort, sommeil, corps, journal, progression: apresRecalage(progression), activites, seances, vie_objectifs: [], vie_suivi, energie, activite_jour, deblocages: [], chargeLe: new Date().toISOString() }
+  return { recup, effort, sommeil, corps, journal, progression: apresRecalage(progression), activites, seances, vie_objectifs, vie_suivi, energie, activite_jour, forme, deblocages: [], chargeLe: new Date().toISOString() }
 }
 
 /** Le dernier rappel (notification) envoyé il y a moins de 90 min */

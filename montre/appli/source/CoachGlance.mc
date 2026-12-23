@@ -33,7 +33,7 @@ class CoachGlance extends WatchUi.GlanceView {
         var y2 = h / 2 + fh / 2 - 6;
         Theme.lisser(dc);
         var p = donnees();
-        dc.setColor(Theme.GRIS, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(p == null ? Theme.GRIS : Theme.couleurPierre(p["pierre"]), Graphics.COLOR_TRANSPARENT);
         dc.drawText(0, y1, f, "GARMIN COACH", Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         if (p == null || Storage.getValue("associe") != true) {
             dc.setColor(Theme.TEXTE, Graphics.COLOR_TRANSPARENT);

@@ -7,12 +7,13 @@
  * qui en a besoin pour retrouver les fichiers. Vite et TypeScript comprennent très bien.
  */
 import { analyseDuJour } from './jour.js'
-import { besoinCetteNuit, effortMaintenant, energieMaintenant } from './direct.js'
+import { besoinCetteNuit, effortMaintenant, effortParHeure, energieMaintenant } from './direct.js'
 import { besoinSommeil } from './sommeil.js'
 import { decaler, iso } from './dates.js'
 import { adapter, HORAIRES, PLANNING, SEANCES } from './programme.js'
 import { listeDouleurs } from './conseils.js'
 import { faite, missionsDuJour, parMontre } from './vie.js'
+import { maPierre, titrePierre } from './pierre.js'
 import { ENDORMISSEMENT_MIN } from './reglages.js'
 import type { Donnees, Progression, SerieFaite } from './types.js'
 
@@ -61,6 +62,7 @@ export function resume(d: Donnees, maintenant = new Date()) {
   const effort = effortMaintenant(d, maintenant)
   const energie = energieMaintenant(d, maintenant)
   const besoin = besoinCetteNuit(d, effort.valeur)
+  const pierre = maPierre(d, jour)
   // Heure de coucher conseillée : ton lever moyen (7 dernières nuits) − sommeil nécessaire − endormissement
   const levers = d.sommeil.filter((s) => s.jour > decaler(jour, -7) && s.jour <= jour).map((s) => minutesDe(s.lever)).filter((m): m is number => m != null)
   const coucher = levers.length ? (((Math.round((levers.reduce((x, y) => x + y, 0) / levers.length - besoin.total - ENDORMISSEMENT_MIN) / 5) * 5) % 1440) + 1440) % 1440 : null
@@ -76,6 +78,11 @@ export function resume(d: Donnees, maintenant = new Date()) {
     effort: Math.round(effort.valeur * 10) / 10,
     effortMin: a.effortMin,
     effortMax: a.effortMax,
+    // Pour faire monter l'effort en direct pendant une séance : les points déjà faits, et ceux gagnés par heure sans sport
+    effortPoints: Math.round(effort.points),
+    effortRythme: Math.round(effortParHeure(d) * 10) / 10,
+    pierre: pierre.stade,
+    pierreNom: titrePierre(pierre),
     energie: energie?.valeur ?? null,
     coucher,
     missions: missions.length,

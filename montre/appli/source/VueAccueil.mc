@@ -1,5 +1,5 @@
 // Garmin Coach - l'accueil de l'appli montre : 4 pages qu'on fait défiler (comme les widgets Garmin)
-//   0. Aujourd'hui : tes 3 anneaux (sommeil, récup + énergie, effort), coucher, missions
+//   0. Aujourd'hui : ta pierre, tes 3 anneaux (sommeil, récup, effort), énergie, coucher, missions
 //   1. Séance du jour (adaptée à ta forme) → l'enregistrer (chrono actif / repos), même un jour de repos
 //   2. Missions du jour → cocher
 //   3. QCM du matin → répondre en 30 s
@@ -11,7 +11,6 @@ import Toybox.Math;
 import Toybox.SensorHistory;
 import Toybox.System;
 import Toybox.Time;
-import Toybox.Time.Gregorian;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
@@ -124,63 +123,53 @@ class VueAccueil extends WatchUi.View {
         Theme.texte(dc, cx, cy + 10, Graphics.FONT_SMALL, c.erreur != null ? c.erreur : "Chargement...", c.erreur != null ? Theme.ROUGE : Theme.TEXTE);
     }
 
-    // --- Page 0 : les 3 anneaux
+    // --- Page 0 : ta pierre dans l'anneau de récup, entre le sommeil et l'effort
     function dessinerJour(dc as Dc, p as Dictionary) as Void {
-        var w = dc.getWidth();
-        var cx = w / 2;
-        var cy = dc.getHeight() / 2 - 8;
+        var cx = dc.getWidth() / 2;
+        var y = 158;
         var t = doux(anim);
-        var info = Gregorian.info(Time.now(), Time.FORMAT_MEDIUM);
-        Theme.etiquette(dc, cx, 52, info.day_of_week.toString() + " " + info.day.toString() + " " + info.month.toString(), Theme.GRIS);
+        var stade = p["pierre"];
+        if (p["pierreNom"] != null) { Theme.texte(dc, cx, 44, Graphics.FONT_XTINY, p["pierreNom"] as String, Theme.couleurPierre(stade)); }
 
-        // Récupération (grand anneau) + énergie (anneau intérieur)
+        // Récupération : l'anneau autour de la pierre
         var recup = p["recup"];
         var cr = Theme.couleurRecup(p["couleur"]);
-        // Énergie (fin anneau extérieur) puis récupération (gros anneau)
-        var en = energie();
-        var ce = Theme.couleurEnergie(en);
-        Theme.anneau(dc, cx, cy, 84, 5, ce, en == null ? 0.0 : t * en.toFloat() / 100.0);
-        Theme.anneau(dc, cx, cy, 70, 13, cr, recup == null ? 0.0 : t * recup.toFloat() / 100.0);
-        Theme.texte(dc, cx, cy - 10, Graphics.FONT_NUMBER_MEDIUM, recup == null ? "--" : (recup * t).toNumber().toString(), cr);
-        Theme.etiquette(dc, cx, cy + 32, "Récup", Theme.GRIS);
+        Pierre.dessiner(dc, cx, y, stade);   // avant l'anneau : l'image est carrée
+        Theme.anneau(dc, cx, y, 80, 10, cr, recup == null ? 0.0 : t * recup.toFloat() / 100.0);
+        Theme.texte(dc, cx, y + 104, Graphics.FONT_SMALL, "Récup " + (recup == null ? "--" : (recup * t).toNumber().toString() + "%"), cr);
 
         // Sommeil (à gauche) et effort (à droite)
-        var xs = cx - 134;
-        var xe = cx + 134;
-        var y2 = cy + 12;
+        var xs = cx - 131;
+        var xe = cx + 131;
+        var y2 = y + 6;
         var so = p["sommeil"];
-        Theme.anneau(dc, xs, y2, 38, 8, Theme.VIOLET, so == null ? 0.0 : t * so.toFloat() / 100.0);
-        Theme.texte(dc, xs, y2, Graphics.FONT_TINY, so == null ? "--" : so.toString() + "%", Theme.TEXTE);
-        Theme.etiquette(dc, xs, y2 + 56, "Sommeil", Theme.VIOLET);
+        Theme.anneau(dc, xs, y2, 34, 7, Theme.VIOLET, so == null ? 0.0 : t * so.toFloat() / 100.0);
+        Theme.texte(dc, xs, y2, Graphics.FONT_XTINY, so == null ? "--" : so.toString() + "%", Theme.TEXTE);
+        Theme.texte(dc, xs + 4, y2 + 54, Graphics.FONT_XTINY, "Sommeil", Theme.VIOLET);
         var ef = p["effort"];
-        Theme.anneau(dc, xe, y2, 38, 8, Theme.BLEU, ef == null ? 0.0 : t * ef.toFloat() / 21.0);
-        Theme.texte(dc, xe, y2, Graphics.FONT_TINY, ef == null ? "--" : ef.toFloat().format("%.1f"), Theme.TEXTE);
-        Theme.etiquette(dc, xe, y2 + 56, "Effort", Theme.BLEU);
+        Theme.anneau(dc, xe, y2, 34, 7, Theme.BLEU, ef == null ? 0.0 : t * ef.toFloat() / 21.0);
+        Theme.texte(dc, xe, y2, Graphics.FONT_XTINY, ef == null ? "--" : ef.toFloat().format("%.1f"), Theme.TEXTE);
+        Theme.texte(dc, xe - 4, y2 + 54, Graphics.FONT_XTINY, "Effort", Theme.BLEU);
 
-        // Énergie maintenant (sous la récup)
-        if (en != null) {
-            Icones.eclair(dc, cx - 22, cy + 100, 9, ce);
-            Theme.texte(dc, cx + 8, cy + 100, Graphics.FONT_XTINY, en.toString(), ce);
+        // Bas : énergie maintenant, coucher conseillé, missions
+        var en = energie();
+        var yb = y + 142;
+        var f = Graphics.FONT_XTINY;
+        var textes = [en == null ? "--" : en.toString(), Theme.heure(p["coucher"]),
+            (p["missionsFaites"] == null ? 0 : p["missionsFaites"]).toString() + "/" + (p["missions"] instanceof Array ? (p["missions"] as Array).size() : p["missions"]).toString()];
+        var total = -22;
+        for (var i = 0; i < 3; i++) { total += 20 + dc.getTextWidthInPixels(textes[i], f) + 22; }
+        var x = cx - total / 2;
+        for (var i = 0; i < 3; i++) {
+            if (i == 0) { Icones.eclair(dc, x + 8, yb, 9, Theme.couleurEnergie(en)); }
+            else if (i == 1) { Icones.lune(dc, x + 8, yb, 8, Theme.VIOLET); }
+            else { Icones.cible(dc, x + 8, yb, 8, Theme.VERT); }
+            dc.setColor(Theme.TEXTE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x + 20, yb, f, textes[i], Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            x += 20 + dc.getTextWidthInPixels(textes[i], f) + 22;
         }
 
-        // Bas : coucher conseillé + missions
-        var yb = cy + 140;
-        var lit = Theme.heure(p["coucher"]);
-        var mi = (p["missionsFaites"] == null ? 0 : p["missionsFaites"]).toString() + "/" + (p["missions"] instanceof Array ? (p["missions"] as Array).size() : p["missions"]).toString();
-        var f = Graphics.FONT_XTINY;
-        var l1 = dc.getTextWidthInPixels(lit, f);
-        var l2 = dc.getTextWidthInPixels(mi, f);
-        var total = 22 + l1 + 26 + 22 + l2;
-        var x = cx - total / 2;
-        Icones.lune(dc, x + 8, yb, 8, Theme.VIOLET);
-        dc.setColor(Theme.TEXTE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x + 22, yb, f, lit, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-        x += 22 + l1 + 26;
-        Icones.cible(dc, x + 8, yb, 8, Theme.VERT);
-        dc.setColor(Theme.TEXTE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x + 22, yb, f, mi, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-
-        dessinerEtat(dc, cx, cy + 172);
+        dessinerEtat(dc, cx, yb + 34);
     }
 
     // Petite ligne d'état : "à jour", "il y a 12 min", "hors ligne · 2 en attente"
@@ -298,7 +287,7 @@ class VueAccueil extends WatchUi.View {
         dc.fillRoundedRectangle(40, 30, w - 80, 128, 24);
         dc.setColor(Theme.OR, Graphics.COLOR_TRANSPARENT);
         dc.drawRoundedRectangle(40, 30, w - 80, 128, 24);
-        Theme.texte(dc, w / 2, 58, Graphics.FONT_XTINY, r["titre"] as String, Theme.OR);
+        Theme.paragraphe(dc, w / 2, 58, Graphics.FONT_XTINY, r["titre"] as String, w - 120, 1, Theme.OR);
         Theme.paragraphe(dc, w / 2, 112, Graphics.FONT_XTINY, r["texte"] as String, w - 110, 2, Theme.TEXTE);
     }
 

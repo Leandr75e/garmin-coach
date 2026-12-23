@@ -45,6 +45,7 @@ class Coach {
             if (surAssociation != null) { surAssociation.invoke(); }
         } else if (code == 200 && data instanceof Dictionary) {
             paquet = data;
+            paquet["effortLe"] = Time.now().value();
             reappliquerAttente();
             Storage.setValue("paquet", paquet);
             Storage.setValue("paquetLe", Time.now().value());
@@ -77,9 +78,25 @@ class Coach {
         ajouter(reponses);
     }
 
-    function envoyerSeance(s as Dictionary) as Void {
+    // Points d'effort de la journée, maintenant (null si on ne les connaît pas) : les derniers reçus + ta journée depuis
+    function pointsEffort() {
+        if (!duJour() || paquet["effortPoints"] == null || paquet["effortLe"] == null) { return null; }
+        var heures = (Time.now().value() - (paquet["effortLe"] as Number)) / 3600.0;
+        var rythme = paquet["effortRythme"] == null ? 0.0 : paquet["effortRythme"].toFloat();
+        return paquet["effortPoints"].toFloat() + heures * rythme;
+    }
+
+    function noterEffort(points as Float) as Void {
+        paquet["effortPoints"] = points;
+        paquet["effortLe"] = Time.now().value();
+        paquet["effort"] = Theme.effort21(points);
+    }
+
+    // total = les points de la journée une fois la séance finie (null si inconnus)
+    function envoyerSeance(s as Dictionary, total) as Void {
         s["action"] = "seance";
         if (paquet != null) {
+            if (total != null && duJour()) { noterEffort(total); }
             paquet["seanceFaite"] = true;
             changerMission("plan", true);
             Storage.setValue("paquet", paquet);
@@ -107,7 +124,11 @@ class Coach {
             if (!aujourdhui().equals(e["jour"])) { continue; }
             if ("mission".equals(e["action"])) { changerMission(e["id"] as String, e["fait"] == true); }
             if ("qcm".equals(e["action"])) { paquet["qcm"] = true; changerMission("qcm", true); }
-            if ("seance".equals(e["action"])) { paquet["seanceFaite"] = true; changerMission("plan", true); }
+            if ("seance".equals(e["action"])) {
+                paquet["seanceFaite"] = true;
+                changerMission("plan", true);
+                if (e["points"] != null && paquet["effortPoints"] != null) { noterEffort(paquet["effortPoints"].toFloat() + e["points"].toFloat()); }
+            }
         }
     }
 

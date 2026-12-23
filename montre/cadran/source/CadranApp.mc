@@ -13,7 +13,8 @@ class CadranApp extends Application.AppBase {
 
     function getInitialView() {
         Lien.preparer();
-        preparerDemo();   // ne fait rien en vrai (seulement dans le simulateur)
+        // Démo (simulateur seulement) : fausses données, et surtout pas de serveur qui les remplacerait
+        if (preparerDemo()) { Background.deleteTemporalEvent(); return [new CadranVue()]; }
         // Toutes les 5 min tant qu'il n'est pas associé (pour réagir vite), puis toutes les 15 min
         if (Background has :registerForTemporalEvent) {
             Background.registerForTemporalEvent(new Time.Duration((Lien.associe() ? 15 : 5) * 60));

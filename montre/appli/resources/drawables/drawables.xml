@@ -1,3 +1,12 @@
 <drawables>
     <bitmap id="Icone" filename="icone.png"/>
+    <!-- Ta pierre, un grade par image -->
+    <bitmap id="Pierre0" filename="pierre0.png"/>
+    <bitmap id="Pierre1" filename="pierre1.png"/>
+    <bitmap id="Pierre2" filename="pierre2.png"/>
+    <bitmap id="Pierre3" filename="pierre3.png"/>
+    <bitmap id="Pierre4" filename="pierre4.png"/>
+    <bitmap id="Pierre5" filename="pierre5.png"/>
+    <bitmap id="Pierre6" filename="pierre6.png"/>
+    <bitmap id="Pierre7" filename="pierre7.png"/>
 </drawables>

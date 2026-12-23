@@ -30,6 +30,17 @@ module Theme {
         return GRIS;
     }
 
+    // Couleur du grade de ta pierre, de Brut à Éclipse (les mêmes que web/src/lib/grades.ts)
+    function couleurPierre(stade) as Number {
+        var c = [0x8D929C, 0xCFC8EE, 0xF0A35E, 0x5AA9F0, 0x3DDC97, 0xF0697A, 0xB9F2FF, 0x8F74F7];
+        return stade == null || stade < 0 || stade > 7 ? GRIS : c[stade];
+    }
+
+    // Points d'effort -> échelle 0 à 21 (la même formule que l'app)
+    function effort21(points as Float) as Float {
+        return (21.0 * (1.0 - Math.pow(Math.E, -points / 175.0))).toFloat();
+    }
+
     // Couleur de l'énergie (Body Battery)
     function couleurEnergie(v) as Number {
         if (v == null) { return GRIS; }

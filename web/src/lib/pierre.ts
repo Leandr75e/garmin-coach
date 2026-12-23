@@ -4,10 +4,10 @@
  *  - son astre : ta caractéristique la plus forte (« Émeraude Lunaire »)
  * Les trophées utilisent la même échelle : un grade par discipline.
  */
-import { caracteristiques, FENETRE, rangGlobal, type Carac, type IdCarac } from './caracteristiques'
-import { aujourdhui, decaler } from './dates'
-import { GRADES } from './grades'
-import type { Donnees } from './types'
+import { caracteristiques, FENETRE, rangGlobal, type Carac, type IdCarac } from './caracteristiques.js'
+import { aujourdhui, decaler } from './dates.js'
+import { GRADES } from './grades.js'
+import type { Donnees } from './types.js'
 
 export const ASTRES: Record<IdCarac, { nom: string; phrase: string }> = {
   force: { nom: 'Tellurique', phrase: 'Solide comme la terre : ta force passe devant.' },
