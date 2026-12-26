@@ -48,12 +48,13 @@ class Visite {
         else if (etape == 7) { qcm.changer(1); }
         else if (etape == 8) { Toybox.Application.Storage.setValue("bilan", { "zones" => [0, 520000, 610000, 700000, 210000, 30000], "bpm" => 124, "chute" => 22 }); Toybox.WatchUi.popView(Toybox.WatchUi.SLIDE_IMMEDIATE); seance = new VueSeance("OAH 2"); Toybox.WatchUi.pushView(seance, new DelegueSeance(seance), Toybox.WatchUi.SLIDE_IMMEDIATE); }
         else if (etape == 9) { seance.demarrer(); }
+        else if (etape == 10) { seance.t0 -= 1900000; }          // la cible d'effort est atteinte : annoncée au repos suivant
         else if (etape == 11) { seance.basculer(); }
         else if (etape == 13) { seance.basculer(); }
-        else if (etape == 12) { seance.t0 -= 1900000; }          // la cible d'effort est atteinte pendant un repos
+        else if (etape == 12) { seance.t0 -= 240000; }           // un repos trop long : la montre le dit
         else if (etape == 14) { seance.t0 -= 4000000; }          // une séance de plus d'une heure tient-elle à l'écran ?
         else if (etape == 15) { seance.pause(); }
-        else if (etape == 16) { seance.reprendre(); seance.tempsZones = [90000, 480000, 730000, 820000, 390000, 45000]; seance.chutes = [26, 31, 24]; seance.terminer(); }
+        else if (etape == 16) { seance.reprendre(); seance.tempsZones = [90000, 480000, 730000, 820000, 390000, 45000]; seance.chutes = [26, 31, 24]; seance.basculer(); seance.t0 -= 360000; }   // séance oubliée : elle s'arrête seule
         else if (etape == 18) { seance.pageBilan = 1; }
         else if (etape == 20) {   // un jour de repos
             getApp().coach.paquet["seance"] = null;

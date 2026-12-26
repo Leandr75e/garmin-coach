@@ -4,7 +4,7 @@ Deux applis Connect IQ, dans la même charte que l'app téléphone :
 
 | Dossier | Quoi | Ce qu'elle fait |
 |---|---|---|
-| `appli/` | **Appli Garmin Coach** + son **glance** | **ta pierre** et tes 3 anneaux, **enregistrer une séance** (chrono actif / repos, BPM, zone cardiaque et effort du jour en direct, qui vibre quand la cible est atteinte ; bilan du cœur à la fin, comparé à la séance d'avant ; bouton du haut = démarrer / pause, bouton du bas = actif ↔ repos ; enregistrée comme vraie activité Garmin et envoyée dans l'app), **missions** à cocher, **QCM** en 30 s, **rappels** de ton coach qui font vibrer le poignet |
+| `appli/` | **Appli Garmin Coach** + son **glance** | **ta pierre** et tes 3 anneaux, **enregistrer une séance** (chrono actif / repos, BPM, zone cardiaque et effort du jour en direct, qui vibre quand la cible est atteinte ; bilan du cœur à la fin, comparé à la séance d'avant ; bouton du haut = démarrer / pause, bouton du bas = actif ↔ repos ; écran vert = actif, bleu = repos ; vibre à chaque changement, puis à 1 min 30, 3 min 30 et 4 min de repos, et s'arrête seule à 6 min ; enregistrée comme vraie activité Garmin et envoyée dans l'app), **missions** à cocher, **QCM** en 30 s, **rappels** de ton coach qui font vibrer le poignet |
 | `cadran/` | **Cadran Garmin Coach** | l'heure entourée de tes 3 anneaux (récup, sommeil, effort), énergie et cœur **en direct**, prochaine séance ou heure de coucher, **ta pierre** entourée d'un éclat par mission |
 | `commun/` | code partagé | couleurs, anneaux, icônes, ta pierre, lien avec le serveur |
 

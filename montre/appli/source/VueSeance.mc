@@ -1,7 +1,8 @@
 // Garmin Coach - enregistrer une séance, simple comme une activité Garmin :
 //   un chrono Actif / Repos, tes battements et ta zone cardiaque. Rien à saisir.
 //   Bouton du haut : démarrer, puis pause (reprendre, terminer, supprimer).
-//   Bouton du bas (ou le bouton à l'écran) : passer d'actif à repos.
+//   Bouton du bas (ou le bouton à l'écran) : passer d'actif (écran vert) à repos (écran bleu).
+//   Trop de repos : la montre vibre à 1 min 30, 3 min 30 et 4 min. À 6 min, tu as oublié d'arrêter : elle termine toute seule.
 // L'effort de ta journée (0 à 21) monte en direct en bas de l'écran, et la montre vibre quand la cible est atteinte.
 // À la fin : une vraie activité Garmin (un tour par phase) + la séance envoyée dans l'app + un bilan de ton cœur.
 import Toybox.Activity;
@@ -19,6 +20,8 @@ import Toybox.WatchUi;
 
 class VueSeance extends WatchUi.View {
     const BLOC_MIN = 5;     // secondes : en dessous, c'est un appui par erreur, pas une série
+    const RAPPELS_REPOS = [90000, 210000, 240000];   // ms de repos : 1, 2 puis 3 vibrations
+    const REPOS_MAX = 360000;                        // ms de repos : séance oubliée, on l'arrête
     const PAR_MINUTE = 3.0; // points d'effort par minute de calisthénie, au minimum (comme effort.py et l'app)
 
     var titre;              // nom de la séance prévue (ou "Séance libre")
@@ -42,6 +45,10 @@ class VueSeance extends WatchUi.View {
     var palier = 0;         // 1 = cible atteinte, 2 = maximum conseillé atteint
     var message = null;
     var finMessage = 0;
+
+    var rappelsFaits = 0;   // vibrations déjà données pendant ce repos
+    var finFlash = 0;       // l'écran entier annonce le nouveau mode jusqu'à cet instant
+    var oubliee = false;    // arrêtée toute seule après 6 min de repos
 
     // Cœur pendant la séance
     var tempsZones = [0, 0, 0, 0, 0, 0];   // ms passées sous la zone 1, puis dans les zones 1 à 5
@@ -73,10 +80,12 @@ class VueSeance extends WatchUi.View {
             minuteur.start(method(:surTic), 1000, true);
         }
     }
-    function onHide() as Void { if (minuteur != null) { minuteur.stop(); minuteur = null; } }
+    // En pleine séance, le chrono continue même si un autre écran passe devant : les vibrations du repos en dépendent
+    function onHide() as Void { if (!enCours()) { arreterMinuteur(); } }
+    function arreterMinuteur() as Void { if (minuteur != null) { minuteur.stop(); minuteur = null; } }
     function surTic() as Void {
         mesurer();
-        surveillerEffort();
+        if (!surveillerRepos()) { surveillerEffort(); }
         WatchUi.requestUpdate();
     }
 
@@ -135,8 +144,52 @@ class VueSeance extends WatchUi.View {
         }
     }
 
+    // Le repos s'éternise ? Renvoie vrai si la montre vient de vibrer
+    function surveillerRepos() as Boolean {
+        if (etat != :repos || enPause) { return false; }
+        var ms = phase();
+        if (ms >= REPOS_MAX) {
+            // Ces 6 minutes ne sont pas du repos : elles ne comptent pas dans la séance envoyée à l'app
+            oubliee = true;
+            cumul = 0;
+            t0 = System.getTimer();
+            terminer();
+            return true;
+        }
+        var n = 0;
+        while (n < RAPPELS_REPOS.size() && ms >= RAPPELS_REPOS[n]) { n++; }
+        if (n <= rappelsFaits) { return false; }
+        rappelsFaits = n;
+        message = n == 1 ? "1 min 30 de repos" : n == 2 ? "On y retourne ?" : "Allez, série !";
+        finMessage = System.getTimer() + 10000;
+        coups(n, 450);
+        return true;
+    }
+
+    // n vibrations bien nettes, et l'écran s'allume
+    function coups(n as Number, ms as Number) as Void {
+        if (Attention has :vibrate) {
+            var v = [];
+            for (var i = 0; i < n; i++) {
+                if (i > 0) { v.add(new Attention.VibeProfile(0, 200)); }
+                v.add(new Attention.VibeProfile(100, ms));
+            }
+            Attention.vibrate(v);
+        }
+        if (Attention has :backlight) { try { Attention.backlight(true); } catch (ex) {} }
+    }
+
+    // Changement de mode : 2 coups = à toi de jouer, 1 coup long = repos. Tout l'écran l'annonce.
+    function annoncer() as Void {
+        message = null;
+        rappelsFaits = 0;
+        finFlash = System.getTimer() + 1500;
+        if (etat == :actif) { coups(2, 250); } else { coups(1, 700); }
+    }
+
     // L'écran se ferme : on éteint le capteur
     function fermer() as Void {
+        arreterMinuteur();
         try { Sensor.setEnabledSensors([]); } catch (ex) {}
         getApp().seance = null;
     }
@@ -168,7 +221,7 @@ class VueSeance extends WatchUi.View {
         t0 = System.getTimer();
         derniereMesure = t0;
         cumul = 0;
-        vibrer(100, 250);
+        annoncer();
         WatchUi.requestUpdate();
     }
 
@@ -194,8 +247,7 @@ class VueSeance extends WatchUi.View {
         clorePhase();
         if (session != null) { try { session.addLap(); } catch (ex) {} }
         etat = etat == :actif ? :repos : :actif;
-        // Une vibration longue pour y aller, courte pour souffler
-        if (etat == :actif) { vibrer(100, 300); } else { vibrer(60, 120); }
+        annoncer();
         WatchUi.requestUpdate();
     }
 
@@ -244,7 +296,7 @@ class VueSeance extends WatchUi.View {
             "repos" => totalRepos / 1000,
             "points" => pointsSeance().toNumber()
         }, base == null ? null : base + pointsSeance());
-        vibrer(100, 300);
+        if (oubliee) { coups(4, 500); } else { vibrer(100, 300); }
         WatchUi.requestUpdate();
     }
 
@@ -301,6 +353,14 @@ class VueSeance extends WatchUi.View {
         var cx = dc.getWidth() / 2;
         var cy = dc.getHeight() / 2;
         var b = bpm();
+        // Vert = tu travailles, bleu = tu souffles : tout l'écran le dit
+        var actif = etat == :actif;
+        var c = enPause ? Theme.GRIS : actif ? Theme.VERT : Theme.BLEU;
+        if (enCours() && !enPause) {
+            if (System.getTimer() < finFlash) { dessinerFlash(dc, cx, cy, actif, c); return; }
+            dc.setColor(c, Theme.sombre(c, 0.2));
+            dc.clear();
+        }
         dessinerZones(dc, cx, cy, b);
         if (etat == :pret) {
             Theme.paragraphe(dc, cx, cy - 92, Graphics.FONT_SMALL, titre as String, 270, 1, Theme.TEXTE);
@@ -313,30 +373,61 @@ class VueSeance extends WatchUi.View {
             Theme.bouton(dc, cx, cy + 124, 190, "Démarrer", Theme.VERT);
             return;
         }
-        var actif = etat == :actif;
-        var c = enPause ? Theme.GRIS : actif ? Theme.VERT : Theme.BLEU;
-        Theme.texte(dc, cx, cy - 142, Graphics.FONT_XTINY, Theme.chrono(total() / 1000), Theme.GRIS);
-        Theme.texte(dc, cx, cy - 108, Graphics.FONT_SMALL, enPause ? "En pause" : actif ? "Actif" : "Repos", c);
+        Theme.texte(dc, cx, cy - 146, Graphics.FONT_XTINY, Theme.chrono(total() / 1000), enPause ? Theme.GRIS : Theme.TEXTE);
+        dessinerMode(dc, cx, cy - 108, enPause ? "PAUSE" : actif ? "ACTIF" : "REPOS", c);
         // Au-delà d'une heure, le grand chiffre déborderait sur les zones
         var t = Theme.chrono(phase() / 1000);
-        Theme.texte(dc, cx, cy - 36, t.length() > 5 ? Graphics.FONT_NUMBER_HOT : Graphics.FONT_NUMBER_THAI_HOT, t, enPause ? Theme.GRIS : Theme.TEXTE);
+        Theme.texte(dc, cx, cy - 36, t.length() > 5 ? Graphics.FONT_NUMBER_HOT : Graphics.FONT_NUMBER_THAI_HOT, t, c);
         dessinerCoeur(dc, cx, cy + 42, b, Graphics.FONT_NUMBER_MEDIUM);
         if (!enPause) { dessinerEffort(dc, cx, cy); }
-        Theme.bouton(dc, cx, cy + 136, 170, enPause ? "Reprendre" : actif ? "Repos" : "Actif", enPause ? Theme.VERT : actif ? Theme.BLEU : Theme.VERT);
+        // Le bouton dit ce qu'il fait, pas le nom de l'autre mode
+        Theme.bouton(dc, cx, cy + 132, 170, enPause ? "Reprendre" : actif ? "Fin de série" : "Je repars", enPause ? Theme.VERT : actif ? Theme.BLEU : Theme.VERT);
+    }
+
+    // Le mode en cours, en gros dans une pastille pleine
+    function dessinerMode(dc as Dc, cx as Number, y as Number, t as String, c as Number) as Void {
+        var f = Graphics.FONT_SMALL;
+        var l = dc.getTextWidthInPixels(t, f) + 44;
+        var h = dc.getFontHeight(f) + 2;
+        dc.setColor(c, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(cx - l / 2, y - h / 2, l, h, h / 2);
+        Theme.texte(dc, cx, y, f, t, Theme.FOND);
+    }
+
+    // Une seconde et demie en plein écran à chaque changement
+    function dessinerFlash(dc as Dc, cx as Number, cy as Number, actif as Boolean, c as Number) as Void {
+        dc.setColor(c, c);
+        dc.clear();
+        Theme.texte(dc, cx, cy - 22, Graphics.FONT_LARGE, actif ? "ACTIF" : "REPOS", Theme.FOND);
+        Theme.texte(dc, cx, cy + 36, Graphics.FONT_SMALL, actif ? "Fais ta série" : "Souffle", Theme.FOND);
     }
 
     // L'effort du jour le long du bas de l'écran (0 à 21), avec la cible conseillée en plus clair
     function dessinerEffort(dc as Dc, cx as Number, cy as Number) as Void {
         var e = effort();
+        if (etat != :pret) { dessinerInfo(dc, cx, cy + 82, e); }
         if (e == null) { return; }
         var p = palierDe(e);
         var c = p == 2 ? Theme.ORANGE : p == 1 ? Theme.VERT : Theme.BLEU;
         arcEffort(dc, cx, cy, 0.0, 21.0, Theme.sombre(Theme.BLEU, 0.25));
         if (effortMin != null && effortMax != null) { arcEffort(dc, cx, cy, effortMin.toFloat(), effortMax.toFloat(), Theme.sombre(Theme.VERT, 0.5)); }
         arcEffort(dc, cx, cy, 0.0, e, c);
-        if (etat == :pret) { return; }
-        var m = message != null && System.getTimer() < finMessage;
-        Theme.texte(dc, cx, cy + 86, Graphics.FONT_XTINY, m ? message : "Effort " + e.format("%.1f"), c);
+    }
+
+    // La ligne sous le cœur : un message, sinon la fin automatique qui approche, sinon l'effort du jour
+    function dessinerInfo(dc as Dc, cx as Number, y as Number, e) as Void {
+        var t = null;
+        var c = Theme.TEXTE;
+        if (message != null && System.getTimer() < finMessage) { t = message; }
+        else if (etat == :repos && phase() >= 240000) {
+            t = "Arrêt auto dans " + Theme.minSec((REPOS_MAX - phase()) / 1000);
+            c = Theme.ORANGE;
+        } else if (e != null) {
+            var p = palierDe(e);
+            t = "Effort " + e.format("%.1f");
+            c = p == 2 ? Theme.ORANGE : p == 1 ? Theme.VERT : Theme.BLEU;
+        }
+        if (t != null) { Theme.texte(dc, cx, y, Graphics.FONT_XTINY, t, c); }
     }
 
     function arcEffort(dc as Dc, cx as Number, cy as Number, de as Float, a as Float, c as Number) as Void {
@@ -399,7 +490,7 @@ class VueSeance extends WatchUi.View {
         if (nbPages() > 1) { Icones.pages(dc, 2, pageBilan); }
         if (pageBilan == 1) { dessinerBilanCoeur(dc, cx, cy); return; }
         Icones.coche(dc, cx, cy - 138, 16, Theme.VERT);
-        Theme.texte(dc, cx, cy - 102, Graphics.FONT_SMALL, "Enregistrée", Theme.TEXTE);
+        Theme.texte(dc, cx, cy - 102, oubliee ? Graphics.FONT_XTINY : Graphics.FONT_SMALL, oubliee ? "Arrêtée : 6 min de repos" : "Enregistrée", Theme.TEXTE);
         Theme.texte(dc, cx, cy - 38, Graphics.FONT_NUMBER_HOT, Theme.chrono((totalActif + totalRepos) / 1000), Theme.TEXTE);
         ligne(dc, cx, cy + 28, "Actif", Theme.chrono(totalActif / 1000), Theme.VERT);
         ligne(dc, cx, cy + 60, "Repos", Theme.chrono(totalRepos / 1000), Theme.BLEU);
