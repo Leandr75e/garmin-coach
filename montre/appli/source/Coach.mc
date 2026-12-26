@@ -11,6 +11,8 @@ class Coach {
     var paquet = null;         // dernières données reçues (Dictionary), gardées sur la montre
     var charge = false;        // chargement en cours
     var envoiEnCours = false;
+    var envoi = null;          // ce qui est en train de partir
+    var reportes = 0;          // envois remis à la fin de la file (le serveur a eu un souci)
     var erreur = null;         // "hors ligne", "erreur 500"...
     var surAssociation = null; // méthode appelée quand la montre vient d'être dissociée
 
@@ -132,11 +134,8 @@ class Coach {
         }
     }
 
-    // --- File d'envoi (gardée sur la montre)
-    function attente() as Array {
-        var a = Storage.getValue("envois");
-        return a == null ? [] : a as Array;
-    }
+    // --- File d'envoi (gardée sur la montre, voir Lien.mc ; appli fermée, la tâche de fond prend le relais)
+    function attente() as Array { return Lien.attente(); }
 
     function ajouter(e as Dictionary) as Void {
         var a = attente();
@@ -160,22 +159,31 @@ class Coach {
         var a = attente();
         if (a.size() == 0) { return; }
         envoiEnCours = true;
+        envoi = a[0];
         Communications.makeWebRequest(Lien.URL, a[0], Lien.options(true, "appli"), method(:surEnvoi));
     }
 
     function surEnvoi(code as Number, data as Dictionary or String or Null) as Void {
         envoiEnCours = false;
         // 200 = bien reçu ; 400 = refusé pour de bon (mission d'un autre jour...) : on ne réessaie pas
-        if (code == 200 || code == 400) {
-            var a = attente();
-            if (a.size() > 0) { a = a.slice(1, null); }
-            Storage.setValue("envois", a);
+        if (Lien.regle(code)) {
+            Lien.retirer(envoi as Dictionary);
             if (code == 200 && data instanceof Dictionary && data["records"] instanceof Array) {
                 Storage.setValue("derniersRecords", data["records"]);
             }
             envoyerSuivant();
+        } else if (code >= 500 && reportes < attente().size() - 1) {
+            // Le serveur bute sur celui-ci : il passe derrière, pour ne pas bloquer les autres
+            reportes++;
+            Lien.retirer(envoi as Dictionary);
+            var a = attente();
+            a.add(envoi);
+            Storage.setValue("envois", a);
+            envoyerSuivant();
+        } else {
+            reportes = 0;
         }
-        // Sinon (pas de réseau) : ça repartira à la prochaine ouverture ou au prochain rechargement
+        // Sinon (pas de réseau) : la tâche de fond réessaie toutes les 10 min, même appli fermée
     }
 
     function nbEnAttente() as Number {

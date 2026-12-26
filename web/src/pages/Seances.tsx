@@ -4,9 +4,11 @@ import { COULEURS } from '../components/Anneau'
 import { EN_COURS, ModeSeance, type SeanceEnCours } from '../components/ModeSeance'
 import { listeDouleurs } from '../lib/conseils'
 import { aujourdhui, dateLongue, decaler, lundi, nb } from '../lib/dates'
+import { seanceFaiteLe } from '../lib/compteurs'
+import { historiqueSeances } from '../lib/historique'
 import { analyseDuJour } from '../lib/jour'
 import { adapter, etapes, HORAIRES, minSec, NOTE_JOUR, PLANNING, SEANCES, texteCible } from '../lib/programme'
-import type { Donnees, Progression, SeanceFaite, SerieFaite } from '../lib/types'
+import type { Donnees, Progression, SeanceFaite } from '../lib/types'
 import { vibrer } from '../lib/vibrer'
 import { Glyphe, Monture } from '../components/Glyphe'
 import { Progres } from './Progres'
@@ -66,7 +68,7 @@ function Entrainement({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: Seanc
   const adaptation = cleDuJour ? adapter(SEANCES[cleDuJour], {
     couleur: a.recup?.couleur ?? null, effortMax: a.effortMax, douleurCali, planBDimanche: plan === 'B' && jsem === 0,
   }) : null
-  const faiteAujourdhui = d.seances.filter((s) => s.jour === jour)
+  const faiteAujourdhui = seanceFaiteLe(d, jour)
 
   const commencer = () => {
     if (!adaptation) return
@@ -75,8 +77,8 @@ function Entrainement({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: Seanc
   }
 
   const semaine = Array.from({ length: 7 }, (_, i) => decaler(lundi(jour), i))
-  const historique = [...d.seances].sort((x, y) => y.debut.localeCompare(x.debut)).slice(0, 15)
-  const activites = d.activites.filter((x) => x.type !== 'meditation').sort((x, y) => y.debut.localeCompare(x.debut)).slice(0, 15)
+  const historique = historiqueSeances(d).slice(0, 15)
+  const activites = d.activites.filter((x) => x.type !== 'meditation' && x.type !== 'strength_training').sort((x, y) => y.debut.localeCompare(x.debut)).slice(0, 15)
 
   return (
     <div>
@@ -139,7 +141,7 @@ function Entrainement({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: Seanc
             </motion.div>
           ))}
 
-          {faiteAujourdhui.length > 0 ? (
+          {faiteAujourdhui ? (
             <div className="advice" style={{ marginTop: 12 }}><Glyphe nom="coche" couleur="var(--green)" taille={20} /><span>Séance faite aujourd'hui. Bien joué ! Pense à t'étirer et à manger des protéines.</span></div>
           ) : (
             <motion.button className="btn" style={{ marginTop: 14 }} whileTap={{ scale: 0.97 }} onClick={commencer}>Commencer la séance</motion.button>
@@ -162,7 +164,7 @@ function Entrainement({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: Seanc
         {semaine.map((j) => {
           const js = new Date(j + 'T12:00').getDay()
           const cle = PLANNING[plan][js]
-          const faite = d.seances.some((s) => s.jour === j) || d.activites.some((x) => x.jour === j && x.type === 'strength_training')
+          const faite = seanceFaiteLe(d, j)
           const passe = j < jour
           return (
             <div key={j} className="row" style={{ padding: '10px 0', borderBottom: js === 0 ? 'none' : '1px solid var(--line)', opacity: passe && !faite ? 0.45 : 1 }}>
@@ -176,34 +178,30 @@ function Entrainement({ d, sauverSeance }: { d: Donnees; sauverSeance: (s: Seanc
 
       {/* --- Historique --- */}
       {historique.length > 0 && <Deroulable titre="Séances faites" total={historique.length}>{(tout) => <>
-        {(tout ? historique : historique.slice(0, APERCU)).map((s) => {
-          const series: SerieFaite[] = (() => { try { return JSON.parse(s.details) } catch { return [] } })()
-          const garmin = d.activites.find((x) => x.jour === s.jour && x.type === 'strength_training')
-          return (
+        {(tout ? historique : historique.slice(0, APERCU)).map((s) => (
             <div key={s.id} className="card">
-              <div className="row"><strong style={{ fontWeight: 500 }}>{s.nom}</strong><span className="small muted">{s.debut.slice(11, 16)}</span></div>
+              <div className="row"><strong style={{ fontWeight: 500 }}>{s.nom}</strong><span className="small muted">{s.debut.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span></div>
               <div className="small muted cap">{dateLongue(s.jour)}</div>
               <div className="chips" style={{ marginTop: 10 }}>
                 <span className="badge">{nb(s.duree_min)} min</span>
-                <span className="badge">{series.length} séries</span>
+                {s.series != null && <span className="badge">{s.series} séries</span>}
                 {s.rpe && <span className="badge">ressenti {s.rpe}/10</span>}
-                {garmin?.fc_moy && <span className="badge">{garmin.fc_moy} bpm moy</span>}
+                {s.fc_moy && <span className="badge">{s.fc_moy} bpm moy</span>}
               </div>
               {s.note && <p className="small muted" style={{ marginBottom: 0 }}>{s.note}</p>}
             </div>
-          )
-        })}
+        ))}
       </>}</Deroulable>}
 
       {activites.length > 0 && (
-        <Deroulable titre="Activités de la montre" total={activites.length}>
+        <Deroulable titre="Autres activités" total={activites.length}>
           {(tout) => (
             <div className="card" style={{ padding: '4px 14px' }}>
               {(tout ? activites : activites.slice(0, APERCU)).map((x, i) => (
                 <div key={x.id} className="list-item" style={{ padding: '10px 0', borderTop: i ? '1px solid var(--line)' : 'none' }}>
                   <Monture couleur="#5aa9f0" taille={42}>{ICONE[x.type] ?? '🏅'}</Monture>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div className="row"><strong>{x.type === 'strength_training' ? 'Calisthénie' : x.type === 'running' ? 'Course' : x.nom}</strong><span className="small muted">{x.debut.slice(11, 16)}</span></div>
+                    <div className="row"><strong>{x.type === 'running' ? 'Course' : x.nom}</strong><span className="small muted">{x.debut.slice(11, 16)}</span></div>
                     <div className="small muted"><span className="cap" style={{ display: 'inline-block' }}>{dateLongue(x.jour)}</span> · {nb(x.duree_min)} min{x.distance_km ? ` · ${nb(x.distance_km, 1)} km` : ''}{x.fc_moy ? ` · ${x.fc_moy} bpm` : ''}</div>
                   </div>
                 </div>

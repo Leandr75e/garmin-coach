@@ -1,3 +1,4 @@
+import { nomSeanceGarmin } from '../lib/historique'
 import { Anneau, COULEURS } from './Anneau'
 import { Fiche } from './Fiche'
 import { Metrique } from './Metrique'
@@ -79,7 +80,7 @@ export function FicheJour({ d, jour, fermer }: { d: Donnees; jour: string | null
       ))}
       {acts.map((a) => (
         <div key={a.id} className="card" style={{ padding: 12 }}>
-          <div className="row"><strong>{a.type === 'strength_training' ? 'Calisthénie' : a.type === 'running' ? 'Course' : a.nom}</strong><span className="small muted">{a.debut.slice(11, 16)}</span></div>
+          <div className="row"><strong>{a.type === 'strength_training' ? nomSeanceGarmin(a) : a.type === 'running' ? 'Course' : a.nom}</strong><span className="small muted">{a.debut.slice(11, 16)}</span></div>
           <div className="small muted">{nb(a.duree_min)} min{a.distance_km ? ` · ${nb(a.distance_km, 1)} km` : ''}{a.fc_moy ? ` · ${a.fc_moy} bpm moy · ${a.fc_max} max` : ''}</div>
         </div>
       ))}

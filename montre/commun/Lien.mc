@@ -78,6 +78,36 @@ module Lien {
         };
     }
 
+    // --- File d'envoi (gardée sur la montre) : vidée par l'appli ouverte ET par la tâche de fond
+    function attente() as Array {
+        var a = Storage.getValue("envois");
+        return a == null ? [] : a as Array;
+    }
+
+    // Reçu (200) ou refusé pour de bon (400) : on ne le renverra pas
+    function regle(code as Number) as Boolean { return code == 200 || code == 400; }
+
+    // Enlève exactement cet envoi : la file a pu changer pendant qu'il voyageait
+    function retirer(e as Dictionary) as Void {
+        var a = attente();
+        var b = [];
+        var fait = false;
+        for (var i = 0; i < a.size(); i++) {
+            if (!fait && memeEnvoi(a[i] as Dictionary, e)) { fait = true; } else { b.add(a[i]); }
+        }
+        if (fait) { Storage.setValue("envois", b); }
+    }
+
+    function memeEnvoi(x as Dictionary, y as Dictionary) as Boolean {
+        var cles = ["action", "id", "jour", "fait"];
+        for (var i = 0; i < cles.size(); i++) {
+            var a = x[cles[i]];
+            var b = y[cles[i]];
+            if (a == null ? b != null : !a.equals(b)) { return false; }
+        }
+        return true;
+    }
+
     // Réponse du serveur = "pas encore associée" ?
     function enAttente(code as Number, data) as Boolean {
         if (code == 401) { return true; }

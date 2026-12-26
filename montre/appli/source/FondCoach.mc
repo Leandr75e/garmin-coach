@@ -1,5 +1,5 @@
 // Garmin Coach - la tâche de fond (toutes les 10 min, même appli fermée) :
-// récupère le petit résumé, et si ton coach vient d'envoyer un rappel, fait vibrer ton poignet.
+// envoie ce qui attend encore (séance, QCM, missions), récupère le petit résumé, et si ton coach vient d'envoyer un rappel, fait vibrer ton poignet.
 import Toybox.Application;
 import Toybox.Background;
 import Toybox.Communications;
@@ -8,6 +8,9 @@ import Toybox.System;
 
 (:background)
 class FondCoach extends System.ServiceDelegate {
+    var envoi = null;      // ce qui est en train de partir
+    var essais = 0;
+
     function initialize() {
         ServiceDelegate.initialize();
     }
@@ -17,6 +20,24 @@ class FondCoach extends System.ServiceDelegate {
             Background.exit(null);
             return;
         }
+        suivant();
+    }
+
+    // D'abord tes envois en attente (5 au plus : la tâche de fond n'a que 30 s), puis le résumé
+    function suivant() as Void {
+        var a = Lien.attente();
+        if (a.size() == 0 || essais >= 5) { resumer(); return; }
+        essais++;
+        envoi = a[0];
+        Communications.makeWebRequest(Lien.URL, a[0], Lien.options(true, "appli"), method(:surEnvoi));
+    }
+
+    function surEnvoi(code as Number, data as Dictionary or String or Null) as Void {
+        if (Lien.regle(code)) { Lien.retirer(envoi as Dictionary); suivant(); }
+        else { resumer(); }
+    }
+
+    function resumer() as Void {
         Communications.makeWebRequest(Lien.URL, { "quoi" => "fond", "rappels" => "1" }, Lien.options(false, "appli"), method(:surReponse));
     }
 
